@@ -177,7 +177,7 @@ fun SMBFileListScreen(
 
         // 解析SMB路径
         val smbConfig = viewModel.parseSMBPath(decodedPath)
-        if (smbConfig.server.isEmpty()) {
+        if (smbConfig == null) {
             Log.e("SMBFileListScreen", "无效的SMB路径: $decodedPath")
             MzToastManager.show("无效的SMB路径")
             return@LaunchedEffect
@@ -187,12 +187,7 @@ fun SMBFileListScreen(
             is FileConnectionStatus.Disconnected -> {
                 Log.d("SMBFileListScreen", "未连接，开始连接: ${smbConfig.server}")
                 delay(300.milliseconds)
-                viewModel.connectToSMB(
-                    smbConfig.server,
-                    smbConfig.username,
-                    smbConfig.password,
-                    smbConfig.share
-                )
+                viewModel.connectToSMB(smbConfig)
             }
 
             is FileConnectionStatus.Connected -> {
@@ -317,7 +312,7 @@ fun SMBFileListScreen(
                                                     val safeConnectionName = (if (connectionName.isBlank()) "unknown" else connectionName).toBase64()
 
                                                     // 2. 构造 SMB URI
-                                                    val fullSmbUri = "smb://${file.username}:${file.password}@${file.server}/${file.share}${file.fullPath}"
+                                                    val fullSmbUri = file.playbackUri()
 
                                                     // 3. 统一使用 Base64 编码，抛弃恶心的 try-catch
                                                     val encodedUri = fullSmbUri.toBase64()
@@ -326,16 +321,7 @@ fun SMBFileListScreen(
                                                     when {
                                                         file.isDirectory -> {
                                                             // 导航到子目录
-                                                            val newPath = viewModel.buildSMBPath(
-                                                                file.server,
-                                                                file.share,
-                                                                file.fullPath,
-                                                                file.username,
-                                                                file.password
-                                                            )
-                                                            // 🟢 目录路径直接转 Base64
-                                                            val encodedNewPath = newPath.toBase64()
-                                                            navController.navigate("SMBFileListScreen/$encodedNewPath/$safeConnectionName")
+                                                            navController.navigate("SMBFileListScreen/$encodedUri/$safeConnectionName")
                                                         }
 
                                                         Tools.containsVideoFormat(fileExtension) -> {
@@ -346,7 +332,7 @@ fun SMBFileListScreen(
                                                             }
                                                             val videoItems = videoFiles.map { smbFile ->
                                                                 VideoItem(
-                                                                    uri = "smb://${smbFile.username}:${smbFile.password}@${smbFile.server}/${smbFile.share}${smbFile.fullPath}",
+                                                                    uri = smbFile.playbackUri(),
                                                                     fileName = smbFile.name,
                                                                     dataSourceType = "SMB",
                                                                     connectionName = connectionName
@@ -413,7 +399,7 @@ fun SMBFileListScreen(
                                                             val audioItems =
                                                                 audioFiles.map { smbFile ->
                                                                     AudioItem(
-                                                                        uri = "smb://${smbFile.username}:${smbFile.password}@${smbFile.server}/${smbFile.share}${smbFile.fullPath}",
+                                                                        uri = smbFile.playbackUri(),
                                                                         fileName = smbFile.name,
                                                                         dataSourceType = "SMB"
                                                                     )
@@ -466,7 +452,7 @@ fun SMBFileListScreen(
                                                                         file.name
                                                                     )
                                                                 )
-                                                            focusedMediaUri = "smb://${file.username}:${file.password}@${file.server}/${file.share}${file.fullPath}"
+                                                            focusedMediaUri = file.playbackUri()
                                                         }
                                                     },
                                                 scale = ListItemDefaults.scale(
@@ -586,8 +572,9 @@ fun SMBFileListScreen(
                                                     // 1. 获取要扫描的视频文件列表
                                                     coroutineScope.launch {
                                                         val scanList = if (settingsState.recursiveScanLevel > 0) {
-                                                            val smbConfig = viewModel.parseSMBPath(path ?: "")
-                                                            viewModel.scanVideosRecursive(smbConfig, settingsState.recursiveScanLevel)
+                                                            viewModel.parseSMBPath(path.orEmpty())?.let { config ->
+                                                                viewModel.scanVideosRecursive(config, settingsState.recursiveScanLevel)
+                                                            }.orEmpty()
                                                         } else {
                                                             // 非递归，只取当前层级
                                                             files.filter { file ->
@@ -598,7 +585,7 @@ fun SMBFileListScreen(
                                                                             )
                                                                         )
                                                             }.map { file ->
-                                                                file.name to "smb://${file.username}:${file.password}@${file.server}/${file.share}${file.fullPath}"
+                                                                file.name to file.playbackUri()
                                                             }
                                                         }
 
@@ -645,7 +632,7 @@ fun SMBFileListScreen(
 
                                                 // 2. 只有文件名和URI是必须的
                                                 val list = audioFiles.map {
-                                                    it.name to "smb://${it.username}:${it.password}@${it.server}/${it.share}${it.fullPath}"
+                                                    it.name to it.playbackUri()
                                                 }
 
                                                 // 3. 直接调用，瞬间完成

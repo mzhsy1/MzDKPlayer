@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -233,6 +236,7 @@ internal fun PhoneSubtitleSettingsPage(
     // 导入失败时给一行说明：从 SAF 拿到的流读不出来（文件损坏 / 权限被回收）是常有的事，
     // 静默失败会让人以为「点了没反应」
     var importFailed by remember { mutableStateOf(false) }
+    var showVlcSettings by rememberSaveable { mutableStateOf(state.defaultPlayer == "vlc") }
 
     val pickFont = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -246,6 +250,7 @@ internal fun PhoneSubtitleSettingsPage(
     }
 
     PhoneSettingsPageScaffold(stringResource(R.string.cat_subtitle), onBack) {
+        SettingsSectionTitle(stringResource(R.string.setting_subtitle_common))
         SettingsCard {
             SettingsOptionsRow(
                 title = stringResource(R.string.setting_sub_lang),
@@ -269,24 +274,13 @@ internal fun PhoneSubtitleSettingsPage(
             SettingsDivider()
             SettingsNumberRow(
                 title = stringResource(R.string.setting_font_size),
+                subtitle = stringResource(R.string.setting_sub_font_size_shared),
                 // 每次调节 2 号，减少大范围调节需要的操作。
                 value = state.subFontSize.toInt(),
                 onValueChange = { settingsViewModel.setSubFontSize(it.toFloat()) },
                 step = 2,
                 minValue = 16,
                 maxValue = 100,
-            )
-            SettingsDivider()
-            // ASS/SSA 字幕是 libass 自己渲染的，字号不受上面那一项控制，单独给个整体缩放
-            SettingsNumberRow(
-                title = stringResource(R.string.setting_ass_scale),
-                subtitle = stringResource(R.string.setting_ass_scale_sub),
-                value = state.subAssScale,
-                onValueChange = settingsViewModel::setSubAssScale,
-                step = 5,
-                minValue = 50,
-                maxValue = 300,
-                valueText = "${state.subAssScale}%",
             )
             SettingsDivider()
             SettingsOptionsRow(
@@ -310,22 +304,6 @@ internal fun PhoneSubtitleSettingsPage(
                     SettingsOption(it, parseBgColorName(it))
                 },
                 onSelect = settingsViewModel::setSubBgColor,
-            )
-            SettingsDivider()
-            SettingsNumberRow(
-                title = stringResource(R.string.setting_bottom_padding),
-                value = state.subBottomPadding.toInt(),
-                onValueChange = { settingsViewModel.setSubBottomPadding(it.toFloat()) },
-                step = 10,
-                minValue = -100,
-                maxValue = 200,
-            )
-            SettingsDivider()
-            SettingsSwitchRow(
-                title = stringResource(R.string.setting_force_pgs_center),
-                subtitle = stringResource(R.string.setting_force_pgs_center_sub),
-                checked = state.forcePgsCenter,
-                onCheckedChange = settingsViewModel::togglePgsCenter,
             )
             SettingsDivider()
             SettingsSwitchRow(
@@ -354,20 +332,63 @@ internal fun PhoneSubtitleSettingsPage(
                     },
                 )
             }
-            SettingsDivider()
-            // ASS 字幕一般自带 Fontname，想让选中的字体真的生效就得显式忽略它
-            SettingsSwitchRow(
-                title = stringResource(R.string.setting_ignore_ass_font),
-                subtitle = stringResource(R.string.setting_ignore_ass_font_sub),
-                checked = state.ignoreAssFont,
-                onCheckedChange = settingsViewModel::toggleIgnoreAssFont,
-            )
             if (importFailed) {
                 Text(
                     text = stringResource(R.string.phone_setting_sub_font_failed),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+            }
+        }
+
+        SettingsSectionTitle(stringResource(R.string.setting_subtitle_engine))
+        PrimaryTabRow(selectedTabIndex = if (showVlcSettings) 1 else 0) {
+            Tab(
+                selected = !showVlcSettings,
+                onClick = { showVlcSettings = false },
+                text = { Text(stringResource(R.string.setting_default_player_exo)) },
+            )
+            Tab(
+                selected = showVlcSettings,
+                onClick = { showVlcSettings = true },
+                text = { Text(stringResource(R.string.setting_default_player_vlc)) },
+            )
+        }
+        SettingsCard {
+            if (showVlcSettings) {
+                SettingsNumberRow(
+                    title = stringResource(R.string.setting_ass_scale),
+                    subtitle = stringResource(R.string.setting_ass_scale_sub),
+                    value = state.subAssScale,
+                    onValueChange = settingsViewModel::setSubAssScale,
+                    step = 5,
+                    minValue = 50,
+                    maxValue = 300,
+                    valueText = "${state.subAssScale}%",
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.setting_ignore_ass_font),
+                    subtitle = stringResource(R.string.setting_ignore_ass_font_sub),
+                    checked = state.ignoreAssFont,
+                    onCheckedChange = settingsViewModel::toggleIgnoreAssFont,
+                )
+            } else {
+                SettingsNumberRow(
+                    title = stringResource(R.string.setting_bottom_padding),
+                    value = state.subBottomPadding.toInt(),
+                    onValueChange = { settingsViewModel.setSubBottomPadding(it.toFloat()) },
+                    step = 10,
+                    minValue = -100,
+                    maxValue = 200,
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.setting_force_pgs_center),
+                    subtitle = stringResource(R.string.setting_force_pgs_center_sub),
+                    checked = state.forcePgsCenter,
+                    onCheckedChange = settingsViewModel::togglePgsCenter,
                 )
             }
         }

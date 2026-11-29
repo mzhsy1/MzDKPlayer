@@ -113,13 +113,14 @@ fun NumberControl(
     step: Int = 1,
     /** 中间那块显示什么，默认就是数值本身（例如字幕偏移要显示成 "+0.5 秒"） */
     displayValue: (Int) -> String = { it.toString() },
-    /** 控件下方的一行说明，默认没有（例如字幕偏移要提示只对文本字幕生效） */
+    /** 控件上方的说明，例如字幕偏移支持的格式。 */
     subtitle: String? = null
 ) {
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
         if (subtitle != null) {
             Text(
                 text = subtitle,
+                color = Color.White.copy(alpha = 0.8f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )

@@ -1,10 +1,12 @@
 package org.mz.mzdkplayer.tool
 
+import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mz.mzdkplayer.data.model.SMBConnection
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 
 /**
@@ -162,6 +164,55 @@ class FileBrowserPathTest {
                 parts.server, parts.share, parts.path, parts.username, parts.password
             )
         )
+    }
+
+    @Test
+    fun `SMB 地址 - 自定义端口和共享名的前导斜杠能正确拼装和解析`() {
+        val url = FileBrowserLogic.buildSmbUrlWithCredentials(
+            "192.168.1.4", "/电影/", "/子目录/影片.mkv", "user", "", 20445
+        )
+        assertEquals("smb://user:@192.168.1.4:20445/电影/子目录/影片.mkv", url)
+
+        val parts = FileBrowserLogic.parseSmbUrl(url)!!
+        assertEquals("192.168.1.4", parts.server)
+        assertEquals(20445, parts.port)
+        assertEquals("电影", parts.share)
+        assertEquals("/子目录/影片.mkv", parts.path)
+        assertEquals("user", parts.username)
+        assertEquals("", parts.password)
+    }
+
+    @Test
+    fun `SMB 地址 - 支持带端口的 IPv6 和空用户名`() {
+        val url = FileBrowserLogic.buildSmbUrlWithCredentials("::1", "share", "/", "", "", 20445)
+        assertEquals("smb://:@[::1]:20445/share/", url)
+        val parts = FileBrowserLogic.parseSmbUrl(url)!!
+        assertEquals("[::1]", parts.server)
+        assertEquals(20445, parts.port)
+        assertEquals("", parts.username)
+    }
+
+    @Test
+    fun `SMB 端口 - 空值用 445 并检查范围`() {
+        assertEquals(445, FileBrowserLogic.parseSmbPort(""))
+        assertEquals(445, FileBrowserLogic.parseSmbUrl("smb://server/share")?.port)
+        assertEquals(1, FileBrowserLogic.parseSmbPort("1"))
+        assertEquals(65535, FileBrowserLogic.parseSmbPort(" 65535 "))
+        assertNull(FileBrowserLogic.parseSmbPort("0"))
+        assertNull(FileBrowserLogic.parseSmbPort("65536"))
+        assertNull(FileBrowserLogic.parseSmbPort("abc"))
+        assertNull(FileBrowserLogic.parseSmbUrl("smb://server:65536/share"))
+    }
+
+    @Test
+    fun `SMB 连接 - 旧配置使用默认端口 新配置保留自定义端口`() {
+        val gson = Gson()
+        val oldConnection = gson.fromJson("""{"ip":"server","shareName":"share"}""", SMBConnection::class.java)
+        assertEquals(445, oldConnection.effectivePort)
+
+        val updated = oldConnection.copy(port = 20445)
+        val reloaded = gson.fromJson(gson.toJson(updated), SMBConnection::class.java)
+        assertEquals(20445, reloaded.effectivePort)
     }
 
     // ────────────────────────────── FTP ──────────────────────────────

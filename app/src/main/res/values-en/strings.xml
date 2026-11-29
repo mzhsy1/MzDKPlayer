@@ -86,6 +86,8 @@
 
     <string name="setting_font_size">Font Size</string>
     <string name="setting_sub_font_size_shared">ExoPlayer and VLC share this size for SRT and other plain-text subtitles, scaled from 1280×720</string>
+    <string name="setting_subtitle_common">Shared settings</string>
+    <string name="setting_subtitle_engine">Engine-specific settings</string>
     <string name="setting_font_color">Font Color</string>
     <string name="setting_bg_color">Background Color</string>
     <string name="setting_bottom_padding">Bottom Margin</string>
@@ -94,11 +96,11 @@
     <string name="setting_auto_load_subtitle">Auto-load same-name subtitles</string>
     <string name="setting_auto_load_subtitle_sub">Scan the video directory and load same-name subtitles automatically</string>
     <string name="setting_sub_font">Custom Font</string>
-    <string name="setting_sub_font_sub">Pick a font file from local folders. Applies to plain-text subtitles (ExoPlayer) only</string>
+    <string name="setting_sub_font_sub">Choose a local font file for SRT and other plain-text subtitles</string>
     <string name="setting_ass_scale">ASS subtitle scale</string>
     <string name="setting_ass_scale_sub">Scale ASS/SSA subtitles up or down (100% = size set by the subtitle file). VLC engine only</string>
     <string name="setting_ignore_ass_font">Ignore fonts set by ASS subtitles</string>
-    <string name="setting_ignore_ass_font_sub">Render ASS/SSA subtitles with the font chosen above instead of the one in the file. VLC engine only</string>
+    <string name="setting_ignore_ass_font_sub">Render ASS/SSA subtitles with the selected subtitle font</string>
     <string name="font_default">Default font</string>
     <string name="font_picker_title">Select a font file</string>
     <string name="font_picker_up">Up one level</string>
@@ -127,6 +129,11 @@
     <string name="ui_label_media_library">Library</string>
     <string name="ui_label_history">History</string>
     <string name="ui_label_recent_connections">Recent Connections</string>
+    <string name="home_history_long_press">Hold OK to delete a record</string>
+    <string name="home_history_delete_title">Delete this record?</string>
+    <string name="home_history_delete_playback_message">This deletes the playback history and resume position for “%1$s”.</string>
+    <string name="home_history_delete_connection_message">This removes “%1$s” from recent connections. You can still open the saved connection from Files.</string>
+    <string name="ui_label_delete">Delete</string>
     <string name="ui_label_http_external_video">/HTTP/External Video/External Video</string>
     <string name="ui_label_unknown">Unknown</string>
     <string name="ui_label_unknown_filename">Unknown Filename</string>
@@ -180,6 +187,7 @@
     <string name="ui_label_username">Username</string>
     <string name="ui_label_connection_operations">Connection Operations</string>
     <string name="ui_label_delete_connection">Delete Connection</string>
+    <string name="ui_label_delete_connection_confirm">Delete this %1$s connection?</string>
     <string name="ui_label_connection_operation">Connection Actions</string>
     <string name="ui_label_edit_information">Edit Information</string>
     <string name="ui_label_cancel">Cancel</string>
@@ -389,7 +397,9 @@
     <string name="ui_label_smb_connection_status">SMB Status: %s</string>
     <string name="ui_label_server_address">Server Address</string>
     <string name="ui_label_alias">Alias</string>
-    <string name="ui_label_share_name_no_leading_slash">Share Name (Cannot start with \'/\')</string>
+    <string name="ui_label_smb_share_name">Share name</string>
+    <string name="ui_label_smb_port">Port (default 445)</string>
+    <string name="ui_label_smb_port_invalid">Enter a port from 1 to 65535</string>
     <string name="ui_label_unnamed_smb_connection">Unnamed SMB Connection</string>
     <string name="ui_label_added_successfully">Added Successfully</string>
     <string name="ui_label_failed_to_add_duplicate_connection">Failed to Add: Duplicate connection exists</string>

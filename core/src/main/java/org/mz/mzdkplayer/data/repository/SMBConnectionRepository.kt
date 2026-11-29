@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import org.mz.mzdkplayer.data.model.SMBConnection
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 
 class SMBConnectionRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("smb_connections_prefs", Context.MODE_PRIVATE)
@@ -23,17 +24,7 @@ class SMBConnectionRepository(private val context: Context) {
             if (!json.isNullOrEmpty()) {
                 val loadedConnections = gson.fromJson<List<SMBConnection>>(json, object : TypeToken<List<SMBConnection>>() {}.type)
 
-                // 对加载的数据进行空值保护处理
-                loadedConnections.map { connection ->
-                    SMBConnection(
-                        id = connection.id,
-                        name = connection.name ?: "未命名连接",
-                        ip = connection.ip ?: "未知IP",
-                        username = connection.username ?: "未知用户",
-                        password = connection.password ?: "",
-                        shareName = connection.shareName ?: "未知路径"
-                    )
-                }
+                loadedConnections.map { it.normalized() }
             } else {
                 emptyList()
             }
@@ -46,16 +37,7 @@ class SMBConnectionRepository(private val context: Context) {
     // 添加新连接
     fun addConnection(connection: SMBConnection) {
         val current = getConnections().toMutableList()
-        // 确保新连接的字段不是 null
-        val safeConnection = SMBConnection(
-            id = connection.id,
-            name = connection.name ?: "未命名连接",
-            ip = connection.ip ?: "未知IP",
-            username = connection.username ?: "未知用户",
-            password = connection.password ?: "",
-            shareName = connection.shareName ?: "未知路径"
-        )
-        current.add(safeConnection)
+        current.add(connection.normalized())
         saveConnections(current)
     }
 
@@ -72,14 +54,7 @@ class SMBConnectionRepository(private val context: Context) {
     // 更新已存在的连接
     fun updateConnection(connection: SMBConnection) {
         val current = getConnections().toMutableList()
-        val safeConnection = SMBConnection(
-            id = connection.id,
-            name = connection.name ?: "未命名连接",
-            ip = connection.ip ?: "未知IP",
-            username = connection.username ?: "未知用户",
-            password = connection.password ?: "",
-            shareName = connection.shareName ?: "未知路径"
-        )
+        val safeConnection = connection.normalized()
         val index = current.indexOfFirst { it.id == safeConnection.id }
         if (index >= 0) {
             current[index] = safeConnection
@@ -88,4 +63,12 @@ class SMBConnectionRepository(private val context: Context) {
             Log.w("SMBConnectionRepository", "尝试更新一个不存在的连接 ID: ${safeConnection.id}")
         }
     }
+
+    private fun SMBConnection.normalized() = copy(
+        name = name ?: "未命名连接",
+        ip = ip ?: "未知IP",
+        username = username ?: "未知用户",
+        password = password ?: "",
+        shareName = shareName?.let(FileBrowserLogic::normalizeSmbShareName) ?: "未知路径",
+    )
 }

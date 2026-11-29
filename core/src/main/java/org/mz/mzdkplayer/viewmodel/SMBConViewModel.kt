@@ -4,13 +4,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
-import com.hierynomus.protocol.transport.TransportException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,70 +35,47 @@ class SMBConViewModel : ViewModel() {
     private var session: Session? = null
     private var share: DiskShare? = null
     private var client: SMBClient? = null
-    private val mutex = Mutex()  // 协程互斥锁
-    fun connectToSMB(ip: String, username: String, password: String, shareName: String) {
+    private val mutex = Mutex()
 
+    @Volatile
+    private var connectedConfig: SMBConfig? = null
+
+    fun isConnectedTo(config: SMBConfig): Boolean =
+        connectedConfig == config.copy(path = "/") && connection?.isConnected == true
+
+    fun connectToSMB(config: SMBConfig, test: Boolean = false) {
         viewModelScope.launch {
             _connectionStatus.value = FileConnectionStatus.Connecting
             mutex.withLock {
+                _connectionStatus.value = FileConnectionStatus.Connecting
                 try {
-
                     withContext(Dispatchers.IO) {
-
-                        if (!isConnected()) {  // 避免重复连接
-                            client = SMBClient()
-                            Log.d("_connectionStatus1", _connectionStatus.value.toString())
-                            connection = client?.connect(ip)
-                            val auth = AuthenticationContext(username, password.toCharArray(), null)
-                            session = connection!!.authenticate(auth)
-                            share = session!!.connectShare(shareName) as DiskShare
+                        if (!isConnectedTo(config)) {
+                            closeConnection()
+                            val smbClient = if (test) {
+                                SMBClient(SmbConfig.builder().withTimeout(15, TimeUnit.SECONDS).build())
+                            } else {
+                                SMBClient()
+                            }
+                            client = smbClient
+                            val smbConnection = smbClient.connect(config.server, config.port)
+                            connection = smbConnection
+                            val auth = AuthenticationContext(config.username, config.password.toCharArray(), null)
+                            val smbSession = smbConnection.authenticate(auth)
+                            session = smbSession
+                            share = smbSession.connectShare(config.share) as DiskShare
+                            connectedConfig = config.copy(path = "/")
                         }
-
                     }
-
-
-                    _connectionStatus.value = FileConnectionStatus.Connected
-
-                } catch (e: Exception) {
-                    Log.e("SMB", "连接失败$e", e)
-                    _connectionStatus.value = FileConnectionStatus.Error("连接失败: ${e.message}")
-                    //disconnectSMB()
-                }
-            }
-        }
-    }
-
-    fun testConnectSMB(ip: String, username: String, password: String, shareName: String) {
-
-        viewModelScope.launch {
-
-            mutex.withLock {
-                try {
-
-                    withContext(Dispatchers.IO) {
-                        _connectionStatus.value = FileConnectionStatus.Connecting
-                        if (!isConnected()) {  // 避免重复连接
-                            val clientConfig = SmbConfig.builder()
-                                .withTimeout(15, TimeUnit.SECONDS) // 连接超时
-                                .build()
-                            client = SMBClient(clientConfig)
-                            connection = client?.connect(ip)
-                            val auth = AuthenticationContext(username, password.toCharArray(), null)
-                            session = connection!!.authenticate(auth)
-                            share = session!!.connectShare(shareName) as DiskShare
-                        }
-
+                    if (test) {
+                        loadDirectory(config)
+                    } else {
+                        _connectionStatus.value = FileConnectionStatus.Connected
                     }
-
-
-                    _connectionStatus.value = FileConnectionStatus.Connected
-                    listSMBFiles(SMBConfig(ip, shareName, "/", username, password)) // 获取文件列表
-                    Log.d("_connectionStatus1", _connectionStatus.value.toString())
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Log.e("SMB", "连接失败$e", e)
-                    _connectionStatus.value = FileConnectionStatus.Error("连接失败: ${e.message}")
-                    _fileList.value = emptyList()
-                    //disconnectSMB()
+                    reportFailure("连接失败", e)
                 }
             }
         }
@@ -106,141 +83,90 @@ class SMBConViewModel : ViewModel() {
 
     fun listSMBFiles(config: SMBConfig) {
         viewModelScope.launch {
-//            if (_connectionStatus.value != FileConnectionStatus.Connected &&
-//                _connectionStatus.value !is FileConnectionStatus.FilesLoaded) {
-//                _connectionStatus.value = FileConnectionStatus.Error("未连接")
-//                return@launch
-//            }
-
-            Log.d("listSMBFiles", "正在列出文件")
+            _connectionStatus.value = FileConnectionStatus.LoadingFile
             mutex.withLock {
+                if (!isConnectedTo(config)) {
+                    _fileList.value = emptyList()
+                    _connectionStatus.value = FileConnectionStatus.Error("SMB 客户端未初始化或连接失败")
+                    return@withLock
+                }
                 try {
-                    // 只更新一次状态为加载中
-                    _connectionStatus.value = FileConnectionStatus.LoadingFile
-
-                    // 在 IO 线程执行所有繁重工作
-                    val files = withContext(Dispatchers.IO) {
-                        try {
-                            val cleanPath = FileBrowserLogic.normalizeSmbDirectory(config.path)
-                            val startTime = System.currentTimeMillis()
-                            val fileList = mutableListOf<SMBFileItem>()
-                            share?.list(cleanPath)
-                                ?.forEach { fileInfo: FileIdBothDirectoryInformation ->
-                                    val fileName = fileInfo.fileName
-                                    if (!FileBrowserLogic.isHiddenDirEntry(fileName)) {
-                                        val isDirectory = isDirectory(fileInfo.fileAttributes)
-                                        val filePath = FileBrowserLogic.joinSmbPath(cleanPath, fileName)
-
-                                        fileList.add(
-                                            SMBFileItem(
-                                                name = fileName,
-                                                fullPath = FileBrowserLogic.toSmbDisplayPath(filePath),
-                                                isDirectory = isDirectory,
-                                                fileSize = fileInfo.endOfFile,
-                                                server = config.server,
-                                                share = config.share,
-                                                username = config.username,
-                                                password = config.password,
-                                                // 目录项自带 FILETIME，顺手带上，省得排序时再逐个查一次
-                                                modified = fileInfo.lastWriteTime?.toEpochMillis() ?: 0L
-                                            )
-                                        )
-                                    }
-                                } ?: throw Exception("SMB 客户端未初始化或连接失败")
-                            val getFilesTime = System.currentTimeMillis()
-                            Log.d("Performance", "获取文件耗时: ${getFilesTime - startTime}ms")
-
-
-                            // 排序
-                            val sortedList = fileList.sortedBy { it.name }
-                            val sortTime = System.currentTimeMillis()
-                            Log.d("Performance", "排序耗时: ${sortTime - getFilesTime}ms")
-
-                            sortedList
-                        } finally {
-
-                        }
-                    }
-
-                    // 一次性更新最终状态
-                    _fileList.value = files
-                    _connectionStatus.value = FileConnectionStatus.FilesLoaded
-
+                    loadDirectory(config)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Log.e("SMBConViewModel", "连接失败", e)
-                    _connectionStatus.value = FileConnectionStatus.Error("连接失败: ${e.message}")
-                    disconnectSMB()
+                    reportFailure("读取目录失败", e)
                 }
             }
         }
     }
 
+    private suspend fun loadDirectory(config: SMBConfig) {
+        _connectionStatus.value = FileConnectionStatus.LoadingFile
+        val files = withContext(Dispatchers.IO) {
+            val cleanPath = FileBrowserLogic.normalizeSmbDirectory(config.path)
+            checkNotNull(share).list(cleanPath).mapNotNull { fileInfo: FileIdBothDirectoryInformation ->
+                val fileName = fileInfo.fileName
+                if (FileBrowserLogic.isHiddenDirEntry(fileName)) return@mapNotNull null
 
-
-    // 断开连接
-    fun disconnectSMB() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                share?.close()
-            } catch (e: Exception) {
-                Log.w("SMB", "Share 已断开，无需关闭")
-            } finally {
-                share = null
-            }
-
-            try {
-                session?.close()
-            } catch (e: Exception) {
-                Log.w("SMB", "Session 已断开，无需关闭")
-            } finally {
-                session = null
-            }
-
-            try {
-                connection?.close()
-            } catch (e: Exception) {
-                Log.w("SMB", "Connection 已断开，无需关闭")
-            } finally {
-                connection = null
-            }
-
-//            withContext(Dispatchers.Main) {
-//                _connectionStatus.value = FileConnectionStatus.Disconnected
-//                _fileList.value = emptyList()
-//            }
+                val filePath = FileBrowserLogic.joinSmbPath(cleanPath, fileName)
+                SMBFileItem(
+                    name = fileName,
+                    fullPath = FileBrowserLogic.toSmbDisplayPath(filePath),
+                    isDirectory = isDirectory(fileInfo.fileAttributes),
+                    fileSize = fileInfo.endOfFile,
+                    server = config.server,
+                    share = config.share,
+                    username = config.username,
+                    password = config.password,
+                    modified = fileInfo.lastWriteTime?.toEpochMillis() ?: 0L,
+                    port = config.port,
+                )
+            }.sortedBy { it.name }
         }
-        // 回到主线程更新 UI 状态
-        _connectionStatus.value = FileConnectionStatus.Disconnected
+        _fileList.value = files
+        _connectionStatus.value = FileConnectionStatus.FilesLoaded
+    }
+
+    private suspend fun reportFailure(message: String, error: Exception) {
+        withContext(Dispatchers.IO) { closeConnection() }
+        Log.e("SMBConViewModel", message, error)
         _fileList.value = emptyList()
-        Log.i("SMBCON",_connectionStatus.value.toString())
+        _connectionStatus.value = FileConnectionStatus.Error("$message: ${error.message}")
     }
 
-    fun isConnected(): Boolean {
-        return connection?.isConnected == true &&
-                share != null
+    fun disconnectSMB() {
+        viewModelScope.launch {
+            mutex.withLock {
+                withContext(Dispatchers.IO) { closeConnection() }
+                _connectionStatus.value = FileConnectionStatus.Disconnected
+                _fileList.value = emptyList()
+            }
+        }
     }
 
+    private fun closeConnection() {
+        connectedConfig = null
+        runCatching { share?.close() }
+        runCatching { session?.close() }
+        runCatching { connection?.close() }
+        runCatching { client?.close() }
+        share = null
+        session = null
+        connection = null
+        client = null
+    }
 
-    fun parseSMBPath(path: String): SMBConfig {
-        // 格式: smb://username:password@server/share/path/to/directory
-        val parts = FileBrowserLogic.parseSmbUrl(path) ?: return SMBConfig("", "", "", "", "")
+    fun parseSMBPath(path: String): SMBConfig? {
+        val parts = FileBrowserLogic.parseSmbUrl(path) ?: return null
         return SMBConfig(
             server = parts.server,
             share = parts.share,
             path = parts.path,
             username = parts.username,
-            password = parts.password
+            password = parts.password,
+            port = parts.port,
         )
-    }
-
-    fun buildSMBPath(
-        server: String,
-        share: String,
-        path: String,
-        username: String,
-        password: String
-    ): String {
-        return FileBrowserLogic.buildSmbUrl(server, share, path, username, password)
     }
 
     // 方法1：使用 FileAttributes 常量进行位运算判断
@@ -249,8 +175,8 @@ class SMBConViewModel : ViewModel() {
     }
 
     suspend fun scanVideosRecursive(config: SMBConfig, maxDepth: Int): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val diskShare = share?.takeIf { isConnectedTo(config) } ?: return@withContext emptyList()
         val result = mutableListOf<Pair<String, String>>()
-        if (share == null) return@withContext emptyList()
 
         val cleanPath = FileBrowserLogic.normalizeSmbDirectory(config.path)
 
@@ -258,7 +184,7 @@ class SMBConViewModel : ViewModel() {
             if (currentDepth > maxDepth) return
 
             try {
-                share?.list(currentPath)?.forEach { fileInfo ->
+                diskShare.list(currentPath).forEach { fileInfo ->
                     val fileName = fileInfo.fileName
                     if (FileBrowserLogic.isHiddenDirEntry(fileName)) return@forEach
 
@@ -270,7 +196,7 @@ class SMBConViewModel : ViewModel() {
                         scanRecursive(filePath, currentDepth + 1)
                     } else if (org.mz.mzdkplayer.tool.Tools.containsVideoFormat(org.mz.mzdkplayer.tool.Tools.extractFileExtension(fileName))) {
                         val fullUri = FileBrowserLogic.buildSmbUrlWithCredentials(
-                            config.server, config.share, fullPath, config.username, config.password
+                            config.server, config.share, fullPath, config.username, config.password, config.port
                         )
                         result.add(fileName to fullUri)
                     }
@@ -293,7 +219,8 @@ data class SMBConfig(
     val share: String,
     val path: String,
     val username: String,
-    val password: String
+    val password: String,
+    val port: Int = FileBrowserLogic.DEFAULT_SMB_PORT,
 )
 
 data class SMBFileItem(
@@ -306,8 +233,9 @@ data class SMBFileItem(
     val username: String,
     val password: String,
     /** 最后修改时间（毫秒），取不到时为 0；电视端「按时间排序」用 */
-    val modified: Long = 0L
-)
-
-
-
+    val modified: Long = 0L,
+    val port: Int = FileBrowserLogic.DEFAULT_SMB_PORT,
+) {
+    fun playbackUri(): String =
+        FileBrowserLogic.buildSmbUrlWithCredentials(server, share, fullPath, username, password, port)
+}

@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +43,7 @@ import org.mz.mzdkplayer.data.model.FileConnectionStatus
 
 import org.mz.mzdkplayer.data.model.SMBConnection
 import org.mz.mzdkplayer.tool.Tools
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.ui.screen.common.showToast
 
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
@@ -49,6 +52,7 @@ import org.mz.mzdkplayer.ui.screen.common.ConnectionStatusPill
 import org.mz.mzdkplayer.ui.screen.common.connectionStatusColor
 
 import org.mz.mzdkplayer.viewmodel.SMBConViewModel
+import org.mz.mzdkplayer.viewmodel.SMBConfig
 
 import org.mz.mzdkplayer.viewmodel.SMBListViewModel
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
@@ -70,8 +74,8 @@ fun SMBConScreen(
     val editingConnection = remember(connectionId) {
         connectionId?.let { smbListViewModel.getConnectionById(it) }
     }
-    val isEditing = editingConnection != null
     var ip by remember { mutableStateOf(editingConnection?.ip ?: "192.168.1.2") }
+    var port by remember { mutableStateOf(editingConnection?.port?.toString().orEmpty()) }
     var username by remember { mutableStateOf(editingConnection?.username ?: "") }
     var password by remember { mutableStateOf(editingConnection?.password ?: "") }
     var shareName by remember { mutableStateOf(editingConnection?.shareName ?: "") }
@@ -85,9 +89,10 @@ fun SMBConScreen(
     val context = LocalContext.current
 
 
-    // 验证分享名称是否以/开头
-    val isShareNameValid = !shareName.startsWith("/")
-    //val shareNameError = if (!isShareNameValid) "分享名称不能以'/'开头" else ""
+    val server = ip.trim()
+    val share = FileBrowserLogic.normalizeSmbShareName(shareName)
+    val smbPort = FileBrowserLogic.parseSmbPort(port)
+    val connectionConfig = smbPort?.let { SMBConfig(server, share, "/", username, password, it) }
 
     // 检查是否已连接
     val isConnected = connectionStatus is FileConnectionStatus.Connected ||
@@ -119,6 +124,15 @@ fun SMBConScreen(
                 )
 
                 TvTextField(
+                    value = port,
+                    onValueChange = { port = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.ui_label_smb_port),
+                    isError = smbPort == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+
+                TvTextField(
                     value = username,
                     onValueChange = { username = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -135,14 +149,9 @@ fun SMBConScreen(
 
                 TvTextField(
                     value = shareName,
-                    onValueChange = {
-                        if (!it.startsWith("/")) {
-                            shareName = it
-                        }
-                    },
+                    onValueChange = { shareName = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = stringResource(R.string.ui_label_share_name_no_leading_slash),
-                    isError = !isShareNameValid,
+                    label = stringResource(R.string.ui_label_smb_share_name),
                 )
 
                 TvTextField(
@@ -165,11 +174,12 @@ fun SMBConScreen(
                     modifier = Modifier.weight(1f),
                     enabled = true,
                     onClick = {
-                        if (!Tools.validateSMBConnectionParams(ip, shareName, aliasName)) {
+                        if (connectionConfig == null) {
+                            showToast(context, context.getString(R.string.ui_label_smb_port_invalid))
                             return@MyIconButton
                         }
-                        viewModel.testConnectSMB(ip, username, password, shareName)
-                        //viewModel.listSMBFiles(config = SMBConfig(ip,shareName,"/",username,password))
+                        if (!Tools.validateSMBConnectionParams(server, share, aliasName)) return@MyIconButton
+                        viewModel.connectToSMB(connectionConfig, test = true)
                     },
                 )
 
@@ -178,34 +188,40 @@ fun SMBConScreen(
                     icon = R.drawable.save24dp,
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        if (!Tools.validateSMBConnectionParams(ip, shareName, aliasName)) {
+                        if (connectionConfig == null) {
+                            showToast(context, context.getString(R.string.ui_label_smb_port_invalid))
                             return@MyIconButton
                         }
+                        if (!Tools.validateSMBConnectionParams(server, share, aliasName)) return@MyIconButton
 
                         val connection = SMBConnection(
                             id = editingConnection?.id ?: UUID.randomUUID().toString(),
                             name = aliasName.ifBlank { context.getString(R.string.ui_label_unnamed_smb_connection) },
-                            ip = ip,
+                            ip = server,
                             username = username,
                             password = password,
-                            shareName = shareName
+                            shareName = share,
+                            port = connectionConfig.port,
                         )
 
+                        val tested = connectionStatus is FileConnectionStatus.FilesLoaded &&
+                            viewModel.isConnectedTo(connectionConfig)
                         val editing = editingConnection
                         if (editing != null) {
                             // 编辑模式：只改了别名这类非连接信息时，不必重新测试连接
-                            val networkChanged = ip != editing.ip ||
+                            val networkChanged = server != editing.ip ||
+                                    connectionConfig.port != editing.effectivePort ||
                                     username != editing.username ||
                                     password != editing.password ||
-                                    shareName != editing.shareName
-                            if (networkChanged && !isConnected) {
+                                    share != editing.shareName
+                            if (networkChanged && !tested) {
                                 showToast(context, context.getString(R.string.ui_label_save_after_successful_connection))
                                 return@MyIconButton
                             }
                             smbListViewModel.updateConnection(connection)
                             showToast(context, context.getString(R.string.ui_label_connection_saved))
                             mainNavController.popBackStack()
-                        } else if (isConnected) {
+                        } else if (tested) {
                             if (smbListViewModel.addConnection(connection)) {
                                 showToast(context, context.getString(R.string.ui_label_added_successfully))
                             } else {
@@ -267,9 +283,10 @@ fun SMBConScreen(
             } else {
                 // 2. 未连接：显示扫码组件
                 // 只需这一行代码！
-                RemoteInputQRPanel { config ->
+                RemoteInputQRPanel(includePort = true) { config ->
                     // 这里处理回调，自动填充
                     config.ip?.let { if (it.isNotBlank()) ip = it }
+                    config.port?.let { port = it }
                     config.username?.let { if (it.isNotBlank()) username = it }
                     config.password?.let { if (it.isNotBlank()) password = it }
                     config.shareName?.let { if (it.isNotBlank()) shareName = it }

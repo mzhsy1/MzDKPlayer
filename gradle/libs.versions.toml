@@ -1,7 +1,7 @@
 [versions]
 accompanistPermissions = "0.37.3"
 
-agp = "9.5.1"
+agp = "9.5.3"
 akdanmaku = "1.0.3"
 
 ashley = "1.7.4"
@@ -19,7 +19,7 @@ vlcAndroidMini = "3.7.8"
 kotlin = "2.4.21"
 coreKtx = "1.19.1"
 appcompat = "1.8.0"
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 logbackAndroid = "3.0.0"
 desugarJdkLibs = "2.1.5" # 检查是否有更新版本
 media3UiCompose = "1.11.1"
@@ -41,9 +41,9 @@ media3Ui = "1.11.1"
 # 手机端 UI 专用的 Compose Material 3。电视端用 androidx.tv.material3，两边是两套独立的设计系统，不共用组件。
 # 只有 1.5.0-alpha 起 MaterialExpressiveTheme / MotionScheme / LoadingIndicator / ButtonGroup 才是 public
 # （1.4.0 稳定版里这些全是 internal），要「全面 Expressive」只能上这个版本。
-material3 = "1.5.0-rc01"
+material3 = "1.5.0"
 materialIconsCore = "1.7.8"
-lifecycleRuntimeKtx = "2.11.0"
+lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
 datastorePreferences = "1.2.1"
 navigationCompose = "2.9.8"

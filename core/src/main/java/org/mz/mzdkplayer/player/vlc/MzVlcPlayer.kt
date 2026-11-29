@@ -4,6 +4,8 @@ package org.mz.mzdkplayer.player.vlc
 
 import android.content.Context
 
+import android.graphics.Color
+
 import android.net.Uri
 
 import android.util.Log
@@ -160,11 +162,7 @@ class MzVlcPlayer(
 
 
 
-        "--clock-synchro=0",
-
-        "--sub-autodetect-file",
-
-        "--sub-autodetect-fuzzy=2" // 模糊匹配：1=始终匹配，2=匹配文件名（含后缀）
+        "--clock-synchro=0"
 
     ).apply {
 
@@ -193,6 +191,26 @@ class MzVlcPlayer(
         // 视频输出侧的 FreeType 使用共用字号，媒体输入侧的 libass 另设缩放。
         add("--freetype-rel-fontsize=${SubtitleTextSize.VLC_HEIGHT_DIVISOR}")
         add("--sub-text-scale=${SubtitleTextSize.vlcScalePercent(subtitleSettings.subFontSize)}")
+        // VLC 的 FreeType 分别接收 RGB 与 0–255 的不透明度，设置页保存的是 ARGB。
+        add("--freetype-color=${subtitleSettings.subColor and 0xFFFFFFL}")
+        add("--freetype-opacity=${(subtitleSettings.subColor ushr 24) and 0xFFL}")
+        val background = subtitleSettings.subBgColor.toInt()
+        val backgroundOpacity = Color.alpha(background)
+        // android_display 的字幕 Surface 按预乘 Alpha 合成，VLC 3 写入的背景 RGB 需要先乘不透明度。
+        val backgroundRgb = Color.rgb(
+            Color.red(background) * backgroundOpacity / 255,
+            Color.green(background) * backgroundOpacity / 255,
+            Color.blue(background) * backgroundOpacity / 255,
+        ) and 0xFFFFFF
+        add("--freetype-background-color=$backgroundRgb")
+        add("--freetype-background-opacity=$backgroundOpacity")
+
+        if (subtitleSettings.autoLoadSubtitle) {
+            add("--sub-autodetect-file")
+            add("--sub-autodetect-fuzzy=2")
+        } else {
+            add("--no-sub-autodetect-file")
+        }
 
         if (subtitleSettings.ignoreAssFont) {
 

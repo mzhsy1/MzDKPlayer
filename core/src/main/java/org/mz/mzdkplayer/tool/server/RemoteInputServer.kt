@@ -22,6 +22,7 @@ data class RemoteConfig(
 
 class RemoteInputServer(
     port: Int,
+    private val includePort: Boolean,
     private val onReceive: (RemoteConfig) -> Unit
 ) : NanoHTTPD(port) {
 
@@ -61,6 +62,10 @@ class RemoteInputServer(
     }
 
     private fun getHtmlPage(): String {
+        val portField = if (includePort) {
+            """<label for="port">端口</label>
+               <input id="port" type="number" min="1" max="65535" placeholder="默认 445">"""
+        } else ""
         return """
             <!DOCTYPE html>
             <html>
@@ -87,6 +92,8 @@ class RemoteInputServer(
                     
                     <label>服务器地址</label>
                     <input id="ip" placeholder="IP地址 / 服务器地址">
+
+                    $portField
                     
                     <label>用户名</label>
                     <input id="username" placeholder="用户名">
@@ -108,6 +115,7 @@ class RemoteInputServer(
                         const statusEl = document.getElementById('status');
                         const data = {
                             ip: document.getElementById('ip').value,
+                            port: document.getElementById('port')?.value,
                             username: document.getElementById('username').value,
                             password: document.getElementById('password').value,
                             shareName: document.getElementById('shareName').value,

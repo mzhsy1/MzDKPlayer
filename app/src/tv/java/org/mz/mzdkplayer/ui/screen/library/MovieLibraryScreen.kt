@@ -46,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.paging.LoadState
@@ -55,9 +54,9 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -68,6 +67,7 @@ import org.mz.mzdkplayer.ui.screen.common.LibraryEmpty
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MyFileDialog
 import org.mz.mzdkplayer.ui.screen.common.showToast
+import org.mz.mzdkplayer.ui.screen.common.TvDialog
 import org.mz.mzdkplayer.viewmodel.MediaLibraryViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.ui.theme.myListItemCoverColor
@@ -440,66 +440,58 @@ fun MovieVersionSelectionDialog(
     onVersionClick: (MediaCacheEntity) -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier
-                .widthIn(max = 560.dp)
-                .height(380.dp),
-            shape = MaterialTheme.shapes.large,
-            colors = SurfaceDefaults.colors(
-                containerColor = Color(0xFF1E2127)
+    TvDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(max = 560.dp).height(380.dp)
+    ) {
+        Column(modifier = Modifier.padding(28.dp)) {
+            Text(
+                text = stringResource(R.string.ui_label_select_version_for_title, title),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Bold
             )
-        ) {
-            Column(modifier = Modifier.padding(28.dp)) {
-                Text(
-                    text = stringResource(R.string.ui_label_select_version_for_title, title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.ui_label_tip_modify_tmdb_info),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.ui_label_tip_modify_tmdb_info),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalContentColor.current.copy(alpha = 0.75f)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
 
-                if (versions.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.ui_label_loading), color = Color.Gray)
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(versions) { version ->
-                            ListItem(
-                                selected = false,
-                                onClick = { onVersionClick(version) },
-                                onLongClick = { onLongClick() },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = myListItemCoverColor(),
-                                overlineContent = {
-                                    Text(
-                                        text = "[${version.dataSourceType}] ${version.connectionName}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                },
-                                headlineContent = {
-                                    Text(
-                                        text = version.fileName,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                            )
-                        }
+            if (versions.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.ui_label_loading))
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(versions) { version ->
+                        ListItem(
+                            selected = false,
+                            onClick = { onVersionClick(version) },
+                            onLongClick = { onLongClick() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = myListItemCoverColor(),
+                            overlineContent = {
+                                Text(
+                                    text = "[${version.dataSourceType}] ${version.connectionName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                            headlineContent = {
+                                Text(
+                                    text = version.fileName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                        )
                     }
                 }
             }

@@ -63,11 +63,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavHostController
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -92,6 +92,7 @@ import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreenWithSub
 import org.mz.mzdkplayer.ui.screen.common.LocalizedStatusText
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
+import org.mz.mzdkplayer.ui.screen.common.TvDialog
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.tool.Tools.fromBase64
 import org.mz.mzdkplayer.tool.Tools.toBase64
@@ -640,108 +641,97 @@ fun FullDescriptionDialog(
     overview: String,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Box(
+    TvDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxSize().padding(24.dp)
+    ) {
+        Column(
             modifier = Modifier
+                .padding(36.dp)
                 .fillMaxSize()
-                .padding(24.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF262A31), Color(0xFF14161A))
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
         ) {
-            Column(
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 标题下的强调线
+            Box(
                 modifier = Modifier
-                    .padding(36.dp)
-                    .fillMaxSize()
+                    .width(56.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(DetailAccentGold)
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 滚动文本区域
+            val scrollState = rememberScrollState()
+            val coroutineScope = rememberCoroutineScope()
+            var isFocused by remember { mutableStateOf(false) }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .border(
+                        width = if (isFocused) 2.dp else 0.dp,
+                        color = if (isFocused) Color.White.copy(alpha = 0.5f) else Color.Transparent,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown) {
+                            when (event.nativeKeyEvent.keyCode) {
+                                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                    coroutineScope.launch {
+                                        scrollState.animateScrollBy(200f)
+                                    }
+                                    true
+                                }
+
+                                KeyEvent.KEYCODE_DPAD_UP -> {
+                                    coroutineScope.launch {
+                                        scrollState.animateScrollBy(-200f)
+                                    }
+                                    true
+                                }
+
+                                else -> false
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    .verticalScroll(scrollState)
+                    .padding(8.dp)
             ) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
+                    text = overview,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LocalContentColor.current.copy(alpha = 0.85f),
+                    lineHeight = 34.sp,
+                    fontSize = 18.sp
                 )
+            }
 
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-                // 标题下的强调线
-                Box(
-                    modifier = Modifier
-                        .width(56.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(DetailAccentGold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                MyIconButton(
+                    text = stringResource(R.string.ui_label_close),
+                    icon = R.drawable.baseline_close_24,
+                    modifier = Modifier.width(140.dp),
+                    onClick = onDismiss
                 )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // 滚动文本区域
-                val scrollState = rememberScrollState()
-                val coroutineScope = rememberCoroutineScope()
-                var isFocused by remember { mutableStateOf(false) }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .border(
-                            width = if (isFocused) 2.dp else 0.dp,
-                            color = if (isFocused) Color.White.copy(alpha = 0.5f) else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .focusable()
-                        .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown) {
-                                when (event.nativeKeyEvent.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                        coroutineScope.launch {
-                                            scrollState.animateScrollBy(200f)
-                                        }
-                                        true
-                                    }
-
-                                    KeyEvent.KEYCODE_DPAD_UP -> {
-                                        coroutineScope.launch {
-                                            scrollState.animateScrollBy(-200f)
-                                        }
-                                        true
-                                    }
-
-                                    else -> false
-                                }
-                            } else {
-                                false
-                            }
-                        }
-                        .verticalScroll(scrollState)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = overview,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = 0.85f),
-                        lineHeight = 34.sp,
-                        fontSize = 18.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    MyIconButton(
-                        text = stringResource(R.string.ui_label_close),
-                        icon = R.drawable.baseline_close_24,
-                        modifier = Modifier.width(140.dp),
-                        onClick = onDismiss
-                    )
-                }
             }
         }
     }

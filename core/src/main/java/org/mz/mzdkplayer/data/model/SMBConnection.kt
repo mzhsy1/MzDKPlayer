@@ -1,5 +1,8 @@
 package org.mz.mzdkplayer.data.model
 
+import com.google.gson.annotations.SerializedName
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
+
 /**
  * SMB单个连接配置DataClass
  **/
@@ -10,5 +13,9 @@ data class SMBConnection(
     val ip: String?,
     val username: String?,
     val password: String?,
-    val shareName: String?
-)
+    val shareName: String?,
+    @SerializedName("port") val port: Int? = null,
+) {
+    val effectivePort: Int
+        get() = port ?: FileBrowserLogic.DEFAULT_SMB_PORT
+}

@@ -114,6 +114,7 @@ class SMBListViewModel(application: Application) : AndroidViewModel(application)
         return connections.any { existing ->
             existing.id == newConnection.id ||
                     (existing.ip == newConnection.ip &&
+                            existing.effectivePort == newConnection.effectivePort &&
                             existing.username == newConnection.username &&
                             existing.shareName == newConnection.shareName &&
                             existing.password == newConnection.password)

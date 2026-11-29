@@ -267,13 +267,14 @@ fun WebDavConListScreen(
         // 把弹窗挂载在最外层，保证它不会随着面板的消失而消失
         if (showDeleteDialog) {
             DeleteConfirmDialog(
-                title = "删除连接",
-                message = "确定要删除这个 WebDAV 连接吗？",
+                title = stringResource(R.string.ui_label_delete_connection),
+                message = stringResource(R.string.ui_label_delete_connection_confirm, "WebDAV"),
                 onConfirm = {
                     // 点击确认后，才真正执行删除操作
                     // 这里的 selectedId 需要根据你父组件的逻辑传过来
                     Log.d("selectedId",selectedId)
                     webDavListViewModel.deleteConnection(selectedId)
+                    showDeleteDialog = false
 
 
                 },

@@ -20,6 +20,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.FileTimeParse
 
 /**
@@ -90,6 +91,7 @@ object FileTimeResolver {
     private fun smbFileTime(mediaUri: String): Long? {
         val uri = Uri.parse(mediaUri)
         val host = uri.host ?: return null
+        val port = uri.port.takeUnless { it == -1 } ?: FileBrowserLogic.DEFAULT_SMB_PORT
         val segments = (uri.path ?: return null).split("/").filter { it.isNotEmpty() }
         if (segments.size < 2) return null
 
@@ -108,7 +110,7 @@ object FileTimeResolver {
                 .withTimeout(TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
                 .build()
             client = SMBClient(config)
-            connection = client.connect(host)
+            connection = client.connect(host, port)
             session = connection.authenticate(
                 AuthenticationContext(username, password.toCharArray(), null)
             )

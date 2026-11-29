@@ -10,6 +10,7 @@ import androidx.tv.material3.ListItemColors
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.SelectableChipColors
+import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.TabColors
 import androidx.tv.material3.TabDefaults
 
@@ -21,6 +22,13 @@ private val FocusedBackground = Color(255, 250, 245, 255) // 最亮米白
 private val FocusedContent = Color(80, 70, 60)          // 暖深灰
 private val FocusedSelectedBackground = Color(255, 240, 200, 255) // 米黄色/淡金色
 private val FocusedSelectedContent = Color(80, 70, 60)         // 暖深灰
+
+@Composable
+internal fun tvDialogColors() = SurfaceDefaults.colors(
+    containerColor = Color(0xFF1B1B21),
+    contentColor = DefaultContent
+)
+
 @Composable
 fun myIconButtonColor(): ButtonColors{
     return ButtonDefaults.colors(

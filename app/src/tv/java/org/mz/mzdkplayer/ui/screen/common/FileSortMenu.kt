@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,12 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
-import kotlinx.coroutines.delay
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.tool.logic.FileSortLogic
 import org.mz.mzdkplayer.tool.logic.FileSortOption
@@ -104,11 +102,6 @@ fun FileSortEntry(
  *
  * 焦点细节：初始焦点直接落在「当前生效的那一档」上，一进来按上下就能换。
  *
- * 防误触用「开门闸」（打开 250ms 内不响应点击）而不是拦按键：MyFileDialog / ISODialog 那套
- * `onPreviewKeyEvent` 拦 KeyUp 的做法会把 **下一次** 确定键的 KeyUp 也一起吃掉
- * （keyUp 被 preview 消费，clickable 收不到，等于要按两次才生效）。
- * 这里改成打开后 250ms 内忽略点击：打开弹层的那次按键自然落在窗口之外，
- * 之后的按键一次就能选中。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -118,73 +111,58 @@ fun FileSortDialog(
     onSelect: (FileSortOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        var ready by remember { mutableStateOf(false) }
+    TvDialog(onDismissRequest = onDismiss, modifier = Modifier.width(380.dp)) {
         val selectedItemRequester = remember { FocusRequester() }
-
         LaunchedEffect(Unit) {
-            // 等一帧让弹层里的节点挂上 FocusRequester；拿不到就交给系统默认焦点
-            delay(120)
-            runCatching { selectedItemRequester.requestFocus() }
-            delay(150)
-            ready = true
+            withFrameNanos { }
+            selectedItemRequester.requestFocus()
         }
+        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.baseline_sort_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Color(0xFFE9C46A),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.ui_label_file_sort),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
 
-        Box(
-            modifier = Modifier
-                .width(380.dp)
-                .background(Color(0xFF1B1B21), RoundedCornerShape(18.dp))
-                .padding(vertical = 12.dp),
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.baseline_sort_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = Color(0xFFE9C46A),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.ui_label_file_sort),
-                        color = Color(0xFFF4F1EA),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
+            SortOptionRow(
+                label = stringResource(R.string.ui_label_file_sort_folders_first),
+                selected = current.foldersFirst,
+                onClick = { onToggleFoldersFirst(!current.foldersFirst) },
+            )
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.08f))
+            )
+
+            FileSortLogic.PRESETS.forEach { preset ->
+                val option = preset.copy(foldersFirst = current.foldersFirst)
+                val isSelected = preset.field == current.field && preset.descending == current.descending
                 SortOptionRow(
-                    label = stringResource(R.string.ui_label_file_sort_folders_first),
-                    selected = current.foldersFirst,
-                    onClick = { if (ready) onToggleFoldersFirst(!current.foldersFirst) },
+                    label = fileSortLabel(option),
+                    selected = isSelected,
+                    // 当前档位挂 FocusRequester，弹层打开后方向键立刻可用
+                    modifier = if (isSelected) Modifier.focusRequester(selectedItemRequester) else Modifier,
+                    onClick = { onSelect(option) },
                 )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp)
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.08f))
-                )
-
-                FileSortLogic.PRESETS.forEach { preset ->
-                    val option = preset.copy(foldersFirst = current.foldersFirst)
-                    val isSelected = preset.field == current.field && preset.descending == current.descending
-                    SortOptionRow(
-                        label = fileSortLabel(option),
-                        selected = isSelected,
-                        // 当前档位挂 FocusRequester，弹层打开后方向键立刻可用
-                        modifier = if (isSelected) Modifier.focusRequester(selectedItemRequester) else Modifier,
-                        // 防止「打开弹层的那一次确定键」直接触发某一项
-                        onClick = { if (ready) onSelect(option) },
-                    )
-                }
             }
         }
     }

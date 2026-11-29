@@ -470,7 +470,7 @@ private fun SMBConnection.toItem(): PhoneConnectionItem = PhoneConnectionItem(
     id = id.orEmpty(),
     title = name.orEmpty().ifBlank { ip.orEmpty() },
     detail = listOfNotNull(
-        ip?.takeIf { it.isNotBlank() },
+        ip?.takeIf { it.isNotBlank() }?.let { FileBrowserLogic.smbAuthority(it, effectivePort) },
         shareName?.takeIf { it.isNotBlank() },
     ).joinToString(" · "),
     initialPath = SMB_ROOT_PATH,

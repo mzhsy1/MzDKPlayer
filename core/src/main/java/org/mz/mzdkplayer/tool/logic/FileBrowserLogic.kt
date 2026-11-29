@@ -41,9 +41,24 @@ object FileBrowserLogic {
      */
     private const val SMB_ATTRIBUTE_DIRECTORY = 0x00000010L
 
-    /** `smb://[username:password@]server/share[/path]`，账号密码段可选。 */
+    const val DEFAULT_SMB_PORT = 445
+
+    /** `smb://[username:password@]server[:port]/share[/path]`。 */
     private val SMB_URL_PATTERN =
-        Regex("^smb://(?:([^:]+):([^@]+)@)?([^/]+)/([^/]+)(/.*)?$")
+        Regex("^smb://(?:([^:/@]*):([^/@]*)@)?(\\[[^/\\]]+\\]|[^:/@]+)(?::([0-9]+))?/([^/]+)(/.*)?$")
+
+    fun parseSmbPort(input: String): Int? {
+        val port = input.trim()
+        if (port.isEmpty()) return DEFAULT_SMB_PORT
+        return port.toIntOrNull()?.takeIf { it in 1..65535 }
+    }
+
+    fun normalizeSmbShareName(share: String): String = share.trim().trim('/')
+
+    fun smbAuthority(server: String, port: Int): String {
+        val host = if (':' in server && !server.startsWith('[')) "[$server]" else server
+        return if (port == DEFAULT_SMB_PORT) host else "$host:$port"
+    }
 
     /** 由 SMB 文件属性位判断是不是目录。 */
     fun isSmbDirectory(fileAttributes: Long): Boolean =
@@ -68,19 +83,21 @@ object FileBrowserLogic {
     /**
      * 解析 `smb://username:password@server/share/path/to/directory` 形式的地址。
      *
-     * - 账号密码段可省略，省略时账号兜底为 `guest`、密码为空；
+     * - 账号密码段可省略，省略时账号兜底为 `guest`、密码为空；显式空账号保持为空；
      * - 路径段可省略，省略或为空白时兜底为 `"/"`；
      * - 整体格式不匹配（例如不是 smb 协议、缺少 share）时返回 null，由调用方决定兜底值。
      */
     fun parseSmbUrl(url: String): SmbUrlParts? {
         val match = SMB_URL_PATTERN.find(url) ?: return null
-        val (username, password, server, share, rawPath) = match.destructured
+        val (username, password, server, rawPort, share, rawPath) = match.destructured
+        val port = parseSmbPort(rawPort) ?: return null
         return SmbUrlParts(
             server = server,
             share = share,
             path = rawPath.trim().ifEmpty { "/" },
-            username = username.ifEmpty { "guest" },
-            password = password.ifEmpty { "" }
+            username = if (match.groups[1] == null) "guest" else username,
+            password = password,
+            port = port,
         )
     }
 
@@ -90,11 +107,12 @@ object FileBrowserLogic {
         share: String,
         path: String,
         username: String,
-        password: String
+        password: String,
+        port: Int = DEFAULT_SMB_PORT,
     ): String = if (username.isNotEmpty() && password.isNotEmpty()) {
-        "smb://$username:$password@$server/$share$path"
+        buildSmbUrlWithCredentials(server, share, path, username, password, port)
     } else {
-        "smb://$server/$share$path"
+        "smb://${smbAuthority(server, port)}/${normalizeSmbShareName(share)}$path"
     }
 
     /**
@@ -107,8 +125,9 @@ object FileBrowserLogic {
         share: String,
         path: String,
         username: String,
-        password: String
-    ): String = "smb://$username:$password@$server/$share$path"
+        password: String,
+        port: Int = DEFAULT_SMB_PORT,
+    ): String = "smb://$username:$password@${smbAuthority(server, port)}/${normalizeSmbShareName(share)}$path"
 
     // ══════════════════════════ FTP ══════════════════════════
 
@@ -352,7 +371,8 @@ data class SmbUrlParts(
     val share: String,
     val path: String,
     val username: String,
-    val password: String
+    val password: String,
+    val port: Int = FileBrowserLogic.DEFAULT_SMB_PORT,
 )
 
 /**

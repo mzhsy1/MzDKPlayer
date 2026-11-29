@@ -8,7 +8,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
@@ -44,11 +46,29 @@ import org.mz.mzdkplayer.data.repository.RecentConnectionRepository
 import org.mz.mzdkplayer.viewmodel.MediaLibraryViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.tool.Tools.toBase64
+import org.mz.mzdkplayer.tool.logic.RecentConnectionLogic
+import org.mz.mzdkplayer.ui.screen.common.DeleteConfirmDialog
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.ui.screen.common.TwoArcLoading
 import java.text.DateFormat
 import java.util.Date
+
+private enum class HomeHistorySection(val title: Int) {
+    WATCHED(R.string.ui_label_recently_watched),
+    CONNECTIONS(R.string.ui_label_recent_connections),
+    ACCESSED(R.string.ui_label_recently_visited)
+}
+
+private data class HomeHistoryRemoval(
+    val section: HomeHistorySection,
+    val key: String,
+    val index: Int,
+    val name: String,
+    val delete: () -> Unit
+)
+
+private data class HomeHistoryFocus(val removal: HomeHistoryRemoval, val waitForDeletion: Boolean)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -56,7 +76,8 @@ fun HomeScreen(
     viewModel: MediaLibraryViewModel,
     navController: NavController,
     homeNavController: NavController,
-    settingsViewModel: SettingsViewModel
+    settingsViewModel: SettingsViewModel,
+    onDeleteMediaHistory: (String) -> Unit
 ) {
     val recentlyWatched by viewModel.recentlyWatched.collectAsState()
     val recentlyAdded = viewModel.recentlyAdded.collectAsLazyPagingItems()
@@ -79,13 +100,32 @@ fun HomeScreen(
 
     // 内容列表的焦点请求器：主页的初始焦点落在这里的第一张卡上
     val mainFocusRequester = remember { FocusRequester() }
+    var pendingRemoval by remember { mutableStateOf<HomeHistoryRemoval?>(null) }
+    var focusAfterDialog by remember { mutableStateOf<HomeHistoryFocus?>(null) }
+    val onRequestRemoval: (HomeHistoryRemoval) -> Unit = { pendingRemoval = it }
+    val onFocusRestored: () -> Unit = { focusAfterDialog = null }
+    // 弹窗使用独立窗口，等主页重新获得窗口焦点后再恢复卡片焦点。
+    val historyFocus = if (LocalWindowInfo.current.isWindowFocused) focusAfterDialog else null
+
+    val historySectionIsEmpty = when (historyFocus?.removal?.section) {
+        HomeHistorySection.WATCHED -> recentlyWatched.isEmpty()
+        HomeHistorySection.CONNECTIONS -> recentConnections.isEmpty()
+        HomeHistorySection.ACCESSED -> recentlyAccessed.isEmpty()
+        null -> false
+    }
+    LaunchedEffect(historySectionIsEmpty, isLoading) {
+        if (historySectionIsEmpty && !isLoading) {
+            mainFocusRequester.requestFocus()
+            onFocusRestored()
+        }
+    }
 
     LaunchedEffect(Unit) {
         mainFocusRequester.requestFocus()
     }
 
-    // 数据还没加载完时列表还不存在（显示的是加载态），加载完成后再请求一次
-    LaunchedEffect(isLoading) {
+    // 加载结束或内容区切换为空白页后，给新出现的控件焦点。
+    LaunchedEffect(isLoading, isEmpty) {
         if (!isLoading) {
             mainFocusRequester.requestFocus()
         }
@@ -118,50 +158,48 @@ fun HomeScreen(
                     ) {
                         // 最近观看 Section
                         if (recentlyWatched.isNotEmpty()) {
-                            item {
-                                SectionHeader(
-                                    title = stringResource(R.string.ui_label_recently_watched),
-                                    modifier = Modifier.padding(start = 32.dp)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                    contentPadding = PaddingValues(start = 32.dp, end = 32.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    items(recentlyWatched) { item ->
-                                        HistoryCard(item, navController, settingsState.hideDetails)
-                                    }
+                            item(key = HomeHistorySection.WATCHED.name) {
+                                HomeHistoryRow(
+                                    section = HomeHistorySection.WATCHED,
+                                    entries = recentlyWatched,
+                                    itemKey = { it.history.mediaUri },
+                                    itemName = { it.metadata?.title ?: it.history.fileName },
+                                    onDelete = { onDeleteMediaHistory(it.history.mediaUri) },
+                                    onRequestRemoval = onRequestRemoval,
+                                    historyFocus = historyFocus,
+                                    onFocusRestored = onFocusRestored
+                                ) { item, modifier, onLongClick ->
+                                    HistoryCard(item, navController, settingsState.hideDetails, modifier, onLongClick)
                                 }
                             }
                         }
 
                         // 最近访问的连接 Section：点一下直接回到那个存储的文件列表
                         if (recentConnections.isNotEmpty()) {
-                            item {
-                                SectionHeader(
-                                    title = stringResource(R.string.ui_label_recent_connections),
-                                    modifier = Modifier.padding(start = 32.dp)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                    contentPadding = PaddingValues(start = 32.dp, end = 32.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    items(recentConnections) { connection ->
-                                        RecentConnectionCard(
-                                            item = connection,
-                                            onClick = { navController.navigate(connection.route) }
-                                        )
-                                    }
+                            item(key = HomeHistorySection.CONNECTIONS.name) {
+                                HomeHistoryRow(
+                                    section = HomeHistorySection.CONNECTIONS,
+                                    entries = recentConnections,
+                                    itemKey = RecentConnectionLogic::keyOf,
+                                    itemName = { it.name },
+                                    onDelete = { RecentConnectionRepository.remove(it.type, it.name) },
+                                    onRequestRemoval = onRequestRemoval,
+                                    historyFocus = historyFocus,
+                                    onFocusRestored = onFocusRestored
+                                ) { connection, modifier, onLongClick ->
+                                    RecentConnectionCard(
+                                        item = connection,
+                                        onClick = { navController.navigate(connection.route) },
+                                        onLongClick = onLongClick,
+                                        modifier = modifier
+                                    )
                                 }
                             }
                         }
 
                         // 最近添加 Section
                         if (recentlyAdded.itemCount > 0) {
-                            item {
+                            item(key = "recentlyAdded") {
                                 SectionHeader(
                                     title = stringResource(R.string.ui_label_recently_added),
                                     modifier = Modifier.padding(start = 32.dp)
@@ -183,20 +221,18 @@ fun HomeScreen(
 
                         // 最近访问的文件 Section
                         if (recentlyAccessed.isNotEmpty()) {
-                            item {
-                                SectionHeader(
-                                    title = stringResource(R.string.ui_label_recently_visited),
-                                    modifier = Modifier.padding(start = 32.dp)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                    contentPadding = PaddingValues(start = 32.dp, end = 32.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    items(recentlyAccessed) { item ->
-                                        FileHistoryCard(item, navController)
-                                    }
+                            item(key = HomeHistorySection.ACCESSED.name) {
+                                HomeHistoryRow(
+                                    section = HomeHistorySection.ACCESSED,
+                                    entries = recentlyAccessed,
+                                    itemKey = { it.mediaUri },
+                                    itemName = { it.fileName },
+                                    onDelete = { onDeleteMediaHistory(it.mediaUri) },
+                                    onRequestRemoval = onRequestRemoval,
+                                    historyFocus = historyFocus,
+                                    onFocusRestored = onFocusRestored
+                                ) { item, modifier, onLongClick ->
+                                    FileHistoryCard(item, navController, modifier, onLongClick)
                                 }
                             }
                         }
@@ -220,6 +256,91 @@ fun HomeScreen(
                         HomeShortcutRow(homeNavController = homeNavController)
                     }
                 }
+            }
+        }
+    }
+
+    pendingRemoval?.let { removal ->
+        val message = if (removal.section == HomeHistorySection.CONNECTIONS) {
+            R.string.home_history_delete_connection_message
+        } else {
+            R.string.home_history_delete_playback_message
+        }
+        DeleteConfirmDialog(
+            title = stringResource(R.string.home_history_delete_title),
+            message = stringResource(message, removal.name),
+            onDismiss = {
+                pendingRemoval = null
+                focusAfterDialog = HomeHistoryFocus(removal, waitForDeletion = false)
+            },
+            onConfirm = {
+                pendingRemoval = null
+                focusAfterDialog = HomeHistoryFocus(removal, waitForDeletion = true)
+                removal.delete()
+            }
+        )
+    }
+}
+
+@Composable
+private fun <T> HomeHistoryRow(
+    section: HomeHistorySection,
+    entries: List<T>,
+    itemKey: (T) -> String,
+    itemName: (T) -> String,
+    onDelete: (T) -> Unit,
+    onRequestRemoval: (HomeHistoryRemoval) -> Unit,
+    historyFocus: HomeHistoryFocus?,
+    onFocusRestored: () -> Unit,
+    card: @Composable (T, Modifier, () -> Unit) -> Unit
+) {
+    val rowState = rememberLazyListState()
+    val focusIndex = historyFocus?.takeIf { it.removal.section == section }?.let { focus ->
+        val currentIndex = entries.indexOfFirst { itemKey(it) == focus.removal.key }
+        when {
+            // 删除完成后，焦点交给原位置的后继卡片，末尾则交给上一张。
+            currentIndex < 0 -> focus.removal.index.coerceAtMost(entries.lastIndex)
+            focus.waitForDeletion -> null
+            else -> currentIndex
+        }
+    }
+    LaunchedEffect(focusIndex) {
+        if (focusIndex != null && rowState.layoutInfo.visibleItemsInfo.none { it.index == focusIndex }) {
+            rowState.scrollToItem(focusIndex)
+        }
+    }
+
+    Row(
+        modifier = Modifier.padding(horizontal = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionHeader(title = stringResource(section.title))
+        Text(
+            text = stringResource(R.string.home_history_long_press),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.6f)
+        )
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    LazyRow(
+        state = rowState,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(start = 32.dp, end = 32.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        itemsIndexed(entries, key = { _, item -> itemKey(item) }) { index, item ->
+            val focusRequester = remember { FocusRequester() }
+            if (index == focusIndex) {
+                LaunchedEffect(focusRequester) {
+                    withFrameNanos { }
+                    if (focusRequester.requestFocus()) onFocusRestored()
+                }
+            }
+            card(item, Modifier.focusRequester(focusRequester)) {
+                onRequestRemoval(
+                    HomeHistoryRemoval(section, itemKey(item), index, itemName(item)) { onDelete(item) }
+                )
             }
         }
     }
@@ -302,10 +423,12 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun HistoryCard(
+private fun HistoryCard(
     item: HistoryWithMetadata,
     navController: NavController,
-    hideDetails: Boolean
+    hideDetails: Boolean,
+    modifier: Modifier,
+    onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
     val backdrop = item.metadata?.backdropPath ?: item.metadata?.posterPath
@@ -329,8 +452,9 @@ fun HistoryCard(
                     navController.navigate("VideoPlayer/$encodedUri/${item.history.protocolName}/$encodedFileName/$connectionName")
                 }
             },
+            onLongClick = onLongClick,
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f),
             border = CardDefaults.border(
@@ -493,7 +617,12 @@ fun MediaCard(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun FileHistoryCard(item: MediaHistoryEntity, navController: NavController) {
+private fun FileHistoryCard(
+    item: MediaHistoryEntity,
+    navController: NavController,
+    modifier: Modifier,
+    onLongClick: () -> Unit
+) {
     Column(
         modifier = Modifier.width(160.dp)
     ) {
@@ -504,8 +633,9 @@ fun FileHistoryCard(item: MediaHistoryEntity, navController: NavController) {
                 val connectionName = item.connectionName.toBase64()
                 navController.navigate("VideoPlayer/$encodedUri/${item.protocolName}/$encodedFileName/$connectionName")
             },
+            onLongClick = onLongClick,
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f),
             border = CardDefaults.border(
@@ -724,9 +854,10 @@ private fun protocolAccent(type: String): Color = when (type) {
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun RecentConnectionCard(
+private fun RecentConnectionCard(
     item: RecentConnection,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -742,6 +873,7 @@ fun RecentConnectionCard(
     }
     Card(
         onClick = onClick,
+        onLongClick = onLongClick,
         interactionSource = interactionSource,
         shape = CardDefaults.shape(RoundedCornerShape(14.dp)),
         colors = CardDefaults.colors(

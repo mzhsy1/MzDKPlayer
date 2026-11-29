@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -216,6 +217,7 @@ fun MzDKPlayerAPP(
             val selectedIndex = itemRoutes
                 .indexOfFirst { currentHomeRoute == it || currentHomeRoute.startsWith("$it?") }
             val contentFocusRequest = remember { FocusRequester() }
+            var contentHasFocus by remember { mutableStateOf(false) }
             // 内容区按左键时焦点落进侧边栏，落在这一项上（见 FloatingSideBar 的 focusRequester 参数）
             val sideBarFocusRequest = remember { FocusRequester() }
 
@@ -231,6 +233,7 @@ fun MzDKPlayerAPP(
                             // 只是列表第一项不会被按钮压住
                             .padding(start = FloatingSideBarReservedWidth)
                             .focusRequester(contentFocusRequest)
+                            .onFocusChanged { contentHasFocus = it.hasFocus }
                             // 把内容区圈成一个 focus group，并接管「焦点离开内容区」这件事。
                             // 侧边栏和内容本来在同一个焦点树里，内容区在某个方向上没有可聚焦项时，
                             // 2D 搜索会兜底到侧边栏 —— 最典型的就是媒体库页从海报按「上」跳到侧边栏，
@@ -248,7 +251,13 @@ fun MzDKPlayerAPP(
                             }
                     ) {
                         composable("HomePage") {
-                            HomeScreen(libraryViewModel, mainNavController, homeNavController, settingsVM)
+                            HomeScreen(
+                                libraryViewModel,
+                                mainNavController,
+                                homeNavController,
+                                settingsVM,
+                                onDeleteMediaHistory = mediaHistoryViewModel::deleteHistory
+                            )
                         }
                         //声明名为MainPage的页面路由
                         composable("FileHomePage") {
@@ -331,6 +340,8 @@ fun MzDKPlayerAPP(
             LaunchedEffect(windowFocused) {
                 if (!windowFocused) return@LaunchedEffect
                 delay(150)
+                // 首页的弹窗关闭后会恢复卡片焦点，内容区已有焦点时保留当前位置。
+                if (currentHomeRoute == "HomePage" && contentHasFocus) return@LaunchedEffect
                 runCatching { contentFocusRequest.requestFocus() }
             }
 

@@ -21,7 +21,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.data.model.SMBConnection
-import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.PhoneFileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.PhoneMediaLogic
 import org.mz.mzdkplayer.ui.phone.PhoneLocalNetworkPermission
@@ -153,13 +152,16 @@ private suspend fun loadSmbDirectory(
         return PhoneBrowserState.Failed(loadFailedText)
     }
 
-    if (!viewModel.isConnected()) {
-        viewModel.connectToSMB(
-            ip = server,
-            username = connection.username.orEmpty(),
-            password = connection.password.orEmpty(),
-            shareName = share,
-        )
+    val config = SMBConfig(
+        server = server,
+        share = share,
+        path = path,
+        username = connection.username.orEmpty(),
+        password = connection.password.orEmpty(),
+        port = connection.effectivePort,
+    )
+    if (!viewModel.isConnectedTo(config)) {
+        viewModel.connectToSMB(config)
         val settled = withTimeoutOrNull(SMB_CONNECT_TIMEOUT_MS) {
             viewModel.connectionStatus.first {
                 it is FileConnectionStatus.Connected || it is FileConnectionStatus.Error
@@ -172,15 +174,7 @@ private suspend fun loadSmbDirectory(
         }
     }
 
-    viewModel.listSMBFiles(
-        SMBConfig(
-            server = server,
-            share = share,
-            path = path,
-            username = connection.username.orEmpty(),
-            password = connection.password.orEmpty(),
-        )
-    )
+    viewModel.listSMBFiles(config)
     val listed = withTimeoutOrNull(SMB_LIST_TIMEOUT_MS) {
         viewModel.connectionStatus.first {
             it is FileConnectionStatus.FilesLoaded || it is FileConnectionStatus.Error
@@ -206,18 +200,3 @@ private fun SMBFileItem.toBrowserEntry(): PhoneBrowserEntry = PhoneBrowserEntry(
     size = if (isDirectory) null else fileSize.takeIf { it > 0L },
     playbackUri = if (!isDirectory && isPlayableMediaFileName(name)) playbackUri() else null,
 )
-
-/**
- * 交给播放器的 SMB 地址。
- *
- * 用 `buildSmbUrlWithCredentials` 而不是 `buildSmbUrl`：播放地址**始终**要带 userInfo 段，
- * 这两个函数口径不同（见 `FileBrowserLogic` 注释），不要合并。
- */
-internal fun SMBFileItem.playbackUri(): String =
-    FileBrowserLogic.buildSmbUrlWithCredentials(
-        server = server,
-        share = share,
-        path = fullPath,
-        username = username,
-        password = password,
-    )

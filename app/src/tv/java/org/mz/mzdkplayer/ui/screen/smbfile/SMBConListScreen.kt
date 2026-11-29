@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.RecentConnection
 import org.mz.mzdkplayer.data.repository.RecentConnectionRepository
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.Tools.fromBase64
 import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.ui.screen.common.ConListAccent
@@ -194,14 +195,22 @@ fun SMBConListScreen(mainNavController: NavHostController,smbListViewModel: SMBL
                                 },
                                 connectionCardInfo = ConnectionCardInfo(
                                     name = conn.name ?: stringResource(R.string.ui_label_unknown),
-                                    address = conn.ip ?:stringResource(R.string.ui_label_unknown),
+                                    address = conn.ip?.let { FileBrowserLogic.smbAuthority(it, conn.effectivePort) }
+                                        ?: stringResource(R.string.ui_label_unknown),
                                     shareName = conn.shareName ?: stringResource(R.string.ui_label_unknown),
                                     username = conn.username ?: stringResource(R.string.ui_label_unknown),
                                 ),
                                 onClick = {
 
                                     // 🟢 统一使用 Base64 编码
-                                    val smbUri = "smb://${conn.username}:${conn.password}@${conn.ip}/${conn.shareName}/"
+                                    val smbUri = FileBrowserLogic.buildSmbUrlWithCredentials(
+                                        server = conn.ip.orEmpty(),
+                                        share = conn.shareName.orEmpty(),
+                                        path = "/",
+                                        username = conn.username.orEmpty(),
+                                        password = conn.password.orEmpty(),
+                                        port = conn.effectivePort,
+                                    )
                                     val safePath = smbUri.toBase64()
                                     val safeConnectionName = (conn.name ?: "unknown").toBase64()
                                     Log.d("SMBConListScreen", safePath)
@@ -271,13 +280,14 @@ fun SMBConListScreen(mainNavController: NavHostController,smbListViewModel: SMBL
         // 把弹窗挂载在最外层，保证它不会随着面板的消失而消失
         if (showDeleteDialog) {
             DeleteConfirmDialog(
-                title = "删除连接",
-                message = "确定要删除这个 SMB 连接吗？",
+                title = stringResource(R.string.ui_label_delete_connection),
+                message = stringResource(R.string.ui_label_delete_connection_confirm, "SMB"),
                 onConfirm = {
                     // 点击确认后，才真正执行删除操作
                     // 这里的 selectedId 需要根据你父组件的逻辑传过来
                     Log.d("selectedId",selectedId)
                     smbListViewModel.deleteConnection(selectedId)
+                    showDeleteDialog = false
 
 
                 },

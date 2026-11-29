@@ -320,10 +320,6 @@ object Tools {
             MzToastManager.show("请输入分享文件名称")
             return false
         }
-        if (shareName.startsWith("/")) {
-            MzToastManager.show("SMB分享名称不能以/开头")
-            return false
-        }
         // 验证 aliasName 不能为空
         if (aliasName.isBlank()) {
             MzToastManager.show("请输入别名")
@@ -539,6 +535,7 @@ object Tools {
     fun startServerOnAvailablePort(
         startPort: Int,
         maxTries: Int = 20,
+        includePort: Boolean = false,
         onReceive: (RemoteConfig) -> Unit
     ): Pair<RemoteInputServer, Int>? {
         var currentPort = startPort
@@ -546,7 +543,7 @@ object Tools {
         for (i in 0 until maxTries) {
             try {
                 // 尝试创建并启动
-                val server = RemoteInputServer(currentPort, onReceive)
+                val server = RemoteInputServer(currentPort, includePort, onReceive)
                 server.start()
                 // 如果代码走到这里没有报错，说明启动成功了
                 return Pair(server, currentPort)

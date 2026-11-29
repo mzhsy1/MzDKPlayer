@@ -58,17 +58,19 @@
 
     <string name="setting_font_size">フォントサイズ</string>
     <string name="setting_sub_font_size_shared">ExoPlayer と VLC で共通の SRT などのテキスト字幕サイズ（1280×720 を基準に拡大・縮小）</string>
+    <string name="setting_subtitle_common">共通設定</string>
+    <string name="setting_subtitle_engine">エンジン別設定</string>
     <string name="setting_font_color">フォントの色</string>
     <string name="setting_bg_color">背景色</string>
     <string name="setting_bottom_padding">下部からの距離</string>
     <string name="setting_force_pgs_center">PGS字幕を中央寄せ</string>
     <string name="setting_force_pgs_center_sub">グラフィック字幕のみに適用</string>
     <string name="setting_sub_font">カスタムフォント</string>
-    <string name="setting_sub_font_sub">ローカルフォルダからフォントを選択。テキスト字幕（ExoPlayer）のみに適用</string>
+    <string name="setting_sub_font_sub">SRT などのプレーンテキスト字幕に使うフォントファイルを端末から選択します</string>
     <string name="setting_ass_scale">ASS 字幕の拡大率</string>
     <string name="setting_ass_scale_sub">ASS / SSA 字幕をまとめて拡大・縮小（100% = 字幕ファイル本来のサイズ）。VLC エンジンのみ</string>
     <string name="setting_ignore_ass_font">ASS 字幕の指定フォントを無視</string>
-    <string name="setting_ignore_ass_font_sub">ASS / SSA 字幕を上で選んだフォントで描画します。VLC エンジンのみ</string>
+    <string name="setting_ignore_ass_font_sub">選択した字幕フォントで ASS / SSA 字幕を描画します</string>
     <string name="font_default">デフォルトフォント</string>
     <string name="font_picker_title">フォントファイルを選択</string>
     <string name="font_picker_up">一つ上の階層へ</string>
@@ -98,6 +100,11 @@
     <string name="ui_label_media_library">メディアライブラリ</string>
     <string name="ui_label_history">履歴</string>
     <string name="ui_label_recent_connections">最近アクセスした接続</string>
+    <string name="home_history_long_press">決定ボタンの長押しで履歴を削除</string>
+    <string name="home_history_delete_title">この履歴を削除しますか？</string>
+    <string name="home_history_delete_playback_message">「%1$s」の再生履歴と再開位置を削除します。</string>
+    <string name="home_history_delete_connection_message">最近使った接続から「%1$s」を削除します。保存済みの接続はファイルブラウザーから開けます。</string>
+    <string name="ui_label_delete">削除</string>
     <string name="ui_label_http_external_video">)/HTTP/外部ビデオ/外部ビデオ</string>
     <string name="ui_label_unknown">不明</string>
     <string name="ui_label_unknown_filename">不明なファイル名</string>
@@ -151,6 +158,7 @@
     <string name="ui_label_username">ユーザー名</string>
     <string name="ui_label_connection_operations">接続操作</string>
     <string name="ui_label_delete_connection">接続を削除</string>
+    <string name="ui_label_delete_connection_confirm">この %1$s 接続を削除しますか？</string>
     <string name="ui_label_connection_operation">接続の操作</string>
     <string name="ui_label_edit_information">情報を編集</string>
     <string name="ui_label_cancel">キャンセル</string>
@@ -360,7 +368,9 @@
     <string name="ui_label_smb_connection_status">SMBステータス: %s</string>
     <string name="ui_label_server_address">サーバーアドレス</string>
     <string name="ui_label_alias">エイリアス</string>
-    <string name="ui_label_share_name_no_leading_slash">共有名（で始めることはできません）</string>
+    <string name="ui_label_smb_share_name">共有名</string>
+    <string name="ui_label_smb_port">ポート（既定値 445）</string>
+    <string name="ui_label_smb_port_invalid">1 から 65535 までのポート番号を入力してください</string>
     <string name="ui_label_unnamed_smb_connection">名前未設定のSMB接続</string>
     <string name="ui_label_added_successfully">正常に追加されました</string>
     <string name="ui_label_failed_to_add_duplicate_connection">追加に失敗しました: 重複した接続が存在します</string>

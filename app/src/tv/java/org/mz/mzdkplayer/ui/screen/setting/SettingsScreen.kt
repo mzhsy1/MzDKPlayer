@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,12 +24,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.tv.material3.Border
@@ -44,8 +50,6 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Switch
 import androidx.tv.material3.SwitchDefaults
-import androidx.tv.material3.Tab
-import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.common.MzToastManager
@@ -439,13 +443,20 @@ fun AudioSection(state: SettingsUiState, settingsVM: SettingsViewModel) {
     }
 }
 
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SubtitleSection(state: SettingsUiState, settingsVM: SettingsViewModel, navController: NavHostController) {
     val secondsUnit = stringResource(R.string.unit_seconds)
     val engineTabs = listOf(R.string.setting_default_player_exo, R.string.setting_default_player_vlc)
+    val tabFocusRequesters = remember { List(engineTabs.size) { FocusRequester() } }
     var selectedTab by rememberSaveable { mutableIntStateOf(if (state.defaultPlayer == "vlc") 1 else 0) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.setting_subtitle_common),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White
+        )
         NumberControl(
             value = state.subFontSize.toInt(),
             onValueChange = { settingsVM.setSubFontSize(it.toFloat()) },
@@ -456,30 +467,31 @@ fun SubtitleSection(state: SettingsUiState, settingsVM: SettingsViewModel, navCo
         )
         ActionSettingItem(
             title = stringResource(R.string.setting_sub_font),
+            subtitle = stringResource(R.string.setting_sub_font_sub),
             value = formatSubFontName(state.subFontPath),
             onClick = { navController.navigate("FontPickerScreen") }
         )
-
-        TabRow(selectedTabIndex = selectedTab, modifier = Modifier.padding(top = 12.dp)) {
-            engineTabs.forEachIndexed { index, label ->
-                Tab(
-                    selected = selectedTab == index,
-                    onFocus = { selectedTab = index },
-                    onClick = { selectedTab = index },
-                ) {
-                    Text(
-                        text = stringResource(label),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
+        ActionSettingItem(
+            title = stringResource(R.string.setting_font_color),
+            value = stringResource(if (state.subColor == 0xFFFFFFFF) R.string.color_white else R.string.color_yellow),
+            onClick = {
+                val next = if (state.subColor == 0xFFFFFFFF) 0xFFFFFF00 else 0xFFFFFFFF
+                settingsVM.setSubColor(next)
             }
-        }
-        if (selectedTab == 0) {
-            ExoSubtitleSettings(state, settingsVM)
-        } else {
-            VlcSubtitleSettings(state, settingsVM)
-        }
-
+        )
+        ActionSettingItem(
+            title = stringResource(R.string.setting_bg_color),
+            value = parseBgColorName(state.subBgColor),
+            onClick = {
+                val next = when (state.subBgColor) {
+                    0x80000000 -> 0x80FFFFFF
+                    0x80FFFFFF -> 0x80FFFF00
+                    0x80FFFF00 -> 0x00000000
+                    else -> 0x80000000
+                }
+                settingsVM.setSubBgColor(next)
+            }
+        )
         ActionSettingItem(
             title = stringResource(R.string.setting_sub_lang),
             value = formatLang(state.subLang),
@@ -508,33 +520,58 @@ fun SubtitleSection(state: SettingsUiState, settingsVM: SettingsViewModel, navCo
             checked = state.autoLoadSubtitle,
             onCheckedChange = { settingsVM.toggleAutoLoadSubtitle(it) }
         )
+
+        Text(
+            text = stringResource(R.string.setting_subtitle_engine),
+            modifier = Modifier.padding(top = 12.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White
+        )
+        Row(
+            modifier = Modifier
+                .focusRestorer(tabFocusRequesters[selectedTab])
+                .focusGroup()
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            engineTabs.forEachIndexed { index, label ->
+                FilterChip(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    modifier = Modifier
+                        .height(40.dp)
+                        .focusRequester(tabFocusRequesters[index])
+                        .onFocusChanged { if (it.isFocused) selectedTab = index }
+                        .semantics { role = Role.Tab },
+                    shape = FilterChipDefaults.shape(shape = RoundedCornerShape(percent = 50)),
+                    colors = mySideFilterChipColor(),
+                    scale = FilterChipDefaults.scale(focusedScale = 1.05f),
+                    border = FilterChipDefaults.border(
+                        border = Border.None,
+                        selectedBorder = Border.None,
+                        focusedSelectedBorder = Border.None
+                    )
+                ) {
+                    Text(
+                        text = stringResource(label),
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+        if (selectedTab == 0) {
+            ExoSubtitleSettings(state, settingsVM)
+        } else {
+            VlcSubtitleSettings(state, settingsVM)
+        }
     }
 }
 
 @Composable
 private fun ExoSubtitleSettings(state: SettingsUiState, settingsVM: SettingsViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActionSettingItem(
-            title = stringResource(R.string.setting_font_color),
-            value = if (state.subColor == 0xFFFFFFFF) stringResource(R.string.color_white) else stringResource(R.string.color_yellow),
-            onClick = {
-                val next = if (state.subColor == 0xFFFFFFFF) 0xFFFFFF00 else 0xFFFFFFFF
-                settingsVM.setSubColor(next)
-            }
-        )
-        ActionSettingItem(
-            title = stringResource(R.string.setting_bg_color),
-            value = parseBgColorName(state.subBgColor),
-            onClick = {
-                val next = when (state.subBgColor) {
-                    0x80000000 -> 0x80FFFFFF
-                    0x80FFFFFF -> 0x80FFFF00
-                    0x80FFFF00 -> 0x00000000
-                    else -> 0x80000000
-                }
-                settingsVM.setSubBgColor(next)
-            }
-        )
         NumberControl(
             value = state.subBottomPadding.toInt(),
             onValueChange = { settingsVM.setSubBottomPadding(it.toFloat()) },
@@ -804,9 +841,11 @@ fun ToolsSection(
         DeleteConfirmDialog(
             title = stringResource(R.string.btn_clear_movie_db), // 可以直接复用按钮的文案当标题
             message = stringResource(R.string.msg_clear_movie_db_confirm),
+            confirmLabel = stringResource(R.string.ui_label_clear),
             onConfirm = {
                 // 用户点击确认后，真正执行清理逻辑
                 movieVM.clearMediaLibrary()
+                showClearMovieDialog = false
             },
             onDismiss = {
                 // 关闭弹窗
@@ -819,8 +858,10 @@ fun ToolsSection(
         DeleteConfirmDialog(
             title = stringResource(R.string.btn_clear_audio_db),
             message = stringResource(R.string.msg_clear_audio_db_confirm),
+            confirmLabel = stringResource(R.string.ui_label_clear),
             onConfirm = {
                 audioViewModel.clearLibrary()
+                showClearAudioDialog = false
             },
             onDismiss = {
                 showClearAudioDialog = false
@@ -832,6 +873,7 @@ fun ToolsSection(
         DeleteConfirmDialog(
             title = stringResource(R.string.ui_label_clear_playback_history),
             message = stringResource(R.string.ui_label_clear_playback_history_confirm),
+            confirmLabel = stringResource(R.string.ui_label_clear),
             onConfirm = {
                 mediaHistoryViewModel.clearAll()
                 showClearHistoryDialog = false

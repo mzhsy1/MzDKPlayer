@@ -79,6 +79,8 @@
     <string name="setting_passthrough_sub">開啟後，音訊將源碼直傳至功放或解碼設備。注意：僅對 VLC 生效。</string>
     <string name="setting_font_size">字體大小</string>
     <string name="setting_sub_font_size_shared">ExoPlayer 與 VLC 共用的 SRT 等文字字幕字級，以 1280×720 為基準縮放</string>
+    <string name="setting_subtitle_common">通用設定</string>
+    <string name="setting_subtitle_engine">核心專屬設定</string>
     <string name="setting_font_color">字體顏色</string>
     <string name="setting_bg_color">背景顏色</string>
     <string name="setting_bottom_padding">距離底部位置</string>
@@ -87,11 +89,11 @@
     <string name="setting_auto_load_subtitle">自動載入同名字幕</string>
     <string name="setting_auto_load_subtitle_sub">播放時自動掃描影片所在目錄並載入同名字幕</string>
     <string name="setting_sub_font">第三方字體</string>
-    <string name="setting_sub_font_sub">從本地資料夾選擇字體檔案，僅對純文字字幕（ExoPlayer）生效</string>
+    <string name="setting_sub_font_sub">為 SRT 等純文字字幕選擇本機字型檔案</string>
     <string name="setting_ass_scale">ASS 字幕縮放</string>
     <string name="setting_ass_scale_sub">整體放大 / 縮小 ASS、SSA 字幕（100% = 字幕自帶尺寸），僅 VLC 核心</string>
     <string name="setting_ignore_ass_font">忽略 ASS 字幕指定字體</string>
-    <string name="setting_ignore_ass_font_sub">強制用上面選的字體渲染 ASS、SSA 字幕，僅 VLC 核心</string>
+    <string name="setting_ignore_ass_font_sub">以選取的字幕字型呈現 ASS、SSA 字幕</string>
     <string name="font_default">預設字體</string>
     <string name="font_picker_title">選擇字體檔案</string>
     <string name="font_picker_up">上一級</string>
@@ -121,6 +123,11 @@
     <string name="ui_label_media_library">媒體庫</string>
     <string name="ui_label_history">歷史</string>
     <string name="ui_label_recent_connections">最近造訪的連線</string>
+    <string name="home_history_long_press">長按 OK 刪除記錄</string>
+    <string name="home_history_delete_title">刪除這筆記錄？</string>
+    <string name="home_history_delete_playback_message">將刪除「%1$s」的播放記錄及續播進度。</string>
+    <string name="home_history_delete_connection_message">將從最近存取中移除「%1$s」。仍可在檔案瀏覽中開啟已儲存的連線。</string>
+    <string name="ui_label_delete">刪除</string>
     <string name="ui_label_http_external_video">/HTTP/外部影片/外部影片</string>
     <string name="ui_label_unknown">未知</string>
     <string name="ui_label_unknown_filename">未知檔案名稱</string>
@@ -174,6 +181,7 @@
     <string name="ui_label_username">使用者名稱</string>
     <string name="ui_label_connection_operations">連線操作</string>
     <string name="ui_label_delete_connection">刪除連線</string>
+    <string name="ui_label_delete_connection_confirm">確定要刪除這個 %1$s 連線嗎？</string>
     <string name="ui_label_connection_operation">連接操作</string>
     <string name="ui_label_edit_information">編輯資訊</string>
     <string name="ui_label_cancel">取消</string>
@@ -378,7 +386,9 @@
     <string name="ui_label_smb_connection_status">SMB 狀態: %s</string>
     <string name="ui_label_server_address">伺服器地址</string>
     <string name="ui_label_alias">別名</string>
-    <string name="ui_label_share_name_no_leading_slash">分享名稱（不能以 \'/\' 開頭）</string>
+    <string name="ui_label_smb_share_name">共用名稱</string>
+    <string name="ui_label_smb_port">連接埠（預設 445）</string>
+    <string name="ui_label_smb_port_invalid">連接埠必須介於 1 到 65535</string>
     <string name="ui_label_unnamed_smb_connection">未命名 SMB 連線</string>
     <string name="ui_label_added_successfully">添加成功</string>
     <string name="ui_label_failed_to_add_duplicate_connection">添加失敗，已經有相同的連線存在</string>

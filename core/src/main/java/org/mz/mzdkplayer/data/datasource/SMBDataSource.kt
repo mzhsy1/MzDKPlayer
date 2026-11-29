@@ -20,6 +20,7 @@ import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import java.io.IOException
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
@@ -46,7 +47,7 @@ class SmbDataSource(
         private var cachedSession: Session? = null
         private var cachedShare: DiskShare? = null
 
-        private var currentHost: String? = null
+        private var currentServer: SmbServer? = null
         private val lock = Any()
 
         /**
@@ -64,12 +65,19 @@ class SmbDataSource(
                 cachedShare = null
                 cachedSession = null
                 cachedConnection = null
-                currentHost = null
+                currentServer = null
                 sharedSmbClient = null
             }
             Log.i(TAG, "Releasing GLOBAL SMB END...")
         }
     }
+
+    private data class SmbServer(
+        val host: String,
+        val port: Int,
+        val username: String,
+        val password: String,
+    )
 
     // --- 实例变量 ---
     private var dataSpec: DataSpec? = null
@@ -101,21 +109,21 @@ class SmbDataSource(
 
         try {
             val uri = dataSpec.uri
-            ensureGlobalConnection(uri)
-
             val path = uri.path ?: throw IOException("无效路径")
             val pathSegments = path.split("/").filter { it.isNotEmpty() }
             if (pathSegments.size < 2) throw IOException("路径必须包含共享名和文件路径")
             val filePath = pathSegments.drop(1).joinToString("/")
 
-            file = cachedShare?.openFile(
-                filePath,
-                setOf(AccessMask.GENERIC_READ),
-                null,
-                SMB2ShareAccess.ALL,
-                SMB2CreateDisposition.FILE_OPEN,
-                null
-            ) ?: throw IOException("无法打开文件: $filePath")
+            file = synchronized(lock) {
+                ensureGlobalConnection(uri, pathSegments.first()).openFile(
+                    filePath,
+                    setOf(AccessMask.GENERIC_READ),
+                    null,
+                    SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OPEN,
+                    null
+                )
+            }
 
             val fileInfo = file!!.fileInformation.standardInformation
             val fileLength = fileInfo.endOfFile
@@ -201,11 +209,13 @@ class SmbDataSource(
         return true
     }
 
-    private fun ensureGlobalConnection(uri: Uri) = synchronized(lock) {
+    private fun ensureGlobalConnection(uri: Uri, shareName: String): DiskShare {
         val host = uri.host ?: throw IOException("Host missing")
+        val port = uri.port.takeUnless { it == -1 } ?: FileBrowserLogic.DEFAULT_SMB_PORT
         val (user, pass) = parseUserInfo(uri)
+        val server = SmbServer(host, port, user, pass)
 
-        if (cachedConnection == null || !cachedConnection!!.isConnected || currentHost != host) {
+        if (cachedConnection?.isConnected != true || currentServer != server) {
             releaseGlobalResources()
 
             if (sharedSmbClient == null) {
@@ -219,26 +229,27 @@ class SmbDataSource(
                 sharedSmbClient = SMBClient(clientConfig)
             }
 
-            cachedConnection = sharedSmbClient!!.connect(host)
-            currentHost = host
+            cachedConnection = sharedSmbClient!!.connect(host, port)
             val authContext = AuthenticationContext(user, pass.toCharArray(), "")
             cachedSession = cachedConnection!!.authenticate(authContext)
+            currentServer = server
         }
 
-        val shareName = uri.path?.split("/")?.filter { it.isNotEmpty() }?.get(0)
-            ?: throw IOException("No share name")
+        val previousShare = cachedShare
+        if (previousShare?.smbPath?.shareName == shareName) return previousShare
 
-        if (cachedShare == null || cachedShare?.smbPath?.shareName != shareName) {
-            cachedShare?.close()
-            cachedShare = cachedSession?.connectShare(shareName) as? DiskShare
-                ?: throw IOException("Connect share failed: $shareName")
-        }
+        cachedShare = null
+        previousShare?.close()
+        val share = cachedSession?.connectShare(shareName) as? DiskShare
+            ?: throw IOException("Connect share failed: $shareName")
+        cachedShare = share
+        return share
     }
 
     private fun parseUserInfo(uri: Uri): Pair<String, String> {
         val userInfo = uri.userInfo
         if (userInfo.isNullOrEmpty()) return Pair("guest", "")
-        val parts = userInfo.split(":")
+        val parts = userInfo.split(":", limit = 2)
         return if (parts.size == 2) Pair(parts[0], parts[1]) else Pair(parts[0], "")
     }
 

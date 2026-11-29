@@ -86,6 +86,8 @@
 
     <string name="setting_font_size">字体大小</string>
     <string name="setting_sub_font_size_shared">ExoPlayer 与 VLC 共用的 SRT 等文本字幕字号，基于 1280×720 缩放</string>
+    <string name="setting_subtitle_common">通用设置</string>
+    <string name="setting_subtitle_engine">内核专属设置</string>
     <string name="setting_font_color">字体颜色</string>
     <string name="setting_bg_color">背景颜色</string>
     <string name="setting_bottom_padding">距离底部位置</string>
@@ -94,11 +96,11 @@
     <string name="setting_auto_load_subtitle">自动加载同名字幕</string>
     <string name="setting_auto_load_subtitle_sub">播放时自动扫描视频所在目录并加载同名字幕</string>
     <string name="setting_sub_font">第三方字体</string>
-    <string name="setting_sub_font_sub">从本地文件夹选择字体文件，仅对纯文本字幕（ExoPlayer）生效</string>
+    <string name="setting_sub_font_sub">为 SRT 等普通文本字幕选择本地字体文件</string>
     <string name="setting_ass_scale">ASS 字幕缩放</string>
     <string name="setting_ass_scale_sub">整体放大 / 缩小 ASS、SSA 字幕（100% = 字幕自带尺寸），仅 VLC 内核</string>
     <string name="setting_ignore_ass_font">忽略 ASS 字幕指定字体</string>
-    <string name="setting_ignore_ass_font_sub">强制用上面选的字体渲染 ASS、SSA 字幕，仅 VLC 内核</string>
+    <string name="setting_ignore_ass_font_sub">用所选的字幕字体渲染 ASS、SSA 字幕</string>
     <string name="font_default">默认字体</string>
     <string name="font_picker_title">选择字体文件</string>
     <string name="font_picker_up">上一级</string>
@@ -132,6 +134,11 @@
     <string name="ui_label_media_library">媒体库</string>
     <string name="ui_label_history">历史</string>
     <string name="ui_label_recent_connections">最近访问的连接</string>
+    <string name="home_history_long_press">长按 OK 删除记录</string>
+    <string name="home_history_delete_title">删除这条记录？</string>
+    <string name="home_history_delete_playback_message">将删除「%1$s」的播放记录和续播进度。</string>
+    <string name="home_history_delete_connection_message">将从最近访问中移除「%1$s」。仍可在文件浏览中打开已保存的连接。</string>
+    <string name="ui_label_delete">删除</string>
     <string name="ui_label_http_external_video">)}/HTTP/外部视频/外部视频</string>
     <string name="ui_label_unknown">未知</string>
     <string name="ui_label_unknown_filename">未知文件名</string>
@@ -185,6 +192,7 @@
     <string name="ui_label_username">用户名</string>
     <string name="ui_label_connection_operations">连接操作</string>
     <string name="ui_label_delete_connection">删除连接</string>
+    <string name="ui_label_delete_connection_confirm">确定要删除这个 %1$s 连接吗？</string>
     <string name="ui_label_connection_operation">连接操作</string>
     <string name="ui_label_edit_information">编辑信息</string>
     <string name="ui_label_cancel">取消</string>
@@ -393,7 +401,9 @@
     <string name="ui_label_smb_connection_status">SMB 状态:%s</string>
     <string name="ui_label_server_address">服务器地址</string>
     <string name="ui_label_alias">别名</string>
-    <string name="ui_label_share_name_no_leading_slash">分享名称（不能以\'/\'开头）</string>
+    <string name="ui_label_smb_share_name">共享名称</string>
+    <string name="ui_label_smb_port">端口（默认 445）</string>
+    <string name="ui_label_smb_port_invalid">端口必须在 1 到 65535 之间</string>
     <string name="ui_label_unnamed_smb_connection">未命名SMB连接</string>
     <string name="ui_label_added_successfully">添加成功</string>
     <string name="ui_label_failed_to_add_duplicate_connection">添加失败,已经有相同的连接存在</string>

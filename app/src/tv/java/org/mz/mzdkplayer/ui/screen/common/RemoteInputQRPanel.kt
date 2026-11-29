@@ -34,6 +34,7 @@ import org.mz.mzdkplayer.tool.Tools
 @Composable
 fun RemoteInputQRPanel(
     modifier: Modifier = Modifier,
+    includePort: Boolean = false,
     onReceiveConfig: (RemoteConfig) -> Unit
 ) {
     val context = LocalContext.current
@@ -48,7 +49,7 @@ fun RemoteInputQRPanel(
 
         if (localIp != null) {
             // 尝试启动服务器 (使用之前定义的工具方法)
-            val result = Tools.startServerOnAvailablePort(9382) { config ->
+            val result = Tools.startServerOnAvailablePort(9382, includePort = includePort) { config ->
                 // 回调给父组件
                 onReceiveConfig(config)
                 // 可选：弹个吐司提示用户

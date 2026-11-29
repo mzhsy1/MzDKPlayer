@@ -47,7 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -57,9 +56,9 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -69,6 +68,7 @@ import org.mz.mzdkplayer.data.local.MediaCacheEntity
 import org.mz.mzdkplayer.ui.screen.common.LibraryEmpty
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MyFileDialog
+import org.mz.mzdkplayer.ui.screen.common.TvDialog
 import org.mz.mzdkplayer.viewmodel.MediaLibraryViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.ui.theme.myListItemCoverColor
@@ -461,120 +461,110 @@ fun EpisodeSelectionDialog(
         }
     }
     // usePlatformDefaultWidth = false：解除平台对 Dialog 宽度的限制，才能按屏幕比例铺开
-    Dialog(
+    TvDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth(0.8f).fillMaxHeight(0.82f),
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        Row(
             modifier = Modifier
-                .fillMaxWidth(0.8f)
-                .fillMaxHeight(0.82f),
-            shape = MaterialTheme.shapes.large,
-            colors = SurfaceDefaults.colors(
-                containerColor = Color(0xFF15171C)
-            )
+                .fillMaxSize()
+                .padding(28.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(28.dp)
-            ) {
-                // 左侧：剧集海报（有封面时才展示，避免空框）
-                val poster = episodes.firstOrNull()?.posterPath
-                if (!poster.isNullOrEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(2f / 3f)
-                            .background(Color(0xFF252830), RoundedCornerShape(14.dp))
-                    ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(org.mz.mzdkplayer.tool.Tools.formatImageUrl(poster, "w500"))
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(24.dp))
+            // 左侧：剧集海报（有封面时才展示，避免空框）
+            val poster = episodes.firstOrNull()?.posterPath
+            if (!poster.isNullOrEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(2f / 3f)
+                        .background(Color(0xFF252830), RoundedCornerShape(14.dp))
+                ) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(org.mz.mzdkplayer.tool.Tools.formatImageUrl(poster, "w500"))
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
+                Spacer(modifier = Modifier.width(24.dp))
+            }
 
-                // 右侧：标题 + 提示 + 剧集列表
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.ui_label_select_episode_for_title, title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.ui_label_tip_long_press_edit_tmdb_info),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.5f)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+            // 右侧：标题 + 提示 + 剧集列表
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.ui_label_select_episode_for_title, title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.ui_label_tip_long_press_edit_tmdb_info),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LocalContentColor.current.copy(alpha = 0.75f)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
 
-                    if (episodes.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(stringResource(R.string.ui_label_loading), color = Color.Gray)
-                        }
-                    } else {
-                        LazyColumn(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(episodes) { index, episode ->
-                                ListItem(
-                                    selected = false, // 焦点控制由 TV 框架自动处理
-                                    onClick = { onEpisodeClick(episode) },
-                                    onLongClick = { selectedEpisodeForEdit = episode },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .then(
-                                            if (index == 0) {
-                                                Modifier.focusRequester(firstEpisodeFocusRequester)
-                                            } else {
-                                                Modifier
-                                            }
-                                        ),
-                                    colors = myListItemCoverColor(),
-                                    // headlineContent: 显示季集序号
-                                    headlineContent = {
-                                        // 1. 先准备好剧集名称后缀（如果有名字，就加上 " · 名字"）
-                                        val episodeNameSuffix = if (!episode.episodeName.isNullOrEmpty()) {
-                                            " · ${episode.episodeName}"
+                if (episodes.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(stringResource(R.string.ui_label_loading))
+                    }
+                } else {
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(episodes) { index, episode ->
+                            ListItem(
+                                selected = false, // 焦点控制由 TV 框架自动处理
+                                onClick = { onEpisodeClick(episode) },
+                                onLongClick = { selectedEpisodeForEdit = episode },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (index == 0) {
+                                            Modifier.focusRequester(firstEpisodeFocusRequester)
                                         } else {
-                                            ""
+                                            Modifier
                                         }
-                                        // 2. 使用 stringResource 填充
-                                        Text(
-                                            text = stringResource(
-                                                R.string.ui_label_episode_format,
-                                                episode.seasonNumber,
-                                                episode.episodeNumber,
-                                                episodeNameSuffix
-                                            ),
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    },
-                                    // overlineContent: 显示数据源与文件名
-                                    overlineContent = {
-                                        Text(
-                                            "${episode.dataSourceType} · ${episode.fileName}",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    ),
+                                colors = myListItemCoverColor(),
+                                // headlineContent: 显示季集序号
+                                headlineContent = {
+                                    // 1. 先准备好剧集名称后缀（如果有名字，就加上 " · 名字"）
+                                    val episodeNameSuffix = if (!episode.episodeName.isNullOrEmpty()) {
+                                        " · ${episode.episodeName}"
+                                    } else {
+                                        ""
                                     }
-                                )
-                            }
+                                    // 2. 使用 stringResource 填充
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ui_label_episode_format,
+                                            episode.seasonNumber,
+                                            episode.episodeNumber,
+                                            episodeNameSuffix
+                                        ),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                // overlineContent: 显示数据源与文件名
+                                overlineContent = {
+                                    Text(
+                                        "${episode.dataSourceType} · ${episode.fileName}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
                         }
                     }
                 }

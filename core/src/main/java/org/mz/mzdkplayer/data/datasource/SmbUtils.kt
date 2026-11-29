@@ -34,6 +34,7 @@ import androidx.core.net.toUri
 import com.hierynomus.smbj.share.File
 import okhttp3.Request
 import okhttp3.Response
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.ProtocolUriParser
 import org.mz.mzdkplayer.tool.logic.SidecarPathLogic
 import org.mz.mzdkplayer.tool.logic.StreamSizePolicy
@@ -56,6 +57,7 @@ object SmbUtils {
     suspend fun openSmbFileInputStream(smbUri: Uri, sampleMimeType: String): InputStream {
         return withContext(Dispatchers.IO) {
             val host = smbUri.host ?: throw IOException("Invalid SMB URI: no host")
+            val port = smbUri.port.takeUnless { it == -1 } ?: FileBrowserLogic.DEFAULT_SMB_PORT
             val path = smbUri.path ?: throw IOException("Invalid SMB URI: no path")
 
             // 提取 share 名称（第一个路径段）
@@ -65,9 +67,9 @@ object SmbUtils {
             val filePath = smbPath.filePath // 剩余部分为文件路径
 
             // 从 URI 获取用户凭证（注意：明文密码不安全，仅用于演示）
-            val userInfo = smbUri.userInfo
-            val username = userInfo?.split(":")?.getOrNull(0) ?: "guest"
-            val password = userInfo?.split(":")?.getOrNull(1) ?: ""
+            val userInfo = smbUri.userInfo?.split(":", limit = 2)
+            val username = userInfo?.getOrNull(0) ?: "guest"
+            val password = userInfo?.getOrNull(1) ?: ""
             val domain = "" // 可根据需要扩展
 
             val client = SMBClient()
@@ -77,7 +79,7 @@ object SmbUtils {
             var file: File? = null
 
             try {
-                connection = client.connect(host)
+                connection = client.connect(host, port)
                 val authContext = AuthenticationContext(username, password.toCharArray(), domain)
                 session = connection.authenticate(authContext)
                 share = session.connectShare(shareName) as DiskShare

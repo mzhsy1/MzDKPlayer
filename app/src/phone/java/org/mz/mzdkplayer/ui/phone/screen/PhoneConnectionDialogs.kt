@@ -28,6 +28,7 @@ import org.mz.mzdkplayer.data.model.HTTPLinkConnection
 import org.mz.mzdkplayer.data.model.NFSConnection
 import org.mz.mzdkplayer.data.model.SMBConnection
 import org.mz.mzdkplayer.data.model.WebDavConnection
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import java.util.UUID
 
 /**
@@ -76,11 +77,14 @@ private fun FormTextField(
     label: String,
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
+    errorText: String? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        isError = errorText != null,
+        supportingText = if (errorText != null) { { Text(errorText) } } else null,
         singleLine = true,
         visualTransformation = if (isPassword) {
             PasswordVisualTransformation()
@@ -99,13 +103,16 @@ internal fun AddSmbConnectionDialog(
 ) {
     var alias by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
+    var port by remember { mutableStateOf("") }
     var shareName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    val share = FileBrowserLogic.normalizeSmbShareName(shareName)
+    val smbPort = FileBrowserLogic.parseSmbPort(port)
 
     ConnectionDialogFrame(
         title = stringResource(R.string.phone_files_add_connection_title, "SMB"),
-        canSave = address.isNotBlank() && shareName.isNotBlank(),
+        canSave = address.isNotBlank() && share.isNotBlank() && smbPort != null,
         onDismiss = onDismiss,
         onSave = {
             onConfirm(
@@ -115,7 +122,8 @@ internal fun AddSmbConnectionDialog(
                     ip = address.trim(),
                     username = username.trim(),
                     password = password,
-                    shareName = shareName.trim().trimStart('/'),
+                    shareName = share,
+                    port = smbPort,
                 )
             )
         },
@@ -123,9 +131,16 @@ internal fun AddSmbConnectionDialog(
         FormTextField(alias, { alias = it }, stringResource(R.string.ui_label_connection_alias))
         FormTextField(address, { address = it }, stringResource(R.string.ui_label_server_address))
         FormTextField(
+            port,
+            { port = it },
+            stringResource(R.string.ui_label_smb_port),
+            keyboardType = KeyboardType.Number,
+            errorText = if (smbPort == null) stringResource(R.string.ui_label_smb_port_invalid) else null,
+        )
+        FormTextField(
             shareName,
             { shareName = it },
-            stringResource(R.string.ui_label_share_name_no_leading_slash),
+            stringResource(R.string.ui_label_smb_share_name),
         )
         FormTextField(username, { username = it }, stringResource(R.string.ui_label_username))
         FormTextField(
