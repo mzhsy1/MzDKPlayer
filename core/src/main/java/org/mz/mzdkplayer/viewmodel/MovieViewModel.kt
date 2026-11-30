@@ -9,9 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.data.douban.DoubanScraper
 import org.mz.mzdkplayer.data.douban.DoubanSubject
@@ -61,10 +64,23 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
     private val _tvEpisodeResults = MutableStateFlow<Resource<TVEpisode>>(Resource.Loading)
     val tvEpisodeResults: StateFlow<Resource<TVEpisode>> = _tvEpisodeResults
 
-    // 新增：当前焦点电影的搜索结果
-    // 替换原来的 _focusedMovie
-    private val _focusedMovie = MutableStateFlow<Resource<MediaItem?>>(Resource.Success(null))
-    val focusedMovie: StateFlow<Resource<MediaItem?>> = _focusedMovie
+    data class FocusedMoviePreview(val uri: String, val result: Resource<MediaItem?>)
+
+    private val _focusedMovie = MutableStateFlow<FocusedMoviePreview?>(null)
+    val focusedMovie = _focusedMovie.asStateFlow()
+
+    fun focusedMediaFor(uri: String): MediaItem? {
+        val preview = focusedMovie.value?.takeIf { it.uri == uri }
+        return (preview?.result as? Resource.Success)?.data
+    }
+
+    private suspend fun publishFocusedMovie(uri: String, result: Resource<MediaItem?>) {
+        currentCoroutineContext().ensureActive()
+        _focusedMovie.update { current ->
+            if (current?.uri == uri) FocusedMoviePreview(uri, result) else current
+        }
+    }
+
     // [新增] 手动搜索的结果流 (避免干扰主界面的 focusedMovie 或 popularMovies)
     private val _manualSearchResults = MutableStateFlow<Resource<List<MediaItem>>>(Resource.Success(emptyList()))
     val manualSearchResults: StateFlow<Resource<List<MediaItem>>> = _manualSearchResults
@@ -96,18 +112,18 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
         connectionName: String
     ) {
         if (isDirectory) {
-            _focusedMovie.value = Resource.Success(null)
+            clearFocusedMovie()
             return
         }
 
         currentSearchJob?.cancel()
-
+        _focusedMovie.value = FocusedMoviePreview(videoUri, Resource.Success(null))
         currentSearchJob = viewModelScope.launch(Dispatchers.IO) {
             // 1. 先检查本地数据库
             val cachedMedia = mediaDao.getMediaByUri(videoUri)
             if (cachedMedia != null) {
                 Log.d("MovieViewModel", "Hit Cache for: $movieName")
-                _focusedMovie.value = Resource.Success(cachedMedia.toMediaItem())
+                publishFocusedMovie(videoUri, Resource.Success(cachedMedia.toMediaItem()))
 
                 // [优化] 如果缓存里只是基础信息(isDetailsLoaded=false)，这里可以静默去更新一下详情
                 // 如果不需要自动补全详情，可以把下面这段 if 去掉
@@ -116,23 +132,23 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
                     searchAndFetchFullDetails(mediaInfo, videoUri, dataSourceType, fileName = movieName ?: "", connectionName)
                     // 更新完后重新发个通知给 UI
                     val updated = mediaDao.getMediaByUri(videoUri)
-                    if (updated != null) _focusedMovie.value = Resource.Success(updated.toMediaItem())
+                    if (updated != null) publishFocusedMovie(videoUri, Resource.Success(updated.toMediaItem()))
                 }
                 return@launch
             }
 
-            _focusedMovie.value = Resource.Loading
+            publishFocusedMovie(videoUri, Resource.Loading)
             delay(500) // 稍微防抖一下
 
             if (movieName == null) {
-                _focusedMovie.value = Resource.Success(null)
+                publishFocusedMovie(videoUri, Resource.Success(null))
                 return@launch
             }
 
             val mediaInfo = MediaInfoExtractorFormFileName.extract(movieName)
             Log.d("MovieViewModel", "Extracted MediaInfo: $mediaInfo for file: $movieName")
             if (mediaInfo.title.isBlank()) {
-                _focusedMovie.value = Resource.Success(null)
+                publishFocusedMovie(videoUri, Resource.Success(null))
                 return@launch
             }
 
@@ -140,10 +156,10 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
             val savedEntity = searchAndFetchFullDetails(mediaInfo, videoUri, dataSourceType, movieName, connectionName)
 
             if (savedEntity != null) {
-                _focusedMovie.value = Resource.Success(savedEntity.toMediaItem())
+                publishFocusedMovie(videoUri, Resource.Success(savedEntity.toMediaItem()))
             } else {
                 // 如果搜不到，或者网络错误，返回 Null 或者错误
-                _focusedMovie.value = Resource.Success(null)
+                publishFocusedMovie(videoUri, Resource.Success(null))
             }
         }
     }
@@ -160,29 +176,31 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
     ) {
         // 1. 如果是文件夹 或 文件名为空，直接清空并返回
         if (isDirectory || movieName == null) {
-            _focusedMovie.value = Resource.Success(null)
+            clearFocusedMovie()
             return
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
+        currentSearchJob?.cancel()
+        _focusedMovie.value = FocusedMoviePreview(videoUri, Resource.Success(null))
+        currentSearchJob = viewModelScope.launch(Dispatchers.IO) {
             // 2. 检查本地数据库
             val cachedMedia = mediaDao.getMediaByUri(videoUri)
 
             if (cachedMedia != null) {
                 // 命中缓存：显示数据库里的信息
                 Log.d("MovieViewModel", "Hit Cache (Read-Only) for: $movieName")
-                _focusedMovie.value = Resource.Success(cachedMedia.toMediaItem())
+                publishFocusedMovie(videoUri, Resource.Success(cachedMedia.toMediaItem()))
                 if (!cachedMedia.isDetailsLoaded) {
                     val mediaInfo = MediaInfoExtractorFormFileName.extract(movieName)
                     searchAndFetchFullDetails(mediaInfo, videoUri, dataSourceType, fileName = movieName, connectionName)
                     // 更新完后重新发个通知给 UI
                     val updated = mediaDao.getMediaByUri(videoUri)
-                    if (updated != null) _focusedMovie.value = Resource.Success(updated.toMediaItem())
+                    if (updated != null) publishFocusedMovie(videoUri, Resource.Success(updated.toMediaItem()))
                 }
             } else {
                 // [关键修改]：数据库没查到，必须显式返回 null
                 // 这样 UI 才会把海报区清空，而不是显示上一个文件的信息，也不是强制去联网搜索
-                _focusedMovie.value = Resource.Success(null)
+                publishFocusedMovie(videoUri, Resource.Success(null))
             }
         }
     }
@@ -191,7 +209,7 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
         videoUri: String,
     ): MediaCacheEntity?{
         if (isDirectory) {
-            _focusedMovie.value = Resource.Success(null)
+            clearFocusedMovie()
             return null
         }
         var re:MediaCacheEntity ?= null
@@ -715,7 +733,7 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
                 // 立即更新当前焦点的 StateFlow，这样 UI 会马上刷新背景和文字
                 val updatedEntity = mediaDao.getMediaByUri(videoUri)
                 if (updatedEntity != null) {
-                    _focusedMovie.value = Resource.Success(updatedEntity.toMediaItem())
+                    publishFocusedMovie(videoUri, Resource.Success(updatedEntity.toMediaItem()))
                 }
 
             } catch (e: Exception) {
@@ -1123,7 +1141,7 @@ class MovieViewModel(private val repository: TmdbRepository,private val mediaDao
     // 清空焦点电影信息
     fun clearFocusedMovie() {
         currentSearchJob?.cancel()
-        _focusedMovie.value = Resource.Success(null)
+        _focusedMovie.value = null
     }
 }
 

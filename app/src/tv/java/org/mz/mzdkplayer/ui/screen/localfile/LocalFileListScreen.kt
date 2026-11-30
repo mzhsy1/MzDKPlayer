@@ -25,8 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,7 +53,8 @@ import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.MzDkPlayerApplication
@@ -65,7 +64,6 @@ import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.LocalFileLoadStatus
-import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.tool.Tools
@@ -81,7 +79,9 @@ import org.mz.mzdkplayer.ui.screen.common.FileSize
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
+import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
+import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
 import org.mz.mzdkplayer.ui.screen.common.MediaTitle
 import org.mz.mzdkplayer.ui.screen.common.VAErrorScreen
@@ -95,50 +95,38 @@ import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import java.io.File
+import java.io.IOException
 import java.net.URLDecoder
 import java.net.URLEncoder
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(UnstableApi::class)
 @Composable
 fun LocalFileListScreen(path: String?, navController: NavHostController, settingsViewModel: SettingsViewModel = viewModel()) {
     val context = LocalContext.current
-    val files = remember { mutableStateListOf<File>() }
-    var status by remember { mutableStateOf<LocalFileLoadStatus>(LocalFileLoadStatus.LoadingFile) }
-    var focusedFileName by remember { mutableStateOf<String?>(null) }
-    var focusedIsDir by remember { mutableStateOf(false) }
+    var files by remember(path) { mutableStateOf(emptyList<LocalBrowserFile>()) }
+    var status by remember(path) { mutableStateOf<LocalFileLoadStatus>(LocalFileLoadStatus.LoadingFile) }
+    val focusedFile = remember(path) { mutableStateOf<BrowserFileFocus?>(null) }
     var seaText by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
-    val filteredFiles = remember(files, seaText) {
-        if (seaText.isBlank()) {
-            files
-        } else {
-            files.filter { file ->
-                file.name.contains(seaText, ignoreCase = true)
-            }
-        }
-    }
     val movieViewModel: MovieViewModel = viewModelWithFactory {
         RepositoryProvider.createMovieViewModel()
     }// 新增：获取MovieViewModel
     // 新增：电影信息状态
-    val focusedMovie by movieViewModel.focusedMovie.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
 
     // 排序：设置里存一条，六个协议页面共用；先过滤再排序
     val sortOption = remember(settingsState.fileBrowserSort) {
         FileSortLogic.decode(settingsState.fileBrowserSort)
     }
-    val sortedFiles = remember(filteredFiles, sortOption) {
-        FileSortLogic.sort(
-            items = filteredFiles,
-            option = sortOption,
-            nameOf = { it.name },
-            isDirectoryOf = { it.isDirectory },
-            modifiedOf = { it.lastModified() },
-            sizeOf = { it.length() },
-        )
-    }
+    val sortedFiles = rememberSortedBrowserFiles(
+        files = files,
+        option = sortOption,
+        query = seaText,
+        nameOf = { it.name },
+        isDirectoryOf = { it.isDirectory },
+        modifiedOf = { it.modified },
+        sizeOf = { it.size },
+    )
     val isScanning by movieViewModel.isScanning.collectAsState()
     val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
     val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
@@ -148,81 +136,34 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
     }
     val decodedPath = path ?: ""
     val isAudioScanning by audioViewModel.isScanning.collectAsState()
-    var mediaId by remember { mutableIntStateOf(-1) }
-    var focusedIsVideo by remember { mutableStateOf(false) }
-    var focusedMediaUri by remember { mutableStateOf("") }
-    LaunchedEffect(path) {
-        status = LocalFileLoadStatus.LoadingFile
-        files.clear()
-        delay(300.milliseconds)
-
-        val decodedPath = path ?: ""
-
+    LaunchedEffect(context, decodedPath) {
         if (decodedPath.isEmpty()) {
             status = LocalFileLoadStatus.Error(context.getString(R.string.ui_label_path_is_empty))
             return@LaunchedEffect
         }
 
         try {
-            // 1. 尝试 MediaStore 查询
-            val mediaStoreFiles = queryMediaStore(context, decodedPath)
-
-            if (mediaStoreFiles.isNotEmpty()) {
-                files.addAll(mediaStoreFiles)
-                status = LocalFileLoadStatus.FilesLoaded
-                return@LaunchedEffect
-            }
-
-            // 2. 降级到文件系统 API
-            val dir = File(decodedPath)
-            if (dir.exists() && dir.isDirectory) {
-                dir.listFiles()?.let {
-                    files.addAll(it.toList())
-                    status = LocalFileLoadStatus.FilesLoaded
-                } ?: run {
-                    status = LocalFileLoadStatus.Error(context.getString(R.string.ui_label_failed_to_read_directory_content))
+            files = withContext(Dispatchers.IO) {
+                val mediaStoreFiles = queryMediaStore(context, decodedPath)
+                val directoryFiles = mediaStoreFiles.ifEmpty {
+                    val directory = File(decodedPath)
+                    if (!directory.isDirectory) {
+                        throw IOException(context.getString(R.string.ui_label_directory_not_exist_or_unaccessible))
+                    }
+                    directory.listFiles()?.asList()
+                        ?: throw IOException(context.getString(R.string.ui_label_failed_to_read_directory_content))
                 }
-            } else {
-                status = LocalFileLoadStatus.Error(context.getString(R.string.ui_label_directory_not_exist_or_unaccessible))
+                directoryFiles.map { file ->
+                    ensureActive()
+                    LocalBrowserFile(file.name, file.absolutePath, file.isDirectory, file.length(), file.lastModified())
+                }
             }
+            status = LocalFileLoadStatus.FilesLoaded
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("LocalFileListScreen", "加载文件失败", e)
             status = LocalFileLoadStatus.Error(e.message ?: context.getString(R.string.ui_label_unknown_error))
-        }
-    }
-    // 处理焦点变化和媒体播放
-    LaunchedEffect(focusedFileName, focusedIsDir, focusedIsVideo, settingsState.local) {
-        // 1. 基础校验：如果是目录、无文件名、或者不是视频，直接清空信息
-        if (focusedFileName == null || focusedIsDir || !focusedIsVideo) {
-            movieViewModel.clearFocusedMovie()
-            return@LaunchedEffect
-        }
-
-        // 2. 根据设置决定策略
-        // settingsState.local 为 false 代表 "禁止自动刮削/仅本地数据" (防止重复入库)
-        if (settingsState.local) {
-            // === 模式 A：自动刮削 (主数据源) ===
-            // 场景：这是用户的主要观看路径，允许自动联网获取信息。
-            Log.d("LocalFileListScreen", "自动模式: 触发搜索/刮削: $focusedFileName")
-            movieViewModel.searchFocusedMovie(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "LOCAL",
-                connectionName = "本地文件"
-            )
-
-        } else {
-            // === 模式 B：仅查询数据库 (防重复) ===
-            // 场景：用户不希望此协议自动产生新数据，但如果之前"手动批量扫描"过，这里应该显示出来。
-            Log.d("LocalFileListScreen", "禁止自动刮削模式: 仅查询数据库: $focusedFileName")
-            movieViewModel.getFocusedInfo(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "LOCAL",
-                connectionName = "本地文件"
-            )
         }
     }
     Box(
@@ -249,6 +190,8 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
             LocalFileLoadStatus.FilesLoaded -> {
                 if (files.isEmpty()) {
                     FileEmptyScreen(stringResource(R.string.ui_label_directory_empty))
+                } else if (sortedFiles == null) {
+                    LoadingScreen(stringResource(R.string.ui_label_loading_local_files), Modifier.fillMaxSize())
                 } else {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         LazyColumn(
@@ -259,7 +202,7 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                         ) {
                             when {
                                 // 搜索无结果
-                                filteredFiles.isEmpty() && seaText.isNotBlank() -> {
+                                sortedFiles.isEmpty() && seaText.isNotBlank() -> {
                                     item {
                                         NoSearchResult(text = "${stringResource(R.string.ui_label_no_match_truncated)} \"$seaText\" ${
                                             stringResource(
@@ -270,27 +213,23 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                 }
                                 // 目录本身为空（未搜索时）
                                 else -> {
-                                    items(sortedFiles) { file ->
+                                    items(
+                                        items = sortedFiles,
+                                        key = { file -> file.absolutePath },
+                                        contentType = { it.isDirectory },
+                                    ) { file ->
                                         val isDirectory = file.isDirectory
                                         val fileName = file.name
                                         val fullPath = file.absolutePath // 获取文件的绝对路径
-                                        // 本地文件 URI 格式通常是 file:///full/path/to/file
-                                        val fullFileUri = "file://$fullPath"
-
-                                        val encodedFileUri = fullFileUri.toBase64()
-                                        val encodedFileName = fileName.toBase64()
-                                        val encodedLocalFile = "本地文件".toBase64()
-
+                                        val extension = Tools.extractFileExtension(fileName)
                                         ListItem(
                                             selected = false,
                                             onClick = {
                                                 coroutineScope.launch {
-                                                    // --- 统一编码和错误处理 ---
-
-                                                    // 1. 尝试编码完整路径 (作为 URI 使用)
-
-                                                    val fileExtension =
-                                                        Tools.extractFileExtension(fileName)
+                                                    val fullFileUri = "file://$fullPath"
+                                                    val encodedFileUri = fullFileUri.toBase64()
+                                                    val encodedFileName = fileName.toBase64()
+                                                    val encodedLocalFile = "本地文件".toBase64()
 
                                                     when {
                                                         isDirectory -> {
@@ -306,7 +245,7 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                             navController.navigate("LocalFileListScreen/$encodedNewPath")
                                                         }
 
-                                                        Tools.containsVideoFormat(fileExtension) -> {
+                                                        Tools.containsVideoFormat(extension) -> {
                                                             // 构建视频播放列表
                                                             // 播放列表跟随界面顺序，播完下一个和眼睛看到的一致
                                                             val videoFiles = sortedFiles.filter { localFile ->
@@ -323,7 +262,8 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                             VideoPlaylistRepository.setPlaylist(videoItems)
 
                                                             // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                            if (mediaId > 0 && focusedFileName == file.name && !settingsState.hideDetails) {
+                                                            val mediaId = movieViewModel.focusedMediaFor(fullFileUri)?.id ?: -1
+                                                            if (mediaId > 0 && !settingsState.hideDetails) {
                                                                 val mediaInfoFN =
                                                                     MediaInfoExtractorFormFileName.extract(
                                                                         file.name
@@ -343,7 +283,7 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                             }
                                                         }
 
-                                                        Tools.containsAudioFormat(fileExtension) -> {
+                                                        Tools.containsAudioFormat(extension) -> {
                                                             // 构建音频文件列表（只包含音频文件）
                                                             // 注意：这里使用 fileList 而不是 filteredFiles，以获取完整列表
                                                             val audioFiles =
@@ -391,7 +331,7 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                         }
 
                                                         Tools.containsImageFileExtension(
-                                                            fileExtension
+                                                            extension
                                                         ) -> {
                                                             navController.navigate(
                                                                 "PicViewer/$encodedFileUri/LOCAL/$encodedFileName/$encodedLocalFile" // connectionName 留空
@@ -401,7 +341,7 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                         else -> {
                                                             showToast(
                                                                 context,
-                                                                context.getString(R.string.ui_label_unsupported_format_with_extension,fileExtension)
+                                                                context.getString(R.string.ui_label_unsupported_format_with_extension,extension)
                                                             )
                                                         }
                                                     }
@@ -415,17 +355,7 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                 .height(52.dp)
                                                 .onFocusChanged {
                                                     if (it.isFocused) {
-                                                        focusedFileName = file.name
-                                                        focusedIsDir = file.isDirectory
-                                                        mediaId = -1
-                                                        focusedIsVideo =
-                                                            Tools.containsVideoFormat(
-                                                                Tools.extractFileExtension(
-                                                                    file.name
-                                                                )
-                                                            )
-                                                        focusedMediaUri =
-                                                            "file://${file.absolutePath}"
+                                                        focusedFile.value = BrowserFileFocus(fileName, "file://$fullPath", isDirectory)
                                                     }
                                                 },
                                             scale = ListItemDefaults.scale(
@@ -433,16 +363,14 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                                                 focusedScale = 1.02f
                                             ),
                                             leadingContent = {
-                                                val fileExtension =
-                                                    Tools.extractFileExtension(file.name)
-                                                FileIcon(isDirectory, fileExtension)
+                                                FileIcon(isDirectory, extension)
                                             },
                                             headlineContent = {
                                                 FileName(fileName)
                                             },
                                             trailingContent = {
                                                 // 只有文件才显示大小，目录可以留空或显示项数
-                                                FileSize(file.isDirectory, file.length())
+                                                FileSize(isDirectory, file.size)
                                             }
                                         )
                                     }
@@ -477,15 +405,12 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
                             )
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(
-                                focusedMovie = focusedMovie,
-                                focusedFileName = focusedFileName,
-                                focusedIsDir = focusedIsDir,
-                                focusedMediaUri = focusedMediaUri,
-                                focusedDataSourceType = "LOCAL",
+                                focus = focusedFile,
+                                movieViewModel = movieViewModel,
+                                autoScrape = settingsState.local,
+                                dataSourceType = "LOCAL",
+                                connectionName = "本地文件",
                                 modifier = Modifier.weight(1f),
-                                onMediaIdResolved = { id ->
-                                    mediaId = id // 更新父组件持有的状态，供 ListItem 点击逻辑使用
-                                }
                             )
                             // 3. 底部的进度和按钮区域
                             // 不再嵌套在上面的 Column 里，而是直接放在最外层 Column 的底部
@@ -632,6 +557,14 @@ fun LocalFileListScreen(path: String?, navController: NavHostController, setting
         }
     }
 }
+
+private data class LocalBrowserFile(
+    val name: String,
+    val absolutePath: String,
+    val isDirectory: Boolean,
+    val size: Long,
+    val modified: Long,
+)
 
 private fun queryMediaStore(context: Context, path: String): List<File> {
     val normalizedPath = if (path.endsWith("/")) path else "$path/"

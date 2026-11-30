@@ -35,6 +35,10 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.emc.ecs.nfsclient.nfs.NfsType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.MzDkPlayerApplication
@@ -47,7 +51,6 @@ import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.data.model.NFSConnection
-import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.tool.Tools
@@ -61,7 +64,9 @@ import org.mz.mzdkplayer.ui.screen.common.FileSize
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
+import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
+import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
 import org.mz.mzdkplayer.ui.screen.common.MediaTitle
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
@@ -99,52 +104,52 @@ fun NFSFileListScreen(
     val viewModel: NFSConViewModel = viewModel()
 
     // 收集 ViewModel 中的状态
-    val fileList by viewModel.fileList.collectAsState()
+    val nfsFiles by viewModel.fileList.collectAsState()
+    var directoryFiles by remember(nfsFiles) { mutableStateOf<List<NfsBrowserFile>?>(null) }
+    LaunchedEffect(nfsFiles) {
+        directoryFiles = withContext(Dispatchers.IO) {
+            nfsFiles.map { file ->
+                ensureActive()
+                // 一次 GETATTR 提供目录类型、大小和时间，列表行只读这份快照。
+                val attributes = runCatching { file.getAttributes() }.getOrNull()
+                NfsBrowserFile(
+                    name = file.name ?: "Unknown",
+                    path = file.path,
+                    isDirectory = attributes?.type == NfsType.NFS_DIR,
+                    size = attributes?.size ?: 0L,
+                    modified = attributes?.mtime?.timeInMillis ?: 0L,
+                )
+            }
+        }
+    }
+    val fileList = directoryFiles.orEmpty()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
-    var focusedFileName by remember { mutableStateOf<String?>(null) }
-    var focusedIsDir by remember { mutableStateOf(false) }
-    var focusedMediaUri by remember { mutableStateOf("") }
+    val focusedFile = remember(sharePath) { mutableStateOf<BrowserFileFocus?>(null) }
     var seaText by remember { mutableStateOf("") }
     val movieViewModel: MovieViewModel = viewModelWithFactory {
         RepositoryProvider.createMovieViewModel()
     }// 新增：获取MovieViewModel
     val settingsState by settingsViewModel.uiState.collectAsState()
     // 新增：电影信息状态
-    val focusedMovie by movieViewModel.focusedMovie.collectAsState()
-    var mediaId by remember { mutableIntStateOf(-1) }
-    var focusedIsVideo by remember { mutableStateOf(false) }
     // 获取 AudioViewModel
     val audioViewModel: AudioViewModel = viewModelWithFactory {
         RepositoryProvider.createAudioViewModel() // 不需要 context 了
     }
     val isAudioScanning by audioViewModel.isScanning.collectAsState()
     //  新增：过滤后的文件列表
-    val filteredFiles by remember(fileList, seaText) {
-        derivedStateOf {
-            if (seaText.isBlank()) {
-                fileList
-            } else {
-                fileList.filter { file ->
-                    file.name.contains(seaText, ignoreCase = true)
-                }
-            }
-        }
-    }
     // 排序：设置里存一条，六个协议页面共用；先过滤再排序
     val sortOption = remember(settingsState.fileBrowserSort) {
         FileSortLogic.decode(settingsState.fileBrowserSort)
     }
-    val sortedFiles = remember(filteredFiles, sortOption) {
-        FileSortLogic.sort(
-            items = filteredFiles,
-            option = sortOption,
-            nameOf = { it.name ?: "" },
-            isDirectoryOf = { it.isDirectory },
-            // 时间/大小都是 getattr 结果，取不到就当未知（0），不让个别坏条目拖垮整页
-            modifiedOf = { runCatching { it.getAttributes()?.mtime?.timeInMillis }.getOrNull() ?: 0L },
-            sizeOf = { runCatching { it.length() }.getOrDefault(0L) },
-        )
-    }
+    val sortedFiles = rememberSortedBrowserFiles(
+        files = fileList,
+        option = sortOption,
+        query = seaText,
+        nameOf = { it.name },
+        isDirectoryOf = { it.isDirectory },
+        modifiedOf = { it.modified },
+        sizeOf = { it.size },
+    )
     val isScanning by movieViewModel.isScanning.collectAsState()
     val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
     val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
@@ -195,41 +200,7 @@ fun NFSFileListScreen(
 
         }
     }
-    // 处理焦点变化和媒体播放
-    LaunchedEffect(focusedFileName, focusedIsDir, focusedIsVideo,settingsState.nfs) {
-        // 1. 基础校验：如果是目录、无文件名、或者不是视频，直接清空信息
-        if (focusedFileName == null || focusedIsDir || !focusedIsVideo) {
-            movieViewModel.clearFocusedMovie()
-            return@LaunchedEffect
-        }
-        // 2. 根据设置决定策略
-        // settingsState.nfs 为 false 代表 "禁止自动刮削/仅本地数据" (防止重复入库)
-        if (settingsState.nfs) {
-            // === 模式 A：自动刮削 (主数据源) ===
-            // 场景：这是用户的主要观看路径，允许自动联网获取信息。
-            Log.d("NFSFileListScreen", "自动模式: 触发搜索/刮削: $focusedFileName")
-            movieViewModel.searchFocusedMovie(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "NFS",
-                connectionName = nfsConnection.name?:"未知连接"
-            )
 
-        } else {
-            // === 模式 B：仅查询数据库 (防重复) ===
-            // 场景：用户不希望此协议自动产生新数据，但如果之前"手动批量扫描"过，这里应该显示出来。
-            Log.d("NFSFileListScreen", "禁止自动刮削模式: 仅查询数据库: $focusedFileName")
-            movieViewModel.getFocusedInfo(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "NFS",
-                connectionName = nfsConnection.name?:"未知连接"
-            )
-        }
-
-    }
     DisposableEffect(Unit) {
         onDispose {
             // 可选：在离开屏幕时断开连接或清理资源
@@ -256,10 +227,11 @@ fun NFSFileListScreen(
             }
 
             is FileConnectionStatus.FilesLoaded-> {
-                if (fileList.isEmpty()) {
+                if (directoryFiles == null || sortedFiles == null) {
+                    LoadingScreen(stringResource(R.string.ui_label_loading_in_progress), Modifier.fillMaxSize())
+                } else if (fileList.isEmpty()) {
                     FileEmptyScreen(stringResource(R.string.ui_label_directory_empty))
-
-                }else{
+                } else {
                     // 已连接，显示文件列表
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         LazyColumn(
@@ -270,7 +242,7 @@ fun NFSFileListScreen(
                         ) {
 
                             when {
-                                filteredFiles.isEmpty() && seaText.isNotBlank() -> {
+                                sortedFiles.isEmpty() && seaText.isNotBlank() -> {
                                     item {
                                         NoSearchResult(text = "${stringResource(R.string.ui_label_no_match_truncated)} \"$seaText\" ${
                                             stringResource(
@@ -279,12 +251,15 @@ fun NFSFileListScreen(
                                         }")
                                     }
                                 }
-                                else -> items(sortedFiles)
-                                { file ->
+                                else -> items(
+                                    items = sortedFiles,
+                                    key = { file -> file.path },
+                                    contentType = { it.isDirectory },
+                                ) { file ->
                                     // 假设有一个类似 FTPFile 的 NFSFile 类，或使用通用文件信息类
                                     // 这里假设 file 有 isDirectory: Boolean 和 name: String? 属性
                                     val isDirectory = file.isDirectory
-                                    val fileName = file.name ?: "Unknown"
+                                    val fileName = file.name
                                     ListItem(
                                         selected = false,
                                         onClick = {
@@ -343,7 +318,8 @@ fun NFSFileListScreen(
                                                         VideoPlaylistRepository.setPlaylist(videoItems)
 
                                                         // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                        if (mediaId > 0 && focusedFileName == file.name && !settingsState.hideDetails) {
+                                                        val mediaId = movieViewModel.focusedMediaFor(fullFileUrl)?.id ?: -1
+                                                        if (mediaId > 0 && !settingsState.hideDetails) {
                                                             // 导航到视频播放器
                                                             val mediaInfoFN =
                                                                 MediaInfoExtractorFormFileName.extract(
@@ -434,16 +410,7 @@ fun NFSFileListScreen(
                                             .height(52.dp)
                                             .onFocusChanged {
                                                 if (it.isFocused) {
-                                                    focusedFileName = file.name;
-                                                    focusedIsDir = file.isDirectory
-                                                    mediaId = -1
-                                                    focusedIsVideo =
-                                                        Tools.containsVideoFormat(
-                                                            Tools.extractFileExtension(
-                                                                file.name
-                                                            )
-                                                        )
-                                                    focusedMediaUri = "nfs://${nfsConnection.serverAddress}:${nfsConnection.shareName}:${file.path.ifEmpty { " " }}"
+                                                    focusedFile.value = BrowserFileFocus(fileName, "nfs://${nfsConnection.serverAddress}:${nfsConnection.shareName}:${file.path.ifEmpty { " " }}", isDirectory)
                                                 }
 
                                             },
@@ -461,7 +428,7 @@ fun NFSFileListScreen(
                                         },
                                         trailingContent = {
                                             // 只有文件才显示大小，目录可以留空或显示项数
-                                            FileSize(file.isDirectory, file.length())
+                                            FileSize(isDirectory, file.size)
                                         }
                                     )
                                 }
@@ -497,15 +464,12 @@ fun NFSFileListScreen(
                             )
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(
-                                focusedMovie = focusedMovie,
-                                focusedFileName = focusedFileName,
-                                focusedIsDir = focusedIsDir,
-                                focusedMediaUri = focusedMediaUri,
-                                focusedDataSourceType = "NFS",
+                                focus = focusedFile,
+                                movieViewModel = movieViewModel,
+                                autoScrape = settingsState.nfs,
+                                dataSourceType = "NFS",
+                                connectionName = nfsConnection.name ?: "未知连接",
                                 modifier = Modifier.weight(1f),
-                                onMediaIdResolved = { id ->
-                                    mediaId = id // 更新父组件持有的状态，供 ListItem 点击逻辑使用
-                                }
                             )
                             // 3. 底部的进度和按钮区域
                             // 不再嵌套在上面的 Column 里，而是直接放在最外层 Column 的底部
@@ -657,3 +621,12 @@ fun NFSFileListScreen(
 
 
 
+
+
+private data class NfsBrowserFile(
+    val name: String,
+    val path: String,
+    val isDirectory: Boolean,
+    val size: Long,
+    val modified: Long,
+)

@@ -1,6 +1,5 @@
 package org.mz.mzdkplayer.ui.screen.common
 
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,15 +46,15 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import kotlinx.coroutines.delay
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.data.model.MediaItem
 import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.tool.Tools.formatFileSize
 import org.mz.mzdkplayer.ui.common.RemoteMedia
 import org.mz.mzdkplayer.ui.common.rememberRemoteMediaImageLoader
-import kotlin.Boolean
+import org.mz.mzdkplayer.viewmodel.MovieViewModel
 
 @Composable
 fun FileSize(isDirectory: Boolean = true,fileSize: Long = 1L){
@@ -236,127 +237,97 @@ fun CirCleIconButton(
     }
 }
 
+internal data class BrowserFileFocus(val name: String, val uri: String, val isDirectory: Boolean)
+
 @Composable
-fun MediaPreviewSection(
-    focusedMovie: Resource<MediaItem?>,
-    focusedFileName: String?,
-    focusedIsDir: Boolean,
-    onMediaIdResolved: (Int) -> Unit, // 新增回调：当解析出电影 ID 时通知外部
+internal fun MediaPreviewSection(
+    focus: State<BrowserFileFocus?>,
+    movieViewModel: MovieViewModel,
+    autoScrape: Boolean,
+    dataSourceType: String,
+    connectionName: String,
     modifier: Modifier = Modifier,
-    focusedMediaUri: String? = null, // 新增：当前焦点的媒体 URI
-    focusedDataSourceType: String = "LOCAL", // 新增：数据源类型，用于远程图片预览
 ) {
-        Column(
-            modifier = modifier, // 使用传入的 modifier
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+    val focusedFile = focus.value
+    val preview by movieViewModel.focusedMovie.collectAsState()
+    LaunchedEffect(focusedFile, autoScrape, movieViewModel, dataSourceType, connectionName) {
+        movieViewModel.clearFocusedMovie()
+        if (focusedFile == null || focusedFile.isDirectory ||
+            !Tools.containsVideoFormat(Tools.extractFileExtension(focusedFile.name))
         ) {
-            // 预览区不再铺灰色底板：海报/图片直接浮在黑底上，只保留圆角，
-            // 否则竖版海报左右会露出两条灰边，和整页纯黑背景割裂
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(top = 16.dp, start = 8.dp, end = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                // 判断是否是图片文件
-                val isImage = focusedFileName?.let {
-                    Tools.containsImageFileExtension(Tools.extractFileExtension(it))
-                } == true
-                // 图片 + 有效 URI 才走图片预览
-                val previewUri = focusedMediaUri?.takeIf { isImage && it.isNotBlank() }
+            return@LaunchedEffect
+        }
+        // 连按方向键时只查询停留的文件，文件名仍随焦点立即更新。
+        delay(120)
+        if (autoScrape) {
+            movieViewModel.searchFocusedMovie(focusedFile.name, false, focusedFile.uri, dataSourceType, connectionName)
+        } else {
+            movieViewModel.getFocusedInfo(focusedFile.name, false, focusedFile.uri, dataSourceType, connectionName)
+        }
+    }
 
-                Log.d("FileBrowserCom", "focusedFileName: $focusedFileName, isImage: $isImage, focusedMediaUri: $focusedMediaUri")
+    val name = focusedFile?.name
+    val isDirectory = focusedFile?.isDirectory == true
+    val extension = Tools.extractFileExtension(name.orEmpty())
+    val imageUri = focusedFile?.uri?.takeIf {
+        !isDirectory && it.isNotBlank() && Tools.containsImageFileExtension(extension)
+    }
+    val result = preview?.takeIf { it.uri == focusedFile?.uri }?.result
+    val movie = (result as? Resource.Success)?.data
 
-                when (focusedMovie) {
-                    is Resource.Success -> {
-                        val movie = focusedMovie.data
-                        if (movie != null) {
-                            // 关键点：通过 SideEffect 或直接在逻辑中触发回调
-                            // 这样父组件的 mediaId 就会保持同步
-                            LaunchedEffect(movie.id) {
-                                onMediaIdResolved(movie.id)
-                            }
-
-                            when {
-                                // 图片文件优先显示图片本身，避免被同名电影的刮削海报"抢"走
-                                previewUri != null -> ImagePreview(previewUri, focusedFileName, focusedDataSourceType)
-                                movie.posterPath != null -> AsyncImage(
-                                    model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(movie.posterPath, "w500"),
-                                    contentDescription = movie.title,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(10.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                )
-                                else -> VideoBigIcon(focusedIsDir, focusedFileName, Modifier.fillMaxWidth().height(200.dp))
-                            }
-                        } else {
-                            // 如果没有匹配到电影，通知父组件重置 mediaId
-                            LaunchedEffect(Unit) { onMediaIdResolved(-1) }
-                            if (previewUri != null) {
-                                ImagePreview(previewUri, focusedFileName, focusedDataSourceType)
-                            } else {
-                                VideoBigIcon(focusedIsDir, focusedFileName, Modifier.fillMaxWidth().height(200.dp))
-                            }
-                        }
-                    }
-                    is Resource.Loading -> {
-                        // 图片是本地/远程直读，不需要等待 TMDB 刮削结果
-                        if (previewUri != null) {
-                            ImagePreview(previewUri, focusedFileName, focusedDataSourceType)
-                        } else {
-                            MediaInfoLoading()
-                        }
-                    }
-                    is Resource.Error -> {
-                        LaunchedEffect(Unit) { onMediaIdResolved(-1) }
-                        if (previewUri != null) {
-                            ImagePreview(previewUri, focusedFileName, focusedDataSourceType)
-                        } else {
-                            VideoBigIcon(focusedIsDir, focusedFileName, Modifier.fillMaxWidth().height(200.dp))
-                        }
-                    }
-                }
-                }
-            }
-
-            // --- 文字信息区 ---
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val movie = (focusedMovie as? Resource.Success)?.data
-                if (movie != null) {
-                    MediaTitle(movie.title)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    MediaReleaseDate(movie.releaseDate)
-                } else {
-                    MediaFocusedFileName(focusedFileName)
-                    // 文件名下方补一行格式标签，空态也不再只有光秃秃一行名字
-                    val extension = Tools.extractFileExtension(focusedFileName ?: "").uppercase()
-                    if (!focusedIsDir && extension.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = extension,
-                            color = Color(0xFF8C88A0),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 1.sp
-                        )
-                    }
-                }
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(top = 16.dp, start = 8.dp, end = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                imageUri != null -> ImagePreview(imageUri, name, dataSourceType)
+                movie?.posterPath != null -> AsyncImage(
+                    model = Tools.formatImageUrl(movie.posterPath, "w500"),
+                    contentDescription = movie.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                )
+                result is Resource.Loading -> MediaInfoLoading()
+                else -> VideoBigIcon(isDirectory, name, Modifier.fillMaxWidth().height(200.dp))
             }
         }
 
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (movie != null) {
+                MediaTitle(movie.title)
+                Spacer(modifier = Modifier.height(6.dp))
+                MediaReleaseDate(movie.releaseDate)
+            } else {
+                MediaFocusedFileName(name)
+                if (!isDirectory && extension.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = extension.uppercase(),
+                        color = Color(0xFF8C88A0),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.sp
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -366,11 +337,14 @@ fun ImagePreview(uri: String, fileName: String?, dataSourceType: String = "LOCAL
     // 自定义 scheme 的 URI 无法被 Coil 解析，预览会一直空白
     val imageLoader = rememberRemoteMediaImageLoader()
 
-    AsyncImage(
-        model = ImageRequest.Builder(context)
+    val request = remember(context, uri, dataSourceType) {
+        ImageRequest.Builder(context)
             .data(RemoteMedia(uri, dataSourceType))
             .crossfade(true)
-            .build(),
+            .build()
+    }
+    AsyncImage(
+        model = request,
         imageLoader = imageLoader,
         contentDescription = fileName,
         contentScale = ContentScale.Fit,

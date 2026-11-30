@@ -43,7 +43,6 @@ import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.FTPConnection
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
-import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.tool.Tools
@@ -59,7 +58,9 @@ import org.mz.mzdkplayer.ui.screen.common.FileSize
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
+import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
+import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
 import org.mz.mzdkplayer.ui.screen.common.MediaTitle
 import org.mz.mzdkplayer.ui.screen.common.MzToast
@@ -97,48 +98,31 @@ fun FTPFileListScreen(
     val fileList by viewModel.fileList.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
     val currentPath by viewModel.currentPath.collectAsState()
-    var focusedFileName by remember { mutableStateOf<String?>(null) }
-    var focusedIsDir by remember { mutableStateOf(false) }
-    var focusedMediaUri by remember { mutableStateOf("") }
+    val focusedFile = remember(path) { mutableStateOf<BrowserFileFocus?>(null) }
     val movieViewModel: MovieViewModel = viewModelWithFactory {
         RepositoryProvider.createMovieViewModel()
     }// 新增：获取MovieViewModel
     // 新增：电影信息状态
-    val focusedMovie by movieViewModel.focusedMovie.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
     val isScanning by movieViewModel.isScanning.collectAsState()
     val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
     val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
-    var mediaId by remember { mutableIntStateOf(-1) }
     var seaText by remember { mutableStateOf("") }
-    var focusedIsVideo by remember { mutableStateOf(false) }
     //  新增：过滤后的文件列表
-    val filteredFiles by remember(fileList, seaText) {
-        derivedStateOf {
-            if (seaText.isBlank()) {
-                fileList
-            } else {
-                fileList.filter { file ->
-                    file.name.contains(seaText, ignoreCase = true)
-                }
-            }
-        }
-    }
     // 排序：设置里存一条，六个协议页面共用；先过滤再排序
     val sortOption = remember(settingsState.fileBrowserSort) {
         FileSortLogic.decode(settingsState.fileBrowserSort)
     }
-    val sortedFiles = remember(filteredFiles, sortOption) {
-        FileSortLogic.sort(
-            items = filteredFiles,
-            option = sortOption,
-            nameOf = { it.name ?: "" },
-            isDirectoryOf = { it.isDirectory },
-            // LIST 命令不一定带时间戳，取不到就留 0（按时间排序时排最后）
-            modifiedOf = { it.timestamp?.timeInMillis ?: 0L },
-            sizeOf = { it.size },
-        )
-    }
+    val sortedFiles = rememberSortedBrowserFiles(
+        files = fileList,
+        option = sortOption,
+        query = seaText,
+        nameOf = { it.name ?: "" },
+        isDirectoryOf = { it.isDirectory },
+        // LIST 命令不一定带时间戳，取不到就留 0（按时间排序时排最后）
+        modifiedOf = { it.timestamp?.timeInMillis ?: 0L },
+        sizeOf = { it.size },
+    )
     val audioViewModel: AudioViewModel = viewModelWithFactory {
         RepositoryProvider.createAudioViewModel() // 不需要 context 了
     }
@@ -186,39 +170,7 @@ fun FTPFileListScreen(
             else -> {}
         }
     }
-// 处理焦点变化和媒体播放
-    LaunchedEffect(focusedFileName, focusedIsDir, focusedIsVideo,settingsState.ftp) {
-        // 1. 基础校验：如果是目录、无文件名、或者不是视频，直接清空信息
-        if (focusedFileName == null || focusedIsDir || !focusedIsVideo) {
-            movieViewModel.clearFocusedMovie()
-            return@LaunchedEffect
-        }
-        // settingsState.ftp 为 false 代表 "禁止自动刮削/仅本地数据" (防止重复入库)
-        if (settingsState.ftp) {
-            // === 模式 A：自动刮削 (主数据源) ===
-            // 场景：这是用户的主要观看路径，允许自动联网获取信息。
-            Log.d("FTPFileListScreen", "自动模式: 触发搜索/刮削: $focusedFileName")
-            movieViewModel.searchFocusedMovie(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "FTP",
-                connectionName = ftpConnection.name?:context.getString(R.string.ui_label_unknown_connection)
-            )
 
-        } else {
-            // === 模式 B：仅查询数据库 (防重复) ===
-            // 场景：用户不希望此协议自动产生新数据，但如果之前"手动批量扫描"过，这里应该显示出来。
-            Log.d("FTPFileListScreen", "禁止自动刮削模式: 仅查询数据库: $focusedFileName")
-            movieViewModel.getFocusedInfo(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "FTP",
-                connectionName = ftpConnection.name?:context.getString(R.string.ui_label_unknown_connection)
-            )
-        }
-    }
     DisposableEffect(Unit) {
         onDispose {
             // 可选：在离开屏幕时断开连接
@@ -247,6 +199,8 @@ fun FTPFileListScreen(
                 if (fileList.isEmpty()) {
                     FileEmptyScreen(stringResource(R.string.ui_label_directory_empty))
 
+                } else if (sortedFiles == null) {
+                    LoadingScreen(stringResource(R.string.ui_label_loading_in_progress), Modifier.fillMaxSize())
                 } else {
                     // 已连接，显示文件列表
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +214,7 @@ fun FTPFileListScreen(
                             //Log.d("fileList", fileList.toString())
                             when {
                                 // 搜索无结果
-                                filteredFiles.isEmpty() && seaText.isNotBlank() -> {
+                                sortedFiles.isEmpty() && seaText.isNotBlank() -> {
                                     item {
                                         NoSearchResult(text = "${stringResource(R.string.ui_label_no_match_truncated)} \"$seaText\" ${
                                             stringResource(
@@ -273,7 +227,11 @@ fun FTPFileListScreen(
                                 // 目录本身为空（未搜索时）
 
                                 else -> {
-                                    items(sortedFiles) { file ->
+                                    items(
+                                        items = sortedFiles,
+                                        key = { file -> file.name },
+                                        contentType = { it.isDirectory },
+                                    ) { file ->
                                         // FTPFile 使用 isDirectory 方法
                                         val isDirectory = file.isDirectory
                                         val fileName = file.name ?: "Unknown"
@@ -335,13 +293,9 @@ fun FTPFileListScreen(
                                                                 }
                                                                 VideoPlaylistRepository.setPlaylist(videoItems)
 
-                                                                Log.d(
-                                                                    "FTPFileListScreen",
-                                                                    "movieId:$mediaId"
-                                                                ) // 假设 mediaId 在外部作用域
-
                                                                 // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                                if (mediaId > 0 && focusedFileName == file.name && !settingsState.hideDetails) {
+                                                                val mediaId = movieViewModel.focusedMediaFor(fullFileUrl)?.id ?: -1
+                                                                if (mediaId > 0 && !settingsState.hideDetails) {
                                                                     val mediaInfoFN =
                                                                         MediaInfoExtractorFormFileName.extract(
                                                                             file.name
@@ -425,16 +379,7 @@ fun FTPFileListScreen(
                                                 .height(52.dp)
                                                 .onFocusChanged {
                                                     if (it.isFocused) {
-                                                        focusedFileName = file.name;
-                                                        focusedIsDir = file.isDirectory
-                                                        mediaId = -1
-                                                        focusedMediaUri = viewModel.getResourceFullUrl(fileName)
-                                                        focusedIsVideo =
-                                                            Tools.containsVideoFormat(
-                                                                Tools.extractFileExtension(
-                                                                    file.name
-                                                                ))
-
+                                                        focusedFile.value = BrowserFileFocus(fileName, viewModel.getResourceFullUrl(fileName), file.isDirectory)
                                                     }
                                                 },
                                             scale = ListItemDefaults.scale(
@@ -481,15 +426,12 @@ fun FTPFileListScreen(
                             )
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(
-                                focusedMovie = focusedMovie,
-                                focusedFileName = focusedFileName,
-                                focusedIsDir = focusedIsDir,
-                                focusedMediaUri = focusedMediaUri,
-                                focusedDataSourceType = "FTP",
+                                focus = focusedFile,
+                                movieViewModel = movieViewModel,
+                                autoScrape = settingsState.ftp,
+                                dataSourceType = "FTP",
+                                connectionName = ftpConnection.name ?: "未知连接",
                                 modifier = Modifier.weight(1f),
-                                onMediaIdResolved = { id ->
-                                    mediaId = id // 更新父组件持有的状态，供 ListItem 点击逻辑使用
-                                }
                             )
                             // 3. 底部的进度和按钮区域
                             // 不再嵌套在上面的 Column 里，而是直接放在最外层 Column 的底部

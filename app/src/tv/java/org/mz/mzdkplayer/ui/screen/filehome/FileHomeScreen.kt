@@ -147,18 +147,26 @@ fun FileHomeScreen(mainNavController: NavHostController) {
                 contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "local-storage",
+                    contentType = "local-storage",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     LocalStorageCard(
                         onClick = { mainNavController.navigate("LocalFileTypeScreen") },
                         modifier = Modifier.focusRequester(localFocusRequester)
                     )
                 }
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "network-heading",
+                    contentType = "network-heading",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
                     NetworkSectionHeader()
                 }
 
-                items(protocols) { entry ->
+                items(protocols, key = { it.route }, contentType = { "protocol" }) { entry ->
                     ProtocolCard(
                         entry = entry,
                         onClick = { mainNavController.navigate(entry.route) }

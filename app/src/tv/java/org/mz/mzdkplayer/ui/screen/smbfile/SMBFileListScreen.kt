@@ -26,9 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,7 +62,6 @@ import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
-import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
@@ -82,7 +79,9 @@ import org.mz.mzdkplayer.ui.screen.common.ISODialog
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
+import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
+import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
 import org.mz.mzdkplayer.ui.screen.common.MediaTitle
 import org.mz.mzdkplayer.ui.screen.common.MyFileDialog
@@ -110,16 +109,12 @@ fun SMBFileListScreen(
     val viewModel: SMBConViewModel = viewModel()
     val files by viewModel.fileList.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
-    var focusedFileName by remember { mutableStateOf<String?>(null) }
-    var focusedIsDir by remember { mutableStateOf(true) }
-    var focusedIsVideo by remember { mutableStateOf(false) }
-    var focusedMediaUri by remember { mutableStateOf("") }
+    val focusedFile = remember(path) { mutableStateOf<BrowserFileFocus?>(null) }
     var exoPlayer: ExoPlayer? by remember { mutableStateOf(null) }
     val movieViewModel: MovieViewModel = viewModelWithFactory {
         RepositoryProvider.createMovieViewModel()
     }// 新增：获取MovieViewModel
     // 新增：电影信息状态
-    val focusedMovie by movieViewModel.focusedMovie.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
 
     val isScanning by movieViewModel.isScanning.collectAsState()
@@ -132,37 +127,24 @@ fun SMBFileListScreen(
     val isAudioScanning by audioViewModel.isScanning.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     var seaText by remember { mutableStateOf("") }
-    var mediaId by remember { mutableIntStateOf(-1) }
     var showISODialog by remember { mutableStateOf(false) }
     var isoTitles by remember { mutableStateOf<List<String>>(emptyList()) }
     var currentISOUri by remember { mutableStateOf("") }
     var currentISOFileName by remember { mutableStateOf<String?>(null) }
     //  新增：过滤后的文件列表
-    val filteredFiles by remember(files, seaText) {
-        derivedStateOf {
-            if (seaText.isBlank()) {
-                files
-            } else {
-                files.filter { file ->
-                    file.name.contains(seaText, ignoreCase = true)
-                }
-            }
-        }
-    }
     // 排序：设置里存一条，六个协议页面共用；先过滤再排序
     val sortOption = remember(settingsState.fileBrowserSort) {
         FileSortLogic.decode(settingsState.fileBrowserSort)
     }
-    val sortedFiles = remember(filteredFiles, sortOption) {
-        FileSortLogic.sort(
-            items = filteredFiles,
-            option = sortOption,
-            nameOf = { it.name },
-            isDirectoryOf = { it.isDirectory },
-            modifiedOf = { it.modified },
-            sizeOf = { it.fileSize },
-        )
-    }
+    val sortedFiles = rememberSortedBrowserFiles(
+        files = files,
+        option = sortOption,
+        query = seaText,
+        nameOf = { it.name },
+        isDirectoryOf = { it.isDirectory },
+        modifiedOf = { it.modified },
+        sizeOf = { it.fileSize },
+    )
     // 控制弹窗显示
     var showEditDialog by remember { mutableStateOf(false) }
     // 处理路径变化和连接状态
@@ -205,43 +187,6 @@ fun SMBFileListScreen(
         }
     }
 
-    // 处理焦点变化和媒体播放
-    LaunchedEffect(focusedFileName, focusedIsDir, focusedIsVideo,settingsState.smb) {
-        // 1. 基础校验：如果是目录、无文件名、或者不是视频，直接清空信息
-        if (focusedFileName == null || focusedIsDir || !focusedIsVideo) {
-            movieViewModel.clearFocusedMovie()
-            return@LaunchedEffect
-        }
-
-        // 2. 根据设置决定策略
-        // settingsState.smb 为 false 代表 "禁止自动刮削/仅本地数据" (防止重复入库)
-        if (settingsState.smb) {
-            // === 模式 A：自动刮削 (主数据源) ===
-            // 场景：这是用户的主要观看路径，允许自动联网获取信息。
-            // 非目录文件，触发电影搜索
-            // [修改] 传入 focusedMediaUri 以便查询数据库
-            Log.d("SMBFileListScreen", "触发电影搜索: $focusedFileName")
-            movieViewModel.searchFocusedMovie(
-                focusedFileName,
-                false,
-                focusedMediaUri,
-                dataSourceType = "SMB",
-                connectionName = connectionName
-            )
-
-        } else {
-            // === 模式 B：仅查询数据库 (防重复) ===
-            // 场景：用户不希望此协议自动产生新数据，但如果之前"手动批量扫描"过，这里应该显示出来。
-            Log.d("SMBFileListScreen", "禁止自动刮削模式: 仅查询数据库: $focusedFileName")
-            movieViewModel.getFocusedInfo(
-                movieName = focusedFileName,
-                isDirectory = false,
-                videoUri = focusedMediaUri,
-                dataSourceType = "SMB",
-                connectionName = connectionName
-            )
-        }
-    }
 
     // 清理资源
     DisposableEffect(Unit) {
@@ -272,6 +217,8 @@ fun SMBFileListScreen(
                 if (files.isEmpty()) {
 
                     FileEmptyScreen(stringResource(R.string.ui_label_directory_empty))
+                } else if (sortedFiles == null) {
+                    LoadingScreen(stringResource(R.string.ui_label_loading_in_progress), Modifier.fillMaxSize())
                 } else {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Column(
@@ -290,7 +237,7 @@ fun SMBFileListScreen(
                             {
                                 when {
                                     // 搜索无结果
-                                    filteredFiles.isEmpty() && seaText.isNotBlank() -> {
+                                    sortedFiles.isEmpty() && seaText.isNotBlank() -> {
                                         item {
                                             NoSearchResult(text = "${stringResource(R.string.ui_label_no_match_truncated)} \"$seaText\" ${
                                                 stringResource(
@@ -301,7 +248,11 @@ fun SMBFileListScreen(
                                     }
                                     // 目录本身为空（未搜索时）
                                     else -> {
-                                        items(sortedFiles) { file ->
+                                        items(
+                                            items = sortedFiles,
+                                            key = { file -> file.fullPath },
+                                            contentType = { it.isDirectory },
+                                        ) { file ->
                                             val fileExtension =
                                                 Tools.extractFileExtension(file.name)
                                             ListItem(
@@ -351,8 +302,9 @@ fun SMBFileListScreen(
 //                                                            ) // 假设 mediaId 在外部作用域
 
                                                             // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                            if (mediaId > 0 && focusedFileName == file.name && !settingsState.hideDetails) {
-                                                                val currentMedia = (focusedMovie as? Resource.Success)?.data
+                                                            val currentMedia = movieViewModel.focusedMediaFor(fullSmbUri)
+                                                            val mediaId = currentMedia?.id ?: -1
+                                                            if (mediaId > 0 && !settingsState.hideDetails) {
                                                                 if (currentMedia != null) {
                                                                     val route = if (currentMedia.isMovie) {
                                                                         "MovieDetails/$encodedUri/SMB/$encodedFileName/$safeConnectionName/$mediaId"
@@ -443,16 +395,7 @@ fun SMBFileListScreen(
                                                     .height(52.dp)
                                                     .onFocusChanged { focusState ->
                                                         if (focusState.isFocused) {
-                                                            focusedFileName = file.name
-                                                            focusedIsDir = file.isDirectory
-                                                            mediaId = -1
-                                                            focusedIsVideo =
-                                                                Tools.containsVideoFormat(
-                                                                    Tools.extractFileExtension(
-                                                                        file.name
-                                                                    )
-                                                                )
-                                                            focusedMediaUri = file.playbackUri()
+                                                            focusedFile.value = BrowserFileFocus(file.name, file.playbackUri(), file.isDirectory)
                                                         }
                                                     },
                                                 scale = ListItemDefaults.scale(
@@ -460,7 +403,6 @@ fun SMBFileListScreen(
                                                     focusedScale = 1.01f
                                                 ),
                                                 leadingContent = {
-                                                    val fileExtension = Tools.extractFileExtension(file.name)
                                                     FileIcon(file.isDirectory, fileExtension)
                                                 },
                                                 headlineContent = {
@@ -512,15 +454,12 @@ fun SMBFileListScreen(
                            // Spacer()
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(
-                                focusedMovie = focusedMovie,
-                                focusedFileName = focusedFileName,
-                                focusedIsDir = focusedIsDir,
-                                focusedMediaUri = focusedMediaUri,
-                                focusedDataSourceType = "SMB",
+                                focus = focusedFile,
+                                movieViewModel = movieViewModel,
+                                autoScrape = settingsState.smb,
+                                dataSourceType = "SMB",
+                                connectionName = connectionName,
                                 modifier = Modifier.weight(1f),
-                                onMediaIdResolved = { id ->
-                                    mediaId = id // 更新父组件持有的状态，供 ListItem 点击逻辑使用
-                                }
                             )
                             // --- 关键修改：添加弹簧 2 ---
                             //Spacer(modifier = Modifier.weight(1f))

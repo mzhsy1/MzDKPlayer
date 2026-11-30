@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -116,14 +116,14 @@ fun LocalFileTypeScreen(mainNavController: NavHostController) {
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(key = "heading", contentType = "heading") {
             FCLMainTitle(
                 mainNavController = mainNavController,
                 titleText = stringResource(R.string.ui_label_local_files),
                 isLocalFile = true
             )
         }
-        itemsIndexed(roots) { _, root ->
+        items(roots, key = { it.path }, contentType = { "storage" }) { root ->
             StorageRootCard(
                 root = root,
                 onClick = {
