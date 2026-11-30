@@ -3,6 +3,7 @@ package org.mz.mzdkplayer.ui.videoplayer
 // 导入必要的库和组件
 
 import android.net.TrafficStats
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -46,9 +47,7 @@ import androidx.compose.ui.input.key.Key
 
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,7 +55,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.toUpperCase
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,13 +77,14 @@ import com.kuaishou.akdanmaku.DanmakuConfig
 import com.kuaishou.akdanmaku.ext.RETAINER_BILIBILI
 import com.kuaishou.akdanmaku.render.SimpleRenderer
 import com.kuaishou.akdanmaku.ui.DanmakuPlayer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.danmaku.DanmakuData
-import org.mz.mzdkplayer.danmaku.DanmakuResponse
 import org.mz.mzdkplayer.danmaku.danmakuConfigFor
 import org.mz.mzdkplayer.danmaku.getDanmakuXmlFromFile
 import org.mz.mzdkplayer.danmaku.toDanmakuItems
@@ -161,8 +160,6 @@ import org.mz.mzdkplayer.ui.videoplayer.components.VideoTrackPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberSeekHoldState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerPulseState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerState
-import java.io.IOException
-import java.io.InputStream
 import java.net.URL
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -260,7 +257,9 @@ fun VideoPlayerScreen(
     // 用 indexOfFirst 的结果直接判断有没有上一集 / 下一集：当前视频不在列表里时两个按钮都压暗，
     // 点下去会提示「播放列表为空」，不会变成点了没反应。
     val videoPlaylist by VideoPlaylistRepository.playlist.collectAsState()
-    val playlistIndex = videoPlaylist.indexOfFirst { it.uri == mediaUri }
+    val playlistIndex = remember(videoPlaylist, mediaUri) {
+        videoPlaylist.indexOfFirst { it.uri == mediaUri }
+    }
     val hasPreviousVideo = playlistIndex > 0
     val hasNextVideo = playlistIndex in 0 until videoPlaylist.lastIndex
 
@@ -294,38 +293,22 @@ fun VideoPlayerScreen(
 
     // 状态：返回按钮按压状态，用于双击退出逻辑
     var backPressState by remember { mutableStateOf<BackPress>(BackPress.Idle) }
-    // 状态：当前媒体播放位置
-    var contentCurrentPosition by remember { mutableLongStateOf(0L) }
-    // 状态：当前播放状态 (播放/暂停)
-    var isPlaying: Boolean by remember { mutableStateOf(player.isPlaying) }
-
-    // 网速监控相关状态
-    // 状态：计算得到的网络速度 (bytes/sec)
-    var networkSpeed by remember { mutableLongStateOf(0L) }
-    // 状态：上一次记录的接收总字节数
-    var lastTotalRxBytes by remember { mutableLongStateOf(0L) }
-    // 状态：上一次记录的时间戳
-    var lastTimeStamp by remember { mutableLongStateOf(0L) }
-
     // 记住并创建弹幕播放器实例
     val mDanmakuPlayer: DanmakuPlayer = remember(mediaUri) { DanmakuPlayer(SimpleRenderer()) }
 
     // 根据媒体 URI 和数据源类型推断弹幕文件 URI
     // 地址构造失败（URI 畸形等）只应导致「没有弹幕」，不能把播放页带崩，因此这里软降级成空地址
-    val danmakuUri = runCatching {
-        if (dataSourceType == "NFS") SmbUtils.getDanmakuNfsUri(mediaUri.toUri())
-        else SmbUtils.getDanmakuSmbUri(mediaUri.toUri())
-    }.getOrElse {
-        Log.w("VideoPlayerScreen", "构造弹幕地址失败，跳过弹幕加载: $mediaUri", it)
-        "".toUri()
+    val danmakuUri = remember(mediaUri, dataSourceType) {
+        runCatching {
+            if (dataSourceType == "NFS") SmbUtils.getDanmakuNfsUri(mediaUri.toUri())
+            else SmbUtils.getDanmakuSmbUri(mediaUri.toUri())
+        }.getOrElse {
+            Log.w("VideoPlayerScreen", "构造弹幕地址失败，跳过弹幕加载: $mediaUri", it)
+            "".toUri()
+        }
     }
     // 状态：当前的字幕组 (CueGroup)
-    var currentCueGroup: CueGroup? by remember { mutableStateOf<CueGroup?>(null) }
-    // 弹幕数据
-    // 状态：解析后的弹幕数据列表
-    var danmakuDataList by remember { mutableStateOf<List<DanmakuData>?>(null) }
-    // 状态：弹幕是否已加载完成
-    var isDanmakuLoaded by remember { mutableStateOf(false) }
+    var currentCueGroup by remember(player) { mutableStateOf<CueGroup?>(null) }
     val pulseState = rememberVideoPlayerPulseState()
 
     // ==================== 长按快进/快退：秒数越按越大 ====================
@@ -454,18 +437,31 @@ fun VideoPlayerScreen(
 
     // 👇 新增：标记是否是首次加载
     var isFirstLoad by remember { mutableStateOf(true) }
-    var isExoSubtitleVis by remember { mutableStateOf(true) }
     // 自动加载同名字幕：只尝试一次，避免播放器重载导致重复触发
     var autoSubtitleAttempted by remember { mutableStateOf(false) }
     val videoTracks by player.videoTracks.collectAsState()
     val audioTracks by player.audioTracks.collectAsState()
-    val subtitleTracks by player.subtitleTracks.collectAsState()
 
     // 新增这一行
     val isoTitles by player.isoTitles.collectAsState()
 
     val isPlayerPlaying by player.isPlayingFlow.collectAsState()
     val playerStatus by player.playerStatus.collectAsState()
+    // VLC 的 Flow 也随缓冲事件变化。继续检查原生状态，但避免每次定时检查都请求 Compose 帧。
+    val isPlaying = if (useVlc) {
+        var vlcPlaying by remember(player) { mutableStateOf(player.isPlaying) }
+        LaunchedEffect(player) {
+            withContext(Dispatchers.Main.immediate) {
+                while (isActive) {
+                    delay(200)
+                    vlcPlaying = player.isPlaying
+                }
+            }
+        }
+        vlcPlaying
+    } else {
+        isPlayerPlaying
+    }
     val playbackSpeed by player.playbackSpeed.collectAsState()
     val currentAspectRatio by player.aspectRatio.collectAsState()
     // 构建播放器 (设置媒体源等)
@@ -568,129 +564,41 @@ fun VideoPlayerScreen(
         videoPlayerViewModel.danmakuVisibility = savedSettings.isSwitchEnabled
     }
 
-    // 加载弹幕数据
-    LaunchedEffect(danmakuUri) {
-        Log.d("danmakuUri", danmakuUri.toString())
-        Log.d("mediaUri", mediaUri.toUri().toString())
+    LaunchedEffect(mDanmakuPlayer, danmakuUri, dataSourceType) {
         try {
-            Log.d("danmakuUriScheme", danmakuUri.scheme?.lowercase().toString())
-            // 根据 URI scheme 打开对应的输入流
-            val inputStream: InputStream? = when (danmakuUri.scheme?.lowercase()) {
-                "smb" -> {
-                    // 使用 SMB 工具打开输入流
-                    SmbUtils.openSmbFileInputStream(danmakuUri, "video")
-                }
-
-                "http", "https" -> {
-                    // 打开 HTTP 输入流
-                    when (dataSourceType) {
-                        "WEBDAV" -> {
-                            SmbUtils.openWebDavFileInputStream(danmakuUri, "video")
-                        }
-
-                        "HTTP" -> {
-                            SmbUtils.openHTTPLinkXmlInputStream(danmakuUri.toString(), "video")
-                        }
-
-                        else -> {
-                            URL(danmakuUri.toString()).openStream()
-                        }
+            val loadedDanmaku = withContext(Dispatchers.IO) {
+                val stream = when (danmakuUri.scheme?.lowercase()) {
+                    "smb" -> SmbUtils.openSmbFileInputStream(danmakuUri, "video")
+                    "http", "https" -> when (dataSourceType) {
+                        "WEBDAV" -> SmbUtils.openWebDavFileInputStream(danmakuUri, "video")
+                        "HTTP" -> SmbUtils.openHTTPLinkXmlInputStream(danmakuUri.toString(), "video")
+                        else -> URL(danmakuUri.toString()).openStream()
                     }
+                    "file" -> context.contentResolver.openInputStream(danmakuUri)
+                    "ftp" -> SmbUtils.openFtpFileInputStream(danmakuUri, "video")
+                    "nfs" -> SmbUtils.openNfsFileInputStream(danmakuUri, "video")
+                    else -> null
                 }
-
-                "file" -> {
-                    // 打开本地文件输入流
-                    context.contentResolver.openInputStream(danmakuUri)
-                        ?: throw IOException("Could not open file input stream for $danmakuUri")
-                }
-
-                "ftp" -> {
-                    // 使用 SMB 工具打开输入流
-                    SmbUtils.openFtpFileInputStream(danmakuUri, "video")
-                }
-
-                "nfs" -> {
-                    SmbUtils.openNfsFileInputStream(danmakuUri, "video")
-                }
-
-                else -> {
-                    // 不支持的 scheme
-                    Log.w("VideoPlayerScreen", "Unsupported scheme for danmaku URI: $danmakuUri")
-                    null
-                }
-            }
-
-            // 使用输入流解析弹幕 XML
-            inputStream.use { stream ->
-                val danmakuResponse: DanmakuResponse = getDanmakuXmlFromFile(stream)
-                danmakuDataList = danmakuResponse.data
-                isDanmakuLoaded = true
-                Log.i(
-                    "VideoPlayerScreen",
-                    "Loaded ${danmakuDataList?.size ?: 0} danmaku items from $danmakuUri"
-                )
-            }
+                stream?.use { getDanmakuXmlFromFile(it).data }
+            } ?: return@LaunchedEffect
+            val items = withContext(Dispatchers.Default) { loadedDanmaku.toDanmakuItems() }
+            mDanmakuPlayer.updateData(items)
+            Log.i("VideoPlayerScreen", "Sent ${items.size} danmaku items to player.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("VideoPlayerScreen", "Failed to load danmaku from $danmakuUri", e)
-            isDanmakuLoaded = false // 标记加载失败
-            // 可以在这里设置一个状态变量来在UI上显示加载失败
-        }
-    }
-
-    // 将加载的弹幕数据发送到播放器
-    // 监听播放器状态变化来启动/暂停弹幕
-    var hasSentDanmaku by remember { mutableStateOf(false) }
-    LaunchedEffect(isDanmakuLoaded, danmakuDataList) {
-        val loadedDanmaku = danmakuDataList
-        // 如果弹幕已加载且尚未发送给播放器
-        if (isDanmakuLoaded && !hasSentDanmaku && loadedDanmaku != null) {
-            Log.d("danmakuData", "状态弹幕")
-            // 解析结果 → 渲染数据的映射与手机端共用 `toDanmakuItems`，避免两端口径漂移
-            mDanmakuPlayer.updateData(loadedDanmaku.toDanmakuItems())
-
-            hasSentDanmaku = true
-            Log.i(
-                "VideoPlayerScreen",
-                "Sent ${danmakuDataList?.size ?: 0} danmaku items to player."
-            )
-        }
-    }
-
-
-    // 网速监控协程
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            // 初始化网络统计
-            lastTotalRxBytes = TrafficStats.getTotalRxBytes()
-            lastTimeStamp = System.currentTimeMillis()
-
-            while (isPlaying) {
-                delay(1000.milliseconds) // 每秒更新一次
-
-                val currentRxBytes = TrafficStats.getTotalRxBytes()
-                val currentTimeStamp = System.currentTimeMillis()
-
-                // 计算网速 (bytes/second)
-                val timeDiff = currentTimeStamp - lastTimeStamp
-                if (timeDiff > 0) {
-                    val byteDiff = currentRxBytes - lastTotalRxBytes
-                    networkSpeed = (byteDiff * 1000) / timeDiff
-
-                    // 更新状态
-                    lastTotalRxBytes = currentRxBytes
-                    lastTimeStamp = currentTimeStamp
-                }
-            }
         }
     }
 
     // 字幕字体（仅对 CustomSubtitleView 纯文本字幕生效，VLC 内核走 --freetype-font）：
     // 优先用设置里挑的第三方字体，没挑就用内置的得意黑
-    val customSubtitleFontFamily = remember(settingsState.subFontPath) {
+    val subFontPath = settingsState.subFontPath
+    val customSubtitleFontFamily = remember(context, subFontPath) {
         runCatching {
-            Tools.resolveSubtitleFont(context, settingsState.subFontPath)?.let { FontFamily(Font(it)) }
+            Tools.resolveSubtitleFont(context, subFontPath)?.let { FontFamily(Font(it)) }
         }.getOrElse { e ->
-            Log.e("VideoPlayer", "Failed to load subtitle font: ${settingsState.subFontPath}", e)
+            Log.e("VideoPlayer", "Failed to load subtitle font: $subFontPath", e)
             null
         }
     }
@@ -705,17 +613,6 @@ fun VideoPlayerScreen(
             blurRadius = 1f
         ),
     )
-
-    // 监听 ExoPlayer 播放状态变化，并更新 `isPlaying` 状态
-    // 同时定期更新 `contentCurrentPosition`
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(200.milliseconds)
-            contentCurrentPosition = player.currentPosition
-            isPlaying = player.isPlaying
-        }
-    }
-
 
     LaunchedEffect(isPlayerPlaying) {
         if (videoPlayerViewModel.danmakuVisibility) {
@@ -839,15 +736,6 @@ fun VideoPlayerScreen(
         // 创建焦点请求器
         val focusRequester = remember { FocusRequester() }
         val reRequester = remember { FocusRequester() }
-        var videoSizePx by remember { mutableStateOf(IntSize.Zero) }
-        val density = LocalDensity.current.density
-
-        val videoSizeDp = with(density) {
-            IntSize(
-                width = (videoSizePx.width / density).toInt(),
-                height = (videoSizePx.height / density).toInt()
-            )
-        }
         // 在 VideoPlayerScreen.kt 中修改或添加以下 LaunchedEffect
         LaunchedEffect(showHistoryTip) {
             if (showHistoryTip) {
@@ -870,21 +758,18 @@ fun VideoPlayerScreen(
             player = player,
             isCusSubtitleViewVis = videoPlayerViewModel.isCusSubtitleViewVis,
             useVlc = useVlc,
-            currentCueGroup = currentCueGroup,
+            currentCueGroup = { currentCueGroup },
             subtitleFontSize = settingsState.subFontSize,
             customSubtitleStyle = customSubtitleStyle,
             subBottomPadding = settingsState.subBottomPadding,
             subBgColor = settingsState.subBgColor,
-            videoSizeDp = videoSizeDp,
             forcePgsCenter = settingsState.forcePgsCenter,
-            mDanmakuPlayer = mDanmakuPlayer,
-            onVideoSizeChanged = { videoSizePx = it }
+            mDanmakuPlayer = mDanmakuPlayer
         )
 
         // 实时网速显示
         if (isPlaying && !settingsState.hideNetworkSpeed) {
             NetworkSpeedIndicator(
-                networkSpeed = networkSpeed, // 传递网络速度
                 modifier = Modifier
                     .align(Alignment.TopEnd) // 右上角对齐
                     .padding(16.dp) // 内边距
@@ -911,18 +796,11 @@ fun VideoPlayerScreen(
                 videoPlayerState = videoPlayerState,
                 isPlaying = isPlaying,
                 pulseState = pulseState,
-                // 长按 seek 期间直接用目标位置驱动进度条，不必等 200ms 一次的轮询，
-                // 否则进度条会跟不上长按（用户反馈的「长条没定位」）
-                currentPositionProvider = {
-                    if (seekHold.visible) seekHold.targetPositionMs else contentCurrentPosition
-                },
+                seekHold = seekHold,
                 player = player,
                 mediaTitle = displayTitle,
                 mediaDateText = displayDateText,
                 statusChip = statusChip,
-                mDanmakuPlayer = mDanmakuPlayer,
-                settingsManager = settingsManager,
-                getDanmakuConfig = ::getDanmakuConfig,
                 hasPreviousVideo = hasPreviousVideo,
                 hasNextVideo = hasNextVideo,
                 // 按钮点完顺手续一下控制栏的自动隐藏计时：否则点一下就得看着它消失
@@ -1058,11 +936,27 @@ fun VideoPlayerScreen(
 /**
  * 网速显示组件
  *
- * @param networkSpeed 当前网络速度 (bytes/sec)
  * @param modifier 修饰符
  */
 @Composable
-fun NetworkSpeedIndicator(networkSpeed: Long, modifier: Modifier = Modifier) {
+private fun NetworkSpeedIndicator(modifier: Modifier = Modifier) {
+    var networkSpeed by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        var lastRxBytes = TrafficStats.getTotalRxBytes()
+        var lastTimestamp = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(1000)
+            val rxBytes = TrafficStats.getTotalRxBytes()
+            val timestamp = SystemClock.elapsedRealtime()
+            val elapsed = timestamp - lastTimestamp
+            if (elapsed > 0) {
+                networkSpeed = (rxBytes - lastRxBytes) * 1000 / elapsed
+            }
+            lastRxBytes = rxBytes
+            lastTimestamp = timestamp
+        }
+    }
+
     // 格式化网速显示文本
     val bps = stringResource(R.string.unit_bps)
     val kbps = stringResource(R.string.unit_kbps)

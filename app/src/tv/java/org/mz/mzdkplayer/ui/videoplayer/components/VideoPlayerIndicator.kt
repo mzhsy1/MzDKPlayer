@@ -43,15 +43,16 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun RowScope.VideoPlayerControllerIndicator(
-    progress: Float,
+    progress: () -> Float,
     state: VideoPlayerState,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val color = Color.White
-    val animatedIndicatorHeight by animateDpAsState(
-        targetValue = 5.dp.times(if (isFocused) 2.5f else 1f), label = ""
+    val strokeWidth by animateDpAsState(
+        targetValue = if (isFocused) 12.5.dp else 5.dp,
+        label = "Playback progress thickness"
     )
 
     // 焦点到达进度条时续一下控制栏的自动隐藏计时
@@ -62,32 +63,31 @@ fun RowScope.VideoPlayerControllerIndicator(
     Canvas(
         modifier = modifier
             .weight(1f)
-            .height(animatedIndicatorHeight)
+            .height(12.5.dp)
             .padding(horizontal = 4.dp)
             .focusable(interactionSource = interactionSource),
         onDraw = {
-            val yOffset = size.height.div(2)
-            // 片长还没读到时分母为 0，进度会是 NaN；NaN 参与绘制会让整条进度条消失
-            val fraction = progress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
-            val currentProgressX = size.width.times(fraction)
+            val yOffset = size.height / 2
+            val currentProgressX = size.width * progress().coerceIn(0f, 1f)
+            val thickness = strokeWidth.toPx()
             drawLine(
                 color = color.copy(alpha = 0.24f),
                 start = Offset(x = 0f, y = yOffset),
                 end = Offset(x = size.width, y = yOffset),
-                strokeWidth = size.height,
+                strokeWidth = thickness,
                 cap = StrokeCap.Round
             )
             drawLine(
                 color = color,
                 start = Offset(x = 0f, y = yOffset),
                 end = Offset(x = currentProgressX, y = yOffset),
-                strokeWidth = size.height,
+                strokeWidth = thickness,
                 cap = StrokeCap.Round
             )
             // 进度条末尾的小圆球
             drawCircle(
                 color = color,
-                radius = size.height * 0.8f,
+                radius = thickness * 0.8f,
                 center = Offset(x = currentProgressX, y = yOffset)
             )
         }
