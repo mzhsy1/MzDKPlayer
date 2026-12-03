@@ -221,7 +221,7 @@ fun WebDavFileListScreen(
                                 else -> {
                                     items(
                                         items = sortedFiles,
-                                        key = { file -> file.fullPath },
+                                        key = { file -> file.path },
                                         contentType = { it.isDirectory },
                                     ) { file ->
                                         val isDirectory = file.isDirectory

@@ -133,7 +133,7 @@ class WebDavConViewModel : ViewModel() {
                                 // DavResource.getModified() 在部分服务端为空，取不到就留 0（按时间排序时排最后）
                                 modified = resource.modified?.time ?: 0L
                             )
-                        }.sortedBy { it.name }
+                        }.distinctBy { it.path }.sortedBy { it.name }
 
                         _fileList.value = webDavFileItemList
                         _currentPath.value = fullPath
@@ -342,9 +342,9 @@ class WebDavConViewModel : ViewModel() {
 
 data class WebDavFileItem(
     val name: String,
-    val fullPath: String,
+    val fullPath: String, // 发起目录请求的地址，同一目录下的条目共享
     val isDirectory: Boolean,
-    val path: String,
+    val path: String, // 服务端返回的资源路径
     val username: String,
     val password: String,
     val size: Long,
