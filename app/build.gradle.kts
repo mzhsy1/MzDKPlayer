@@ -14,8 +14,8 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId = "org.mz.mzdkplayer"
-        // 这里是**电视端**的下限：Android 6.0（API 23）。依据：图标是纯 PNG（没用自适应图标），
-        // 代码里没有通知渠道等 26+ 专属分支，本地 aar 的下限正好也卡在 23（ffmpeg 解码器 minSdk 23）。
+        // 电视端最低支持 Android 6.0（API 23），与本地 ffmpeg 解码器的 minSdk 一致。
+        // API 26 以下使用 PNG 启动图标，26 起使用自适应图标。
         // 存储权限在 23 走运行时申请，电视端已有的权限页覆盖了这条路径。
         // 手机端由 `phone` flavor 覆盖成 24（material3-ripple 的硬性要求），见下方 flavor 里的说明。
         minSdk = 23

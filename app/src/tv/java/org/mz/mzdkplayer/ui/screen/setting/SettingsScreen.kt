@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -999,22 +1001,16 @@ fun AboutSection(context: Context, navController: NavHostController) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(top = 8.dp)
         ) {
-            Surface(
-                shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(16.dp)),
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color.White.copy(alpha = 0.05f),
-                    focusedContainerColor = Color.White.copy(alpha = 0.05f),
-                    pressedContainerColor = Color.White.copy(alpha = 0.05f)
-                ),
-                onClick = { /* 仅展示 */ }
+            Box(
+                modifier = Modifier
+                    .size(100.dp)
+                    .background(colorResource(R.color.ic_launcher_background), RoundedCornerShape(24.dp))
             ) {
-                Icon(
-                    painter = painterResource(R.mipmap.ic_launcher),
-                    contentDescription = "Logo",
-                    modifier = Modifier
-                        .size(100.dp)
-                        .padding(12.dp),
-                    tint = Color.Unspecified
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    // 将自适应图标 108dp 画布中间的 72dp 对齐到 100dp 背景。
+                    modifier = Modifier.requiredSize(150.dp)
                 )
             }
             Spacer(Modifier.width(24.dp))
