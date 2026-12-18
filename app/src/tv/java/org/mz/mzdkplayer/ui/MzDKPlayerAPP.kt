@@ -6,6 +6,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -385,7 +387,20 @@ fun MzDKPlayerAPP(
             val path = encodedPath?.fromBase64()
             FontPickerScreen(path, mainNavController, settingsVM)
         }
-        composable("VideoPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}") { backStackEntry ->
+        composable(
+            route = "VideoPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}?switching={switching}",
+            arguments = listOf(navArgument("switching") {
+                type = NavType.BoolType
+                defaultValue = false
+            }),
+            // 只取消播放页之间的交叉淡化，避免切集时两个播放器在整个转场期间同时运行。
+            enterTransition = {
+                if (initialState.destination.id == targetState.destination.id) EnterTransition.None else null
+            },
+            exitTransition = {
+                if (initialState.destination.id == targetState.destination.id) ExitTransition.None else null
+            }
+        ) { backStackEntry ->
 
             //页面路由对应的页面组件
             val sourceUri = backStackEntry.arguments?.getString("sourceUri")
@@ -413,8 +428,18 @@ fun MzDKPlayerAPP(
                     mediaHistoryViewModel,
                     shouldUseVlc,
                     settingsVM,
-                    mainNavController
-                )
+                    isPlaylistSwitch = backStackEntry.arguments?.getBoolean("switching") == true
+                ) { video ->
+                    // 旧页退出前仍可能收到播放结束回调，不能让它再次替换新的播放页。
+                    if (mainNavController.currentBackStackEntry === backStackEntry) {
+                        mainNavController.navigate(
+                            "VideoPlayer/${video.uri.toBase64()}/${video.dataSourceType}/" +
+                                "${video.fileName.toBase64()}/${video.connectionName.toBase64()}?switching=true"
+                        ) {
+                            popUpTo(backStackEntry.destination.id) { inclusive = true }
+                        }
+                    }
+                }
             }
         }
         composable("AudioPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}/{currentIndex}") { backStackEntry ->

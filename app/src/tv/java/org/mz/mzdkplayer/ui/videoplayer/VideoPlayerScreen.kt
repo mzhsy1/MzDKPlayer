@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -60,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.withResumed
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.text.Cue
@@ -113,10 +117,8 @@ import org.mz.mzdkplayer.common.SubtitleView
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.common.findActivity
 import org.mz.mzdkplayer.tool.Tools.toSafeInt
-import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.data.model.VideoItem
-import androidx.navigation.NavHostController
 import org.mz.mzdkplayer.data.datasource.WebDavDataSource
 import org.mz.mzdkplayer.common.handleDPadKeyEvents
 
@@ -189,15 +191,13 @@ fun VideoPlayerScreen(
     mediaHistoryViewModel: MediaHistoryViewModel,
     useVlc: Boolean = false, // 开关：让用户或者设置决定用哪个内核
     settingsViewModel: SettingsViewModel = viewModel(),
-    navController: NavHostController
+    isPlaylistSwitch: Boolean,
+    onSwitchVideo: (VideoItem) -> Unit
 ) {
     // 获取当前 Compose 上下文
     val context = LocalContext.current
 
-    // 防止屏保弹出：进入播放器时设置 FLAG_KEEP_SCREEN_ON，退出时清除。
-    // 注意用引用计数管理：NavHost 切集时有 700ms 动画，新旧播放页会同时存在，
-    // 新页面 addFlags 后旧页面 onDispose 又 clearFlags，会把正在播放的页面清掉，
-    // 详见 KeepScreenOnManager 的注释。
+    // 即使关闭切集动画，新页也可能在旧页销毁前创建。用引用计数避免旧页撤销新页的常亮设置。
     val activity = context.findActivity()
     DisposableEffect(activity) {
         KeepScreenOnManager.acquire(activity?.window)
@@ -216,8 +216,18 @@ fun VideoPlayerScreen(
         }
     }
 
-    // 记住并创建 Player 实例
-    // 1. 根据配置实例化解耦的 Player 内核
+    // 切集时等 NavHost 完成旧页退出再申请解码器。只等首次 RESUMED，之后暂停不会销毁播放器。
+    if (isPlaylistSwitch) {
+        val entry = LocalLifecycleOwner.current
+        val canStart by produceState(false, entry) {
+            entry.withResumed { value = true }
+        }
+        if (!canStart) {
+            Spacer(Modifier.fillMaxSize().background(Color.Black))
+            return
+        }
+    }
+
     val player: IMzPlayer = remember(useVlc, mediaUri) {
         if (useVlc) {
             MzVlcPlayer(context, mediaUri,dataSourceType=dataSourceType,settingsViewModel=settingsViewModel)
@@ -226,7 +236,10 @@ fun VideoPlayerScreen(
         }
     }
     // 记住并创建视频播放器状态管理器
-    val videoPlayerState = rememberVideoPlayerState(hideSeconds = 6)
+    val videoPlayerState = rememberVideoPlayerState(
+        hideSeconds = 6,
+        initiallyVisible = !isPlaylistSwitch
+    )
     // 获取 ViewModel 实例
     val videoPlayerViewModel: VideoPlayerViewModel = viewModel()
 
@@ -263,22 +276,13 @@ fun VideoPlayerScreen(
     val hasPreviousVideo = playlistIndex > 0
     val hasNextVideo = playlistIndex in 0 until videoPlaylist.lastIndex
 
-    // 切到列表里相邻的视频。每次都从 Repository 取最新列表：这个 lambda 会被
-    // DisposableEffect 里的回调（播放结束）捕获，捕获组合期的快照容易拿到过期数据。
+    // 点击时从 Repository 取最新列表。
     val playAdjacentVideo: (Int) -> Unit = { delta ->
         val playlist = VideoPlaylistRepository.getPlaylist()
         val index = playlist.indexOfFirst { it.uri == mediaUri }
         val target = if (index >= 0) index + delta else -1
         if (target in playlist.indices) {
-            val video = playlist[target]
-            navController.navigate(
-                "VideoPlayer/${video.uri.toBase64()}/${video.dataSourceType}/" +
-                    "${video.fileName.toBase64()}/${video.connectionName.toBase64()}"
-            ) {
-                popUpTo("VideoPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}") {
-                    inclusive = true
-                }
-            }
+            onSwitchVideo(playlist[target])
         } else {
             val message = when {
                 playlist.isEmpty() -> R.string.ui_label_playlist_empty
@@ -342,8 +346,7 @@ fun VideoPlayerScreen(
         )
         player.seekTo(targetMs)
         seekHold.onTick(tickIndex, accumulated)
-        // HUD 亮起来的这一拍（第 2 次步进）收掉上一次单击留下的箭头脉冲：
-        // 它有 2 秒寿命，不收就会和迷你进度条一起挂在画面中央
+        // 第 2 次步进时收起上次短按的箭头，避免和迷你进度条重叠。
         if (tickIndex == 1) {
             pulseState.clear()
         }
@@ -682,13 +685,7 @@ fun VideoPlayerScreen(
                     if (playlist.isNotEmpty()) {
                         val currentIndex = playlist.indexOfFirst { it.uri == mediaUri }
                         if (currentIndex != -1 && currentIndex < playlist.size - 1) {
-                            val nextVideo = playlist[currentIndex + 1]
-                            val encodedUri = nextVideo.uri.toBase64()
-                            val encodedName = nextVideo.fileName.toBase64()
-                            val encodedConn = nextVideo.connectionName.toBase64()
-                            navController.navigate("VideoPlayer/$encodedUri/${nextVideo.dataSourceType}/$encodedName/$encodedConn") {
-                                popUpTo("VideoPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}") { inclusive = true }
-                            }
+                            onSwitchVideo(playlist[currentIndex + 1])
                         } else {
                             showToast(context, context.getString(R.string.ui_label_last_video))
                         }
@@ -702,12 +699,13 @@ fun VideoPlayerScreen(
         }
         onDispose {
             player.onError = null
+            player.onPlaybackEnded = null
             player.onCuesChanged = null
         }
     }
-    // 专门负责提示框的自动倒计时消失
 
     // 主 UI 布局 - 保持 PlayerView 作为底层渲染，状态覆盖层在上层
+    val playerFocusRequester = remember { FocusRequester() }
     Box(
         Modifier
             // 添加 D-Pad 事件处理
@@ -728,6 +726,7 @@ fun VideoPlayerScreen(
                 onSeekHoldStop = stopSeekHold
             )
             .background(Color(0, 0, 0)) // 黑色背景
+            .focusRequester(playerFocusRequester)
             .focusable() // 可获得焦点
             .fillMaxHeight()
             .fillMaxWidth()
@@ -835,9 +834,10 @@ fun VideoPlayerScreen(
             )
         }
 
-        LaunchedEffect(videoPlayerState.controlsVisible) {
-            if (videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility) {
-                focusRequester.requestFocus()
+        // 切集时没有进度条接收遥控器按键。抽屉或续播按钮显示时保留它们的焦点。
+        LaunchedEffect(videoPlayerState.controlsVisible, videoPlayerViewModel.atpVisibility, showHistoryTip) {
+            if (!videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility && !showHistoryTip) {
+                playerFocusRequester.requestFocus()
             }
         }
         // 历史记录跳转提示浮窗
@@ -914,14 +914,7 @@ fun VideoPlayerScreen(
             mediaUri = mediaUri,
             useVlc = useVlc,
             onHideControls = { videoPlayerState.hideControls() },
-            onVideoSelected = { videoItem ->
-                val encodedUri = videoItem.uri.toBase64()
-                val encodedName = videoItem.fileName.toBase64()
-                val encodedConn = videoItem.connectionName.toBase64()
-                navController.navigate("VideoPlayer/$encodedUri/${videoItem.dataSourceType}/$encodedName/$encodedConn") {
-                    popUpTo("VideoPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}") { inclusive = true }
-                }
-            }
+            onVideoSelected = onSwitchVideo
         )
 
         // 状态层 (Error, Buffering, FirstLoad)

@@ -31,10 +31,17 @@ import kotlinx.coroutines.flow.debounce
 
 class VideoPlayerState internal constructor(
     @param:IntRange(from = 0)
-    private val hideSeconds: Int
+    private val hideSeconds: Int,
+    initiallyVisible: Boolean
 ) {
-    private var _controlsVisible by mutableStateOf(true)
+    private var _controlsVisible by mutableStateOf(initiallyVisible)
     val controlsVisible get() = _controlsVisible
+    private val channel = Channel<Int>(CONFLATED)
+
+    init {
+        // 首次打开即开始倒计时，不依赖进度条能否拿到焦点。
+        if (initiallyVisible) channel.trySend(hideSeconds)
+    }
 
     fun showControls(seconds: Int = hideSeconds) {
         _controlsVisible = true
@@ -44,8 +51,6 @@ class VideoPlayerState internal constructor(
         _controlsVisible = false
     }
 
-    private val channel = Channel<Int>(CONFLATED)
-
     @OptIn(FlowPreview::class)
     suspend fun observe() {
         channel.consumeAsFlow()
@@ -54,17 +59,14 @@ class VideoPlayerState internal constructor(
     }
 }
 
-/**
- * Create and remember a [org.mz.mzdkplayer.ui.audioplayer.components.VideoPlayerState] instance. Useful when trying to control the state of
- * the [org.mz.mzdkplayer.ui.audioplayer.components.VideoPlayerOverlay]-related composable.
- * @return A remembered instance of [org.mz.mzdkplayer.ui.audioplayer.components.VideoPlayerState].
- * @param hideSeconds How many seconds should the controls be visible before being hidden.
- * */
 @Composable
-fun rememberVideoPlayerState(@IntRange(from = 0) hideSeconds: Int = 2) =
-    remember {
-        VideoPlayerState(
-            hideSeconds = hideSeconds
-        )
+fun rememberVideoPlayerState(
+    @IntRange(from = 0) hideSeconds: Int = 2,
+    initiallyVisible: Boolean = true
+): VideoPlayerState {
+    val state = remember(hideSeconds, initiallyVisible) {
+        VideoPlayerState(hideSeconds, initiallyVisible)
     }
-        .also { LaunchedEffect(it) { it.observe() } }
+    LaunchedEffect(state) { state.observe() }
+    return state
+}

@@ -25,10 +25,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -55,16 +55,15 @@ fun RowScope.VideoPlayerControllerIndicator(
         label = "Playback progress thickness"
     )
 
-    // 焦点到达进度条时续一下控制栏的自动隐藏计时
-    LaunchedEffect(isFocused) {
-        state.showControls()
-    }
-
     Canvas(
         modifier = modifier
             .weight(1f)
             .height(12.5.dp)
             .padding(horizontal = 4.dp)
+            .onFocusChanged {
+                // 控制栏退出动画期间，进度条失焦不能重新唤起遮罩。
+                if (it.isFocused && state.controlsVisible) state.showControls()
+            }
             .focusable(interactionSource = interactionSource),
         onDraw = {
             val yOffset = size.height / 2

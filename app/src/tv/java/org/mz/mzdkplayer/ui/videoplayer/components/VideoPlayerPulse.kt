@@ -36,7 +36,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
@@ -86,7 +86,7 @@ class VideoPlayerPulseState {
     @OptIn(FlowPreview::class)
     suspend fun observe() {
         channel.consumeAsFlow()
-            .debounce(2.seconds)
+            .debounce(600.milliseconds)
             .collect { _type = VideoPlayerPulse.Type.NONE }
     }
 
@@ -95,12 +95,7 @@ class VideoPlayerPulseState {
         channel.trySend(Unit)
     }
 
-    /**
-     * 立刻收掉箭头脉冲，不等 2 秒的 debounce 到点。
-     *
-     * 用在长按开始的时候：上一次单击的箭头还在屏幕上（它有 2 秒寿命），
-     * 紧接着长按又亮出迷你进度提示，就会「箭头 + 迷你条」两张皮叠在一起。
-     */
+    /** 长按进入第二次步进时立即收起上次短按的箭头，避免和迷你进度条同时显示。 */
     fun clear() {
         _type = VideoPlayerPulse.Type.NONE
     }
