@@ -84,7 +84,7 @@ object SubtitleScanner {
     private fun scanSmb(videoUri: String, uri: Uri): List<Pair<String, String>> {
         val host = uri.host ?: return emptyList()
         val port = uri.port.takeUnless { it == -1 } ?: FileBrowserLogic.DEFAULT_SMB_PORT
-        val (user, pass) = parseUserInfo(uri, "guest", "")
+        val (user, pass) = FileBrowserLogic.smbCredentials(uri.encodedUserInfo)
         val segments = uri.path?.split("/")?.filter { it.isNotEmpty() } ?: return emptyList()
         if (segments.size < 2) return emptyList() // [share, fileName]
 

@@ -2,6 +2,7 @@ package org.mz.mzdkplayer.tool.logic
 
 import java.net.URL
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.regex.Pattern
 
@@ -43,9 +44,31 @@ object FileBrowserLogic {
 
     const val DEFAULT_SMB_PORT = 445
 
-    /** `smb://[username:password@]server[:port]/share[/path]`。 */
+    /** 旧版「最近访问」未转义凭证，取主机前最后一个 @，不能跨过 / 匹配到目录名。 */
     private val SMB_URL_PATTERN =
-        Regex("^smb://(?:([^:/@]*):([^/@]*)@)?(\\[[^/\\]]+\\]|[^:/@]+)(?::([0-9]+))?/([^/]+)(/.*)?$")
+        Regex("^smb://(?:([^:/]*:[^/]*)@)?(\\[[^/\\]]+\\]|[^:/@]+)(?::([0-9]+))?/([^/]+)(/.*)?$")
+
+    private fun encodeSmbUserInfo(username: String, password: String): String {
+        // 媒体库和续播记录以完整 URI 为键，已有的合法 userInfo（如 p+a:ss!）保持原样。
+        val raw = "$username:$password"
+        if (':' !in username && raw.all { it.isLetterOrDigit() || it in "-._~!$&'()*+,;=:" }) return raw
+
+        fun encode(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
+        return "${encode(username)}:${encode(password)}"
+    }
+
+    // URI 的 + 是字面量，旧地址中的裸 % 也应原样保留。
+    private fun decodeSmbCredential(value: String): String = try {
+        URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.name())
+    } catch (_: IllegalArgumentException) {
+        value
+    }
+
+    /** 先按第一个冒号分隔，再各解码一次。Android 调用方传 encodedUserInfo。 */
+    internal fun smbCredentials(encodedUserInfo: String?): Pair<String, String> {
+        val (user, password) = FileTimeParse.credentials(encodedUserInfo?.ifEmpty { null }, "guest")
+        return decodeSmbCredential(user) to decodeSmbCredential(password)
+    }
 
     fun parseSmbPort(input: String): Int? {
         val port = input.trim()
@@ -89,13 +112,14 @@ object FileBrowserLogic {
      */
     fun parseSmbUrl(url: String): SmbUrlParts? {
         val match = SMB_URL_PATTERN.find(url) ?: return null
-        val (username, password, server, rawPort, share, rawPath) = match.destructured
+        val (userInfo, server, rawPort, share, rawPath) = match.destructured
         val port = parseSmbPort(rawPort) ?: return null
+        val (username, password) = smbCredentials(userInfo)
         return SmbUrlParts(
             server = server,
             share = share,
             path = rawPath.trim().ifEmpty { "/" },
-            username = if (match.groups[1] == null) "guest" else username,
+            username = username,
             password = password,
             port = port,
         )
@@ -127,7 +151,10 @@ object FileBrowserLogic {
         username: String,
         password: String,
         port: Int = DEFAULT_SMB_PORT,
-    ): String = "smb://$username:$password@${smbAuthority(server, port)}/${normalizeSmbShareName(share)}$path"
+    ): String {
+        val userInfo = encodeSmbUserInfo(username, password)
+        return "smb://$userInfo@${smbAuthority(server, port)}/${normalizeSmbShareName(share)}$path"
+    }
 
     // ══════════════════════════ FTP ══════════════════════════
 

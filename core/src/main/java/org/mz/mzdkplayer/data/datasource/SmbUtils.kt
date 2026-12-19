@@ -66,10 +66,7 @@ object SmbUtils {
             val shareName = smbPath.shareName
             val filePath = smbPath.filePath // 剩余部分为文件路径
 
-            // 从 URI 获取用户凭证（注意：明文密码不安全，仅用于演示）
-            val userInfo = smbUri.userInfo?.split(":", limit = 2)
-            val username = userInfo?.getOrNull(0) ?: "guest"
-            val password = userInfo?.getOrNull(1) ?: ""
+            val (username, password) = FileBrowserLogic.smbCredentials(smbUri.encodedUserInfo)
             val domain = "" // 可根据需要扩展
 
             val client = SMBClient()

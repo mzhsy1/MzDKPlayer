@@ -8,6 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mz.mzdkplayer.data.model.SMBConnection
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
+import org.mz.mzdkplayer.tool.logic.SmbUrlParts
+import java.net.URI
 
 /**
  * [FileBrowserLogic] 里「路径拼接 / 上级目录 / 地址拼装」部分的 JVM 单元测试。
@@ -120,6 +122,49 @@ class FileBrowserPathTest {
         val parts = FileBrowserLogic.parseSmbUrl("smb://user:p:ss@192.168.1.4/share/影片")!!
         assertEquals("user", parts.username)
         assertEquals("p:ss", parts.password)
+    }
+
+    @Test
+    fun `SMB 地址 - TV 打开已保存的连接时密码中的 @ 不会截断地址`() {
+        val url = FileBrowserLogic.buildSmbUrlWithCredentials(
+            "10.0.2.2", "Users", "/", "administrator", "Test@123"
+        )
+        assertEquals("smb://administrator:Test%40123@10.0.2.2/Users/", url)
+        assertEquals(
+            SmbUrlParts("10.0.2.2", "Users", "/", "administrator", "Test@123"),
+            FileBrowserLogic.parseSmbUrl(url)
+        )
+    }
+
+    @Test
+    fun `SMB 地址 - 子目录和播放地址只解码一次凭证并保留路径原文`() {
+        val user = "域\\用户:甲@host"
+        val password = "p@ss:/?# +%40密码"
+        val path = "/子目录@家/100%25+影片.mkv"
+        val url = FileBrowserLogic.buildSmbUrlWithCredentials("nas", "电影", path, user, password, 20445)
+
+        assertEquals(SmbUrlParts("nas", "电影", path, user, password, 20445), FileBrowserLogic.parseSmbUrl(url))
+        val uri = URI(url)
+        assertEquals("nas", uri.host)
+        assertEquals(20445, uri.port)
+        assertEquals(user to password, FileBrowserLogic.smbCredentials(uri.rawUserInfo))
+        assertEquals("/电影$path", uri.rawPath)
+    }
+
+    @Test
+    fun `SMB 地址 - 兼容旧版最近访问中未转义的 @ 加号和百分号`() {
+        assertEquals(
+            SmbUrlParts("nas", "Users", "/文件@家", "user@domain", "a+b@c%"),
+            FileBrowserLogic.parseSmbUrl("smb://user@domain:a+b@c%@nas/Users/文件@家")
+        )
+        assertEquals("a+b", FileBrowserLogic.parseSmbUrl("smb://user:a+b@nas/Users")?.password)
+    }
+
+    @Test
+    fun `SMB 地址 - 原本可用的播放记录保留相同 URI`() {
+        val url = FileBrowserLogic.buildSmbUrlWithCredentials("nas", "电影", "/a.mkv", "用户", "p+a:ss!")
+        assertEquals("smb://用户:p+a:ss!@nas/电影/a.mkv", url)
+        assertEquals("用户" to "p+a:ss!", FileBrowserLogic.smbCredentials(URI(url).rawUserInfo))
     }
 
     @Test

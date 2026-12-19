@@ -51,7 +51,6 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.RecentConnection
 import org.mz.mzdkplayer.data.repository.RecentConnectionRepository
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
-import org.mz.mzdkplayer.tool.Tools.fromBase64
 import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.ui.screen.common.ConListAccent
 import org.mz.mzdkplayer.ui.screen.common.ConOpPanel
@@ -64,7 +63,6 @@ import org.mz.mzdkplayer.ui.screen.common.DeleteConfirmDialog
 import org.mz.mzdkplayer.ui.screen.common.FCLMainTitle
 import org.mz.mzdkplayer.viewmodel.SMBListViewModel
 
-import java.net.URLEncoder
 import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("StateFlowValueCalledInComposition")
@@ -213,8 +211,6 @@ fun SMBConListScreen(mainNavController: NavHostController,smbListViewModel: SMBL
                                     )
                                     val safePath = smbUri.toBase64()
                                     val safeConnectionName = (conn.name ?: "unknown").toBase64()
-                                    Log.d("SMBConListScreen", safePath)
-                                    Log.d("SMBConListScreen", safePath.fromBase64())
                                     val route = "SMBFileListScreen/$safePath/$safeConnectionName"
                                     // 记进主页的「最近访问的连接」
                                     RecentConnectionRepository.record(

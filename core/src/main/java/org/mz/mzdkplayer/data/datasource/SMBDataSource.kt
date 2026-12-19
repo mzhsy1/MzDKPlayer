@@ -212,7 +212,7 @@ class SmbDataSource(
     private fun ensureGlobalConnection(uri: Uri, shareName: String): DiskShare {
         val host = uri.host ?: throw IOException("Host missing")
         val port = uri.port.takeUnless { it == -1 } ?: FileBrowserLogic.DEFAULT_SMB_PORT
-        val (user, pass) = parseUserInfo(uri)
+        val (user, pass) = FileBrowserLogic.smbCredentials(uri.encodedUserInfo)
         val server = SmbServer(host, port, user, pass)
 
         if (cachedConnection?.isConnected != true || currentServer != server) {
@@ -244,13 +244,6 @@ class SmbDataSource(
             ?: throw IOException("Connect share failed: $shareName")
         cachedShare = share
         return share
-    }
-
-    private fun parseUserInfo(uri: Uri): Pair<String, String> {
-        val userInfo = uri.userInfo
-        if (userInfo.isNullOrEmpty()) return Pair("guest", "")
-        val parts = userInfo.split(":", limit = 2)
-        return if (parts.size == 2) Pair(parts[0], parts[1]) else Pair(parts[0], "")
     }
 
     override fun getUri(): Uri? = dataSpec?.uri

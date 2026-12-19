@@ -65,7 +65,6 @@ import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
-import org.mz.mzdkplayer.tool.Tools.fromBase64
 import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.screen.common.CirCleIconButton
@@ -93,8 +92,6 @@ import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
-import java.net.URLDecoder
-import java.net.URLEncoder
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(UnstableApi::class)
@@ -107,6 +104,11 @@ fun SMBFileListScreen(
 ) {
     val context = LocalContext.current
     val viewModel: SMBConViewModel = viewModel()
+    val smbConfig = remember(path, viewModel) { viewModel.parseSMBPath(path.orEmpty()) }
+    if (smbConfig == null) {
+        VAErrorScreen(stringResource(R.string.ui_label_invalid_smb_path))
+        return
+    }
     val files by viewModel.fileList.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
     val focusedFile = remember(path) { mutableStateOf<BrowserFileFocus?>(null) }
@@ -148,23 +150,7 @@ fun SMBFileListScreen(
     // 控制弹窗显示
     var showEditDialog by remember { mutableStateOf(false) }
     // 处理路径变化和连接状态
-    LaunchedEffect(path, connectionStatus) {
-        // 🟢 进来的 path 已经在 MzDKPlayerAPP 路由层解密过了，直接用！
-        val decodedPath = path ?: ""
-
-        if (decodedPath.isEmpty()) {
-            Log.w("SMBFileListScreen", "路径为空")
-            return@LaunchedEffect
-        }
-
-        // 解析SMB路径
-        val smbConfig = viewModel.parseSMBPath(decodedPath)
-        if (smbConfig == null) {
-            Log.e("SMBFileListScreen", "无效的SMB路径: $decodedPath")
-            MzToastManager.show("无效的SMB路径")
-            return@LaunchedEffect
-        }
-
+    LaunchedEffect(smbConfig, connectionStatus) {
         when (connectionStatus) {
             is FileConnectionStatus.Disconnected -> {
                 Log.d("SMBFileListScreen", "未连接，开始连接: ${smbConfig.server}")
@@ -511,9 +497,7 @@ fun SMBFileListScreen(
                                                     // 1. 获取要扫描的视频文件列表
                                                     coroutineScope.launch {
                                                         val scanList = if (settingsState.recursiveScanLevel > 0) {
-                                                            viewModel.parseSMBPath(path.orEmpty())?.let { config ->
-                                                                viewModel.scanVideosRecursive(config, settingsState.recursiveScanLevel)
-                                                            }.orEmpty()
+                                                            viewModel.scanVideosRecursive(smbConfig, settingsState.recursiveScanLevel)
                                                         } else {
                                                             // 非递归，只取当前层级
                                                             files.filter { file ->

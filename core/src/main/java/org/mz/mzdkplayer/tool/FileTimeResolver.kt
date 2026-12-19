@@ -97,9 +97,7 @@ object FileTimeResolver {
 
         val shareName = segments[0]
         val filePath = segments.drop(1).joinToString("/")
-        val userInfo = uri.userInfo
-        val username = userInfo?.substringBefore(':') ?: "guest"
-        val password = userInfo?.substringAfter(':', "") ?: ""
+        val (username, password) = FileBrowserLogic.smbCredentials(uri.encodedUserInfo)
 
         var client: SMBClient? = null
         var connection: Connection? = null
