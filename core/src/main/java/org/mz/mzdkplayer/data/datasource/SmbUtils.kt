@@ -8,16 +8,10 @@ import android.util.Log
 import com.emc.ecs.nfsclient.nfs.io.Nfs3File
 import com.emc.ecs.nfsclient.nfs.nfs3.Nfs3
 import com.emc.ecs.nfsclient.rpc.CredentialUnix
-import com.hierynomus.msdtyp.AccessMask
-import com.hierynomus.mssmb2.SMB2CreateDisposition
-import com.hierynomus.mssmb2.SMB2ShareAccess
-import com.hierynomus.smbj.SMBClient
-import com.hierynomus.smbj.auth.AuthenticationContext
-import com.hierynomus.smbj.connection.Connection
-import com.hierynomus.smbj.session.Session
-import com.hierynomus.smbj.share.DiskShare
 import com.thegrizzlylabs.sardineandroid.Sardine
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
@@ -31,11 +25,8 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 import androidx.core.net.toUri
-import com.hierynomus.smbj.share.File
 import okhttp3.Request
 import okhttp3.Response
-import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
-import org.mz.mzdkplayer.tool.logic.ProtocolUriParser
 import org.mz.mzdkplayer.tool.logic.SidecarPathLogic
 import org.mz.mzdkplayer.tool.logic.StreamSizePolicy
 import org.mz.mzdkplayer.tool.Tools
@@ -55,110 +46,24 @@ object SmbUtils {
      */
     @Throws(IOException::class)
     suspend fun openSmbFileInputStream(smbUri: Uri, sampleMimeType: String): InputStream {
-        return withContext(Dispatchers.IO) {
-            val host = smbUri.host ?: throw IOException("Invalid SMB URI: no host")
-            val port = smbUri.port.takeUnless { it == -1 } ?: FileBrowserLogic.DEFAULT_SMB_PORT
-            val path = smbUri.path ?: throw IOException("Invalid SMB URI: no path")
-
-            // 提取 share 名称（第一个路径段）
-            val smbPath = ProtocolUriParser.parseSmbPath(path)
-                ?: throw IOException("Invalid SMB URI: no share or path")
-            val shareName = smbPath.shareName
-            val filePath = smbPath.filePath // 剩余部分为文件路径
-
-            val (username, password) = FileBrowserLogic.smbCredentials(smbUri.encodedUserInfo)
-            val domain = "" // 可根据需要扩展
-
-            val client = SMBClient()
-            var connection: Connection? = null
-            var session: Session? = null
-            var share: DiskShare? = null
-            var file: File? = null
-
-            try {
-                connection = client.connect(host, port)
-                val authContext = AuthenticationContext(username, password.toCharArray(), domain)
-                session = connection.authenticate(authContext)
-                share = session.connectShare(shareName) as DiskShare
-
-                file = share.openFile(
-                    filePath,
-                    setOf(AccessMask.GENERIC_READ),
-                    null,
-                    SMB2ShareAccess.ALL,
-                    SMB2CreateDisposition.FILE_OPEN,
-                    null
-                )
-                val originalInputStream = file.inputStream
-                return@withContext if (StreamSizePolicy.of(sampleMimeType) == StreamSizePolicy.Policy.LIMITED) {
-                    LimitedInputStream(originalInputStream, StreamSizePolicy.MAX_BYTES)
+        val resources = SmbResources()
+        try {
+            return withContext(Dispatchers.IO) {
+                val file = resources.openFile(smbUri)
+                val stream = resources.managedStream(file.inputStream)
+                if (StreamSizePolicy.of(sampleMimeType) == StreamSizePolicy.Policy.LIMITED) {
+                    LimitedInputStream(stream, StreamSizePolicy.MAX_BYTES)
                 } else {
-                    originalInputStream
+                    stream
                 }
-
-            } catch (e: Exception) {
-                // 清理资源
-                file?.close()
-                share?.close()
-                session?.close()
-                connection?.close()
-                throw IOException("Failed to open SMB file: $smbUri", e)
             }
+        } catch (e: Exception) {
+            // 切回调用方前可能已取消，此时没有调用方能接收并关闭流。
+            withContext(NonCancellable + Dispatchers.IO) { resources.close() }
+            if (e is CancellationException) throw e
+            throw IOException("Failed to open SMB file", e)
         }
     }
-
-//    @Throws(IOException::class)
-//    suspend fun openSmbFileInputStreamTMB(smbUri: Uri, sampleMimeType: String): InputStream {
-//        return withContext(Dispatchers.IO) {
-//            val host = smbUri.host ?: throw IOException("Invalid SMB URI: no host")
-//            val path = smbUri.path ?: throw IOException("Invalid SMB URI: no path")
-//
-//            // 提取 share 名称（第一个路径段）
-//            val pathSegments = path.split("/").filter { it.isNotEmpty() }
-//            if (pathSegments.isEmpty()) {
-//                throw IOException("Invalid SMB URI: no share or path")
-//            }
-//            val shareName = pathSegments[0]
-//            val filePath = pathSegments.drop(1).joinToString("/") // 剩余部分为文件路径
-//
-//            // 从 URI 获取用户凭证（注意：明文密码不安全，仅用于演示）
-//            val userInfo = smbUri.userInfo
-//            val username = userInfo?.split(":")?.getOrNull(0) ?: "guest"
-//            val password = userInfo?.split(":")?.getOrNull(1) ?: ""
-//            val domain = "" // 可根据需要扩展
-//
-//            val client = SMBClient()
-//            var connection: Connection? = null
-//            var session: Session? = null
-//            var share: DiskShare? = null
-//            var file: File? = null
-//
-//            try {
-//                connection = client.connect(host)
-//                val authContext = AuthenticationContext(username, password.toCharArray(), domain)
-//                session = connection.authenticate(authContext)
-//                share = session.connectShare(shareName) as DiskShare
-//
-//                file = share.openFile(
-//                    filePath,
-//                    setOf(AccessMask.GENERIC_READ),
-//                    null,
-//                    SMB2ShareAccess.ALL,
-//                    SMB2CreateDisposition.FILE_OPEN,
-//                    null
-//                )
-//                val originalInputStream = file.inputStream
-//                return@withContext  LimitedInputStream(originalInputStream, 5 * 1024 * 1024)
-//            } catch (e: Exception) {
-//                // 清理资源
-//                file?.close()
-//                share?.close()
-//                session?.close()
-//                connection?.close()
-//                throw IOException("Failed to open SMB file: $smbUri", e)
-//            }
-//        }
-//    }
 
     /**
      * 根据完整的 WebDAV URI 打开文件并返回 InputStream

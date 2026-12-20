@@ -5,6 +5,17 @@ import kotlinx.coroutines.Dispatchers
 import java.io.InputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
+// 关闭时连同名文件都不探测。构造地址、开流和解析都放在同一个 IO 作用域内。
+suspend fun loadDanmakuIfEnabled(
+    enabled: Boolean,
+    openStream: suspend () -> InputStream?,
+): List<DanmakuData>? {
+    if (!enabled) return null
+    return withContext(Dispatchers.IO) {
+        openStream()?.use { getDanmakuXmlFromFile(it).data }
+    }
+}
+
 // —— 从文件（本地或SMB）读取并解析弹幕XML
 suspend fun getDanmakuXmlFromFile(
     danmakuFileInputStream: InputStream? // 从SMB或本地打开的XML文件输入流

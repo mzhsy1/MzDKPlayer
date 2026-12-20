@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,8 +103,7 @@ internal fun PhonePlayerSurface(
 /**
  * 弹幕层：快手 `akdanmaku` 的 `DanmakuView` 包成 Compose。
  *
- * 与电视端 `AkDanmakuPlayer` 同一套做法（视图在 `factory` 里建、之后再把 `DanmakuPlayer`
- * 绑上去；随组件一起释放），只是这里不引电视端的任何 `androidx.tv.material3`。
+ * 和电视端一样只绑定视图，播放器由 rememberDanmakuPlayer 统一释放。
  */
 @Composable
 private fun PhoneDanmakuView(
@@ -114,10 +112,6 @@ private fun PhoneDanmakuView(
 ) {
     val context = LocalContext.current
     var danmakuView: DanmakuView? by remember { mutableStateOf(null) }
-
-    DisposableEffect(Unit) {
-        onDispose { danmakuPlayer?.release() }
-    }
 
     LaunchedEffect(danmakuPlayer) {
         danmakuView?.let { danmakuPlayer?.bindView(it) }

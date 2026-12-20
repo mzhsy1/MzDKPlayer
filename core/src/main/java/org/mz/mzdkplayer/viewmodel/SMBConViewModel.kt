@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
-import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
@@ -19,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
+import org.mz.mzdkplayer.data.datasource.smbAuthentication
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import java.util.concurrent.TimeUnit
 
@@ -60,7 +60,7 @@ class SMBConViewModel : ViewModel() {
                             client = smbClient
                             val smbConnection = smbClient.connect(config.server, config.port)
                             connection = smbConnection
-                            val auth = AuthenticationContext(config.username, config.password.toCharArray(), null)
+                            val auth = smbAuthentication(config.username, config.password)
                             val smbSession = smbConnection.authenticate(auth)
                             session = smbSession
                             share = smbSession.connectShare(config.share) as DiskShare

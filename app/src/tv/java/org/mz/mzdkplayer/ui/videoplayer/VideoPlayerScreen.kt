@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.withResumed
@@ -75,11 +74,6 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import com.kuaishou.akdanmaku.DanmakuConfig
-import com.kuaishou.akdanmaku.ext.RETAINER_BILIBILI
-import com.kuaishou.akdanmaku.render.SimpleRenderer
-import com.kuaishou.akdanmaku.ui.DanmakuPlayer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -87,14 +81,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.danmaku.danmakuConfigFor
-import org.mz.mzdkplayer.danmaku.getDanmakuXmlFromFile
-import org.mz.mzdkplayer.danmaku.toDanmakuItems
-import org.mz.mzdkplayer.data.model.DanmakuScreenRatio
 import org.mz.mzdkplayer.data.model.MediaHistoryRecord
 import org.mz.mzdkplayer.di.RepositoryProvider
 
-import org.mz.mzdkplayer.data.repository.DanmakuSettingsManager
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.player.core.MzIsoTitle
 import org.mz.mzdkplayer.player.core.autoLoadSameNameSubtitles
@@ -109,8 +98,6 @@ import org.mz.mzdkplayer.tool.logic.PlayerMediaText
 import org.mz.mzdkplayer.tool.logic.SeekAccelerationLogic
 import org.mz.mzdkplayer.tool.logic.SeekFeedbackPolicy
 import org.mz.mzdkplayer.tool.logic.SeekDirection
-import org.mz.mzdkplayer.data.datasource.SmbDataSource
-import org.mz.mzdkplayer.data.datasource.SmbUtils
 import org.mz.mzdkplayer.common.SubtitleView
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.common.findActivity
@@ -128,11 +115,10 @@ import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
 import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
 import org.mz.mzdkplayer.ui.common.playerStatusChip
+import org.mz.mzdkplayer.ui.common.rememberDanmakuPlayer
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.theme.myIconButtonColor
-import org.mz.mzdkplayer.ui.videoplayer.components.AkDanmakuPlayer
 import org.mz.mzdkplayer.ui.videoplayer.components.AudioTrackPanel
-import org.mz.mzdkplayer.ui.videoplayer.components.DanmakuPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.IsoTitlePanel
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackReadout
@@ -154,7 +140,6 @@ import org.mz.mzdkplayer.ui.videoplayer.components.VideoTrackPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberSeekHoldState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerPulseState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerState
-import java.net.URL
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -289,20 +274,6 @@ fun VideoPlayerScreen(
 
     // 状态：返回按钮按压状态，用于双击退出逻辑
     var backPressState by remember { mutableStateOf<BackPress>(BackPress.Idle) }
-    // 记住并创建弹幕播放器实例
-    val mDanmakuPlayer: DanmakuPlayer = remember(mediaUri) { DanmakuPlayer(SimpleRenderer()) }
-
-    // 根据媒体 URI 和数据源类型推断弹幕文件 URI
-    // 地址构造失败（URI 畸形等）只应导致「没有弹幕」，不能把播放页带崩，因此这里软降级成空地址
-    val danmakuUri = remember(mediaUri, dataSourceType) {
-        runCatching {
-            if (dataSourceType == "NFS") SmbUtils.getDanmakuNfsUri(mediaUri.toUri())
-            else SmbUtils.getDanmakuSmbUri(mediaUri.toUri())
-        }.getOrElse {
-            Log.w("VideoPlayerScreen", "构造弹幕地址失败，跳过弹幕加载: $mediaUri", it)
-            "".toUri()
-        }
-    }
     // 状态：当前的字幕组 (CueGroup)
     var currentCueGroup by remember(player) { mutableStateOf<CueGroup?>(null) }
     val pulseState = rememberVideoPlayerPulseState()
@@ -416,9 +387,6 @@ fun VideoPlayerScreen(
         }
     }
 
-    // 弹幕设置管理器
-    val settingsManager = remember { DanmakuSettingsManager(context) }
-
     // 从 SettingsViewModel 中获取字幕相关的状态
     val settingsState by settingsViewModel.uiState.collectAsState()
 
@@ -518,14 +486,13 @@ fun VideoPlayerScreen(
     }
 
     // 当 Composable 离开组合或播放器实例变化时：先落盘，再释放资源
-    DisposableEffect(player, mDanmakuPlayer) {
+    DisposableEffect(player) {
         onDispose {
             // 退出前最后保存一次，保证库里是最新位置（播放到结尾、暂停后退出等场景）
             savePlaybackHistory()
 
             // 释放资源
             player.release()
-            mDanmakuPlayer.release()
         }
     }
     LaunchedEffect(Unit) {
@@ -538,53 +505,9 @@ fun VideoPlayerScreen(
         }
     }
 
-    // 辅助方法：获取当前弹幕配置（拼装逻辑与手机端共用 `danmakuConfigFor`）
-    fun getDanmakuConfig(): DanmakuConfig =
-        videoPlayerViewModel.danmakuConfigFor(settingsManager.loadSettings())
-
-    // 在初始化时从本地加载弹幕设置，如果没有则使用默认值
-    LaunchedEffect(Unit) {
-        val savedSettings = settingsManager.loadSettings()
-        videoPlayerViewModel.danmakuConfig = videoPlayerViewModel.danmakuConfig.copy(
-            retainerPolicy = RETAINER_BILIBILI, // 设置弹幕保留策略
-            textSizeScale = savedSettings.fontSize.toFloat() / 100, // 字体缩放
-            screenPart = DanmakuScreenRatio.fromDisplayName(savedSettings.selectedRatio).ratioValue, // 屏幕占用比例
-            alpha = savedSettings.transparency.toFloat() / 100, // 透明度
-            visibility = savedSettings.isSwitchEnabled, // 可见性
-            dataFilter = listOf(videoPlayerViewModel.createDanmakuTypeFilter(savedSettings.selectedTypes)) // 添加弹幕过滤器
-        )
-        videoPlayerViewModel.danmakuConfig.updateFilter()
-        mDanmakuPlayer.updateConfig(videoPlayerViewModel.danmakuConfig)
-        // 设置ViewModel的弹幕可见性状态与本地设置一致
-        videoPlayerViewModel.danmakuVisibility = savedSettings.isSwitchEnabled
-    }
-
-    LaunchedEffect(mDanmakuPlayer, danmakuUri, dataSourceType) {
-        try {
-            val loadedDanmaku = withContext(Dispatchers.IO) {
-                val stream = when (danmakuUri.scheme?.lowercase()) {
-                    "smb" -> SmbUtils.openSmbFileInputStream(danmakuUri, "video")
-                    "http", "https" -> when (dataSourceType) {
-                        "WEBDAV" -> SmbUtils.openWebDavFileInputStream(danmakuUri, "video")
-                        "HTTP" -> SmbUtils.openHTTPLinkXmlInputStream(danmakuUri.toString(), "video")
-                        else -> URL(danmakuUri.toString()).openStream()
-                    }
-                    "file" -> context.contentResolver.openInputStream(danmakuUri)
-                    "ftp" -> SmbUtils.openFtpFileInputStream(danmakuUri, "video")
-                    "nfs" -> SmbUtils.openNfsFileInputStream(danmakuUri, "video")
-                    else -> null
-                }
-                stream?.use { getDanmakuXmlFromFile(it).data }
-            } ?: return@LaunchedEffect
-            val items = withContext(Dispatchers.Default) { loadedDanmaku.toDanmakuItems() }
-            mDanmakuPlayer.updateData(items)
-            Log.i("VideoPlayerScreen", "Sent ${items.size} danmaku items to player.")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e("VideoPlayerScreen", "Failed to load danmaku from $danmakuUri", e)
-        }
-    }
+    val mDanmakuPlayer = rememberDanmakuPlayer(
+        mediaUri, dataSourceType, player, isPlayerPlaying, videoPlayerViewModel
+    )
 
     // 字幕字体（仅对 CustomSubtitleView 纯文本字幕生效，VLC 内核走 --freetype-font）：
     // 优先用设置里挑的第三方字体，没挑就用内置的得意黑
@@ -609,19 +532,6 @@ fun VideoPlayerScreen(
         ),
     )
 
-    LaunchedEffect(isPlayerPlaying) {
-        if (videoPlayerViewModel.danmakuVisibility) {
-            if (isPlayerPlaying) {
-                // 启动弹幕
-                videoPlayerViewModel.danmakuConfig = getDanmakuConfig()
-                mDanmakuPlayer.updateConfig(videoPlayerViewModel.danmakuConfig)
-                mDanmakuPlayer.start()
-                mDanmakuPlayer.seekTo(player.currentPosition)
-            } else {
-                mDanmakuPlayer.pause()
-            }
-        }
-    }
     // 监听准备就绪状态：按顺序处理自动加载字幕和历史进度跳转，避免两者冲突
     LaunchedEffect(playerStatus) {
         if (playerStatus == VideoPlayerStatus.READY) {

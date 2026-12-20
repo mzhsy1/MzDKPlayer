@@ -67,7 +67,6 @@ import org.mz.mzdkplayer.data.datasource.SmbUtils
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.Tools.saveCoverImageToInternalStorage
 import org.mz.mzdkplayer.data.datasource.FtpDataSource
-import org.mz.mzdkplayer.data.datasource.SmbDataSource
 import org.mz.mzdkplayer.data.datasource.WebDavDataSource
 import org.mz.mzdkplayer.tool.metadata.createArtworkBitmap
 import org.mz.mzdkplayer.tool.metadata.extractAudioInfoAndLyricsFromStream
@@ -220,7 +219,6 @@ fun AudioPlayerScreen(
 
             exoPlayer.release()
             // 彻底释放协议层的全局静态连接
-            SmbDataSource.releaseGlobalResources()
             FtpDataSource.releaseGlobalResources()
             WebDavDataSource.releaseGlobalResources()
         }

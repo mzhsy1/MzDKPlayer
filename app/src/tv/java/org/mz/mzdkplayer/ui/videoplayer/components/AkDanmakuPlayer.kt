@@ -3,7 +3,6 @@ package org.mz.mzdkplayer.ui.videoplayer.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,12 +21,6 @@ fun AkDanmakuPlayer(
 ) {
     val context = LocalContext.current
     var danmakuView: DanmakuView? by remember { mutableStateOf(null) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            danmakuPlayer?.release()
-        }
-    }
 
     LaunchedEffect(danmakuPlayer) {
         if (danmakuView != null) {

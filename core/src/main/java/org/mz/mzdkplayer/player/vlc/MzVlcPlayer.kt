@@ -62,7 +62,6 @@ import org.mz.mzdkplayer.tool.logic.PlaybackPreferenceLogic
 
 import org.mz.mzdkplayer.tool.logic.PlaybackTrackRef
 
-import org.mz.mzdkplayer.data.datasource.SmbDataSource
 
 import org.mz.mzdkplayer.tool.logic.SubtitleOffsetLogic
 import org.mz.mzdkplayer.tool.logic.SubtitleTextSize
@@ -971,8 +970,6 @@ class MzVlcPlayer(
 
 
 // 虽然 VLC 可能有自己的连接管理，但如果共用了 DataSources 或为了保险，统一清理
-
-        SmbDataSource.releaseGlobalResources()
 
         FtpDataSource.releaseGlobalResources()
 

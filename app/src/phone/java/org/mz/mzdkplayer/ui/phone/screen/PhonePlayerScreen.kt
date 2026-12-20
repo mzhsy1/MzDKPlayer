@@ -1,9 +1,7 @@
 package org.mz.mzdkplayer.ui.phone.screen
 
-import android.content.Context
 import android.content.pm.ActivityInfo
 import android.net.TrafficStats
-import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -55,30 +53,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
-import com.kuaishou.akdanmaku.render.SimpleRenderer
-import com.kuaishou.akdanmaku.ui.DanmakuPlayer
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.common.KeepScreenOnManager
 import org.mz.mzdkplayer.common.findActivity
-import org.mz.mzdkplayer.danmaku.DanmakuData
-import org.mz.mzdkplayer.danmaku.danmakuConfigFor
-import org.mz.mzdkplayer.danmaku.getDanmakuXmlFromFile
-import org.mz.mzdkplayer.danmaku.pushDanmakuConfig
-import org.mz.mzdkplayer.danmaku.toDanmakuItems
-import org.mz.mzdkplayer.data.datasource.SmbUtils
 import org.mz.mzdkplayer.data.model.MediaHistoryRecord
 import org.mz.mzdkplayer.data.model.VideoItem
-import org.mz.mzdkplayer.data.repository.DanmakuSettingsManager
 import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.player.core.autoLoadSameNameSubtitles
@@ -89,6 +75,7 @@ import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.logic.PhonePlayerLogic
 import org.mz.mzdkplayer.tool.logic.PhoneSettingsLogic
 import org.mz.mzdkplayer.tool.logic.PlayerMediaText
+import org.mz.mzdkplayer.ui.common.rememberDanmakuPlayer
 import org.mz.mzdkplayer.ui.phone.component.PhoneLongPressSpeedOverlay
 import org.mz.mzdkplayer.ui.phone.component.PhonePlayerBanner
 import org.mz.mzdkplayer.ui.phone.component.PhonePlayerControls
@@ -104,8 +91,6 @@ import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
 import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
-import java.io.InputStream
-import java.net.URL
 import kotlin.math.abs
 
 /** 播放历史的定时落盘间隔，与电视端 / 手机端音频页同一口径 */
@@ -456,63 +441,9 @@ fun PhonePlayerScreen(
     }
 
     // ==================== 弹幕 ====================
-    val danmakuPlayer = remember(mediaUri) { DanmakuPlayer(SimpleRenderer()) }
-    var danmakuData by remember { mutableStateOf<List<DanmakuData>?>(null) }
-    var danmakuSent by remember { mutableStateOf(false) }
-
-    DisposableEffect(danmakuPlayer) {
-        onDispose { danmakuPlayer.release() }
-    }
-
-    // 同目录同名 `.xml`：地址构造失败只应导致「没有弹幕」，不能把播放页带崩
-    LaunchedEffect(mediaUri, dataSourceType) {
-        val danmakuUri = runCatching {
-            if (dataSourceType == "NFS") {
-                SmbUtils.getDanmakuNfsUri(mediaUri.toUri())
-            } else {
-                SmbUtils.getDanmakuSmbUri(mediaUri.toUri())
-            }
-        }.getOrNull()
-
-        if (danmakuUri != null) {
-            danmakuData = withContext(Dispatchers.IO) {
-                runCatching {
-                    openDanmakuStream(context, danmakuUri, dataSourceType)?.use { stream ->
-                        getDanmakuXmlFromFile(stream).data
-                    }
-                }.getOrNull()
-            }
-        }
-    }
-
-    LaunchedEffect(danmakuData) {
-        val data = danmakuData
-        if (data != null && !danmakuSent) {
-            danmakuPlayer.updateData(data.toDanmakuItems())
-            danmakuSent = true
-        }
-    }
-
-    // 进页面时把本地保存的弹幕设置推给渲染器（与电视端初始化那一段同一口径）
-    LaunchedEffect(Unit) {
-        val saved = DanmakuSettingsManager(context).loadSettings()
-        videoPlayerViewModel.danmakuConfig =
-            videoPlayerViewModel.danmakuConfigFor(saved, visibility = saved.isSwitchEnabled)
-        videoPlayerViewModel.danmakuVisibility = saved.isSwitchEnabled
-        danmakuPlayer.pushDanmakuConfig(videoPlayerViewModel.danmakuConfig)
-    }
-
-    LaunchedEffect(isPlaying, videoPlayerViewModel.danmakuVisibility) {
-        if (videoPlayerViewModel.danmakuVisibility) {
-            if (isPlaying) {
-                danmakuPlayer.updateConfig(videoPlayerViewModel.danmakuConfig)
-                danmakuPlayer.start()
-                danmakuPlayer.seekTo(player.currentPosition)
-            } else {
-                danmakuPlayer.pause()
-            }
-        }
-    }
+    val danmakuPlayer = rememberDanmakuPlayer(
+        mediaUri, dataSourceType, player, isPlaying, videoPlayerViewModel
+    )
 
     // ==================== 网速 ====================
     var networkSpeed by remember { mutableLongStateOf(0L) }
@@ -840,35 +771,6 @@ private fun loadExternalSubtitles(mediaUri: String, player: IMzPlayer) {
         Tools.encodeUrlForPlayer("$basePath.$extension") to "[外部加载]$extension"
     }
     player.addExternalSubtitles(subtitles)
-}
-
-/**
- * 按 scheme 打开弹幕 XML 的输入流。
- *
- * 与电视端播放页里那段 `when(scheme)` 一致，差别只有两处：`file://` 走
- * [SmbUtils.openLocalFileInputStream]（手机端拿的是「所有文件访问」，绝对路径可直接读，
- * 与音频页同一口径），以及整段跑在 IO 线程上（电视端是在主线程直接开流）。
- */
-private suspend fun openDanmakuStream(
-    context: Context,
-    uri: Uri,
-    dataSourceType: String,
-): InputStream? = withContext(Dispatchers.IO) {
-    runCatching {
-        when (uri.scheme?.lowercase()) {
-            "smb" -> SmbUtils.openSmbFileInputStream(uri, "video")
-            "ftp" -> SmbUtils.openFtpFileInputStream(uri, "video")
-            "nfs" -> SmbUtils.openNfsFileInputStream(uri, "video")
-            "file" -> SmbUtils.openLocalFileInputStream(uri)
-            "http", "https" -> when (dataSourceType) {
-                "WEBDAV" -> SmbUtils.openWebDavFileInputStream(uri, "video")
-                "HTTP" -> SmbUtils.openHTTPLinkXmlInputStream(uri.toString(), "video")
-                else -> URL(uri.toString()).openStream()
-            }
-
-            else -> null
-        }
-    }.getOrNull()
 }
 
 /**

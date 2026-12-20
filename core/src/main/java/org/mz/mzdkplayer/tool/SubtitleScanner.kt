@@ -7,7 +7,6 @@ import com.emc.ecs.nfsclient.nfs.nfs3.Nfs3
 import com.emc.ecs.nfsclient.rpc.CredentialUnix
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
-import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.share.DiskShare
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +17,7 @@ import org.apache.commons.net.ftp.FTPClient
 import org.apache.commons.net.ftp.FTPReply
 import java.util.concurrent.TimeUnit
 import androidx.core.net.toUri
+import org.mz.mzdkplayer.data.datasource.smbAuthentication
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.SubtitleMatchLogic
 
@@ -101,7 +101,7 @@ object SubtitleScanner {
         return try {
             val connection = client.connect(host, port)
             try {
-                val session = connection.authenticate(AuthenticationContext(user, pass.toCharArray(), ""))
+                val session = connection.authenticate(smbAuthentication(user, pass, ""))
                 val share = session.connectShare(shareName) as? DiskShare ?: return emptyList()
                 try {
                     val names = share.list(smbDir).map { it.fileName }

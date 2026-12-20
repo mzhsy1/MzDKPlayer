@@ -8,7 +8,6 @@ import com.emc.ecs.nfsclient.nfs.nfs3.Nfs3
 import com.emc.ecs.nfsclient.rpc.CredentialUnix
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
-import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
@@ -20,6 +19,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import org.mz.mzdkplayer.data.datasource.smbAuthentication
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.FileTimeParse
 
@@ -110,7 +110,7 @@ object FileTimeResolver {
             client = SMBClient(config)
             connection = client.connect(host, port)
             session = connection.authenticate(
-                AuthenticationContext(username, password.toCharArray(), null)
+                smbAuthentication(username, password)
             )
             share = session.connectShare(shareName) as? DiskShare ?: return null
             share.getFileInformation(filePath)?.basicInformation?.lastWriteTime?.toEpochMillis()

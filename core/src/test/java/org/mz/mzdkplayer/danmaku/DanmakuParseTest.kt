@@ -2,6 +2,7 @@ package org.mz.mzdkplayer.danmaku
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -17,6 +18,29 @@ import java.io.ByteArrayInputStream
  * 这两个函数本身不碰 `android.*`，所以能直接在 JVM 上跑，测到的就是线上那一份实现。
  */
 class DanmakuParseTest {
+
+    @Test
+    fun `关闭弹幕时不探测同名文件`() = runBlocking {
+        val data = loadDanmakuIfEnabled(enabled = false) {
+            error("不应打开 SMB 连接")
+        }
+        assertNull(data)
+    }
+
+    @Test
+    fun `打开弹幕后读取并关闭同名文件`() = runBlocking {
+        var closed = false
+        val data = loadDanmakuIfEnabled(enabled = true) {
+            object : ByteArrayInputStream("""<i><d p="1">测试</d></i>""".toByteArray()) {
+                override fun close() {
+                    closed = true
+                    super.close()
+                }
+            }
+        }
+        assertEquals("测试", data?.single()?.content)
+        assertTrue(closed)
+    }
 
     // ────────────────────────────── p 属性：正常字段 ──────────────────────────────
 
