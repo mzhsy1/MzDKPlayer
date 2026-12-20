@@ -16,55 +16,40 @@
 
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
-
 @Composable
-fun VideoPlayerMainFrame(
+fun AnimatedVisibilityScope.VideoPlayerMainFrame(
     mediaTitle: @Composable () -> Unit,
-    seeker: @Composable () -> Unit,
-    mediaActions: @Composable () -> Unit = {},
-    more: (@Composable () -> Unit)? = null,
-    /** 进度条下面那一行换集按钮（上一个 / 播放暂停 / 下一个），居中摆放 */
-    transportControls: (@Composable () -> Unit)? = null
+    playbackControls: @Composable () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Box(Modifier.weight(1f)) { mediaTitle() }
-            mediaActions()
-        }
-        Spacer(Modifier.height(16.dp))
-        seeker()
-        if (transportControls != null) {
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                transportControls()
-            }
-        }
-        if (more != null) {
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.align(Alignment.CenterHorizontally)) {
-                more()
-            }
-        }
+    Box(Modifier.fillMaxSize().padding(horizontal = PlaybackInset).padding(top = 28.dp, bottom = 40.dp)) {
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(end = 148.dp) // 为右上角网速或时钟留出空间
+                .animateEnterExit(
+                    enter = slideInVertically(tween(200)) { -it / 5 },
+                    exit = slideOutVertically(tween(150)) { -it / 5 }
+                )
+        ) { mediaTitle() }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .animateEnterExit(
+                    enter = slideInVertically(tween(200)) { it / 6 },
+                    exit = slideOutVertically(tween(150)) { it / 6 }
+                )
+        ) { playbackControls() }
     }
 }

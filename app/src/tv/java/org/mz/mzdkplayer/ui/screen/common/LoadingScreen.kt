@@ -32,7 +32,7 @@ fun LoadingScreen(
     modifier: Modifier,
     fontSize: Int = 26,
     arcSize: Int = 80,
-
+    contentColor: Color = Color.White
 ) {
     Box(
         modifier = modifier,
@@ -42,12 +42,12 @@ fun LoadingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            TwoArcLoading(modifier = Modifier.size(arcSize.dp))
+            TwoArcLoading(modifier = Modifier.size(arcSize.dp), color = contentColor)
             Spacer(modifier = Modifier.height(16.dp)) // 用 Spacer 控制间距，自适应
             Text(
                 text = text,
                 fontSize = fontSize.sp,
-                color = Color.White
+                color = contentColor
             )
 
 

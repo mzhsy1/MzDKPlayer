@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +29,8 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.player.core.MzAspectRatio
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
 import org.mz.mzdkplayer.ui.common.formatAspectRatio
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 
 @Composable
 fun AspectRatioPanel(
@@ -53,7 +54,7 @@ fun AspectRatioPanel(
         Text(
             text = stringResource(R.string.ui_label_aspect_ratio),
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            color = Color.White,
+            color = TvListItemPalette.content,
             fontSize = 24.sp,
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
         )
@@ -67,19 +68,14 @@ fun AspectRatioPanel(
                 ListItem(
                     modifier = Modifier
                         .padding(horizontal = 12.dp, vertical = 4.dp),
-                    selected = false,
+                    selected = isLocked,
                     shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White.copy(alpha = 0.8f),
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    ),
+                    colors = mySideListItemColor(),
                     headlineContent = {
                         Text(stringResource(R.string.setting_lock_video_ratio))
                     },
                     trailingContent = {
-                        Switch(checked = isLocked, onCheckedChange = null)
+                        Switch(checked = isLocked, onCheckedChange = null, colors = playbackSwitchColors())
                     },
                     onClick = {
                         onLockedChange(!isLocked)
@@ -96,19 +92,14 @@ fun AspectRatioPanel(
                         .let {
                             if (index == selectedIndex) it.focusOnInitialVisibility(isVis) else it
                         },
-                    selected = false,
+                    selected = isSelected,
                     shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White.copy(alpha = 0.8f),
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    ),
+                    colors = mySideListItemColor(),
                     headlineContent = {
                         Text(formatAspectRatio(ratio))
                     },
                     leadingContent = if (isSelected) {
-                        { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.ui_label_selected)) }
+                        { Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.ui_label_selected)) }
                     } else null,
                     onClick = {
                         onRatioSelected(ratio)

@@ -13,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +37,8 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.player.core.MzBasicTrack
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 import java.util.Locale
 import androidx.compose.ui.platform.LocalLocale
 
@@ -58,7 +59,7 @@ fun AudioTrackPanel(
         Text(
             text = stringResource(R.string.ui_label_audio_track),
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = TvListItemPalette.content,
             fontSize = 24.sp,
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
         )
@@ -77,7 +78,7 @@ fun AudioTrackPanel(
                     Text(
                         text = stringResource(R.string.ui_label_no_audio_tracks_in_file),
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = TvListItemPalette.content,
                         fontSize = 20.sp
                     )
                 }
@@ -97,14 +98,9 @@ fun AudioTrackPanel(
                         .let {
                             if (index == selectedIndex) it.focusOnInitialVisibility(isVis) else it
                         },
-                    selected = false,
+                    selected = selectedIndex == index,
                     shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White.copy(alpha = 0.8f),
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    ),
+                    colors = mySideListItemColor(),
                     headlineContent = {
                         Text("${Tools.getFullLanguageName(track.language)} ${track.bitrate / 1000}Kbps")
                     },
@@ -121,7 +117,7 @@ fun AudioTrackPanel(
                         )
                     },
                     leadingContent = if (selectedIndex == index) {
-                        { Icon(Icons.Filled.Check, contentDescription = "已选择") }
+                        { Icon(Icons.Rounded.Check, contentDescription = "已选择") }
                     } else null,
                     trailingContent = {
                         // 注意：这里需要把你的 Tools.audioFormatIconType 改造为接收 mimeType 字符串

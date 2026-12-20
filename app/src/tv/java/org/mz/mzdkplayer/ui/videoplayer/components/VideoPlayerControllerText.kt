@@ -16,20 +16,45 @@
 
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import org.mz.mzdkplayer.tool.logic.SeekAccelerationLogic
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+
+private val TimeStyle = TextStyle(
+    fontSize = 16.sp,
+    fontWeight = FontWeight.Medium,
+    fontFeatureSettings = "tnum"
+)
 
 @Composable
-fun VideoPlayerControllerText(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 12.dp),
-        text = text,
-        color = Color.White,
-        fontWeight = FontWeight.SemiBold
-    )
+internal fun VideoPlayerTime(elapsedSeconds: Long, durationSeconds: Long) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = SeekAccelerationLogic.formatDuration(elapsedSeconds),
+            modifier = Modifier.alignByBaseline(),
+            style = TimeStyle,
+            fontSize = 19.sp,
+            color = TvListItemPalette.content
+        )
+        Text(
+            text = "/",
+            modifier = Modifier.alignByBaseline(),
+            style = TimeStyle,
+            color = TvListItemPalette.content.copy(alpha = 0.45f)
+        )
+        Text(
+            text = if (durationSeconds > 0) SeekAccelerationLogic.formatDuration(durationSeconds) else "--:--",
+            modifier = Modifier.alignByBaseline(),
+            style = TimeStyle,
+            color = TvListItemPalette.content.copy(alpha = 0.8f)
+        )
+    }
 }

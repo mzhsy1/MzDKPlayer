@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonColors
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
@@ -62,7 +63,20 @@ import org.mz.mzdkplayer.data.model.DanmakuSettings
 import org.mz.mzdkplayer.data.model.DanmakuType
 import org.mz.mzdkplayer.danmaku.danmakuConfigFor
 import org.mz.mzdkplayer.danmaku.pushDanmakuConfig
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.myIconButtonColor
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
+
+@Composable
+internal fun playbackSwitchColors() = SwitchDefaults.colors(
+    uncheckedThumbColor = TvListItemPalette.selectedContainer,
+    uncheckedTrackColor = TvListItemPalette.container,
+    uncheckedBorderColor = TvListItemPalette.selectedContainer,
+    checkedThumbColor = TvListItemPalette.focusedSelectedContent,
+    checkedTrackColor = TvListItemPalette.focusedSelectedContainer,
+    checkedBorderColor = TvListItemPalette.focusedSelectedContent
+)
 
 // 公共圆形按钮组件
 @Composable
@@ -72,7 +86,8 @@ fun CircularIconButton(
     modifier: Modifier = Modifier,
     size: Int = 32,
     iconSize: Int = 18,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    colors: ButtonColors = myIconButtonColor()
 ) {
     Button(
         onClick = onClick,
@@ -80,12 +95,7 @@ fun CircularIconButton(
         shape = ButtonDefaults.shape(shape = CircleShape),
         scale = ButtonDefaults.scale(1.0f),
         enabled = enabled,
-        colors = ButtonDefaults.colors(
-            containerColor = Color(0xFF444444), // 深灰色按钮背景
-            contentColor = Color(0xFFFFFFFF),  // 白色图标
-            focusedContainerColor = Color(0xFFFFFFFF), // 聚焦时白色背景
-            focusedContentColor = Color(0xFF444444)    // 聚焦时深灰色图标
-        ),
+        colors = colors,
         contentPadding = PaddingValues(0.dp)
     ) {
         Box(
@@ -114,13 +124,22 @@ fun NumberControl(
     /** 中间那块显示什么，默认就是数值本身（例如字幕偏移要显示成 "+0.5 秒"） */
     displayValue: (Int) -> String = { it.toString() },
     /** 控件上方的说明，例如字幕偏移支持的格式。 */
-    subtitle: String? = null
+    subtitle: String? = null,
+    // 全局设置页沿用原有配色，播放面板单独传入列表配色。
+    containerColor: Color = Color(0xFF333333),
+    contentColor: Color = Color.White,
+    buttonColors: ButtonColors = ButtonDefaults.colors(
+        containerColor = Color(0xFF444444),
+        contentColor = Color.White,
+        focusedContainerColor = Color.White,
+        focusedContentColor = Color(0xFF444444)
+    )
 ) {
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                color = Color.White.copy(alpha = 0.8f),
+                color = contentColor.copy(alpha = 0.8f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
@@ -132,12 +151,12 @@ fun NumberControl(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .background(Color(0xFF333333), shape = RoundedCornerShape(6.dp)) // 中灰色背景
+                        .background(containerColor, shape = RoundedCornerShape(6.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
                         label,
-                        color = Color(0xFFFFFFFF), // 纯白色文字
+                        color = contentColor,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
@@ -153,7 +172,8 @@ fun NumberControl(
                         onValueChange(next)
                     }
                 },
-                icon = Icons.Outlined.KeyboardArrowDown
+                icon = Icons.Rounded.KeyboardArrowDown,
+                colors = buttonColors
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -161,12 +181,12 @@ fun NumberControl(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .background(Color(0xFF333333), shape = RoundedCornerShape(6.dp)) // 中灰色背景
+                    .background(containerColor, shape = RoundedCornerShape(6.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     displayValue(value),
-                    color = Color(0xFFFFFFFF), // 纯白色文字
+                    color = contentColor,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
             }
@@ -181,7 +201,8 @@ fun NumberControl(
                         onValueChange(next)
                     }
                 },
-                icon = Icons.Outlined.KeyboardArrowUp
+                icon = Icons.Rounded.KeyboardArrowUp,
+                colors = buttonColors
             )
         }
     }
@@ -197,7 +218,7 @@ fun MultiSelectList(
 ) {
     Text(
         title,
-        color = Color(0xFFFFFFFF), // 纯白色文字
+        color = TvListItemPalette.content,
         modifier = Modifier
             .padding(vertical = 8.dp)
     )
@@ -225,16 +246,7 @@ fun MultiSelectList(
                     .padding(horizontal = 2.dp)
                     .widthIn(min = 60.dp, max = 100.dp)
                     .heightIn(30.dp, 45.dp),
-                colors = ListItemDefaults.colors(
-                    containerColor = Color(0xFF2C2C2C),      // 深灰色背景
-                    contentColor = Color(0xFFFFFFFF),       // 白色文字
-                    selectedContainerColor = Color(0xFF555555), // 选中时的灰色
-                    selectedContentColor = Color(0xFFFFFFFF),   // 选中时的白色文字
-                    focusedSelectedContentColor = Color(0xFF121212), // 聚焦选中时的文字颜色
-                    focusedSelectedContainerColor = Color(0xFFFFFFFF), // 聚焦选中时的背景
-                    focusedContainerColor = Color(0xFFFFFFFF), // 聚焦时的背景
-                    focusedContentColor = Color(0xFF121212)    // 聚焦时的文字颜色
-                ),
+                colors = mySideListItemColor(),
                 shape = ListItemDefaults.shape(
                     shape = RoundedCornerShape(6.dp)
                 ),
@@ -243,7 +255,7 @@ fun MultiSelectList(
                 leadingContent = if (isSelected) {
                     {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = Icons.Rounded.Check,
                             contentDescription = "已选中",
                         )
                     }
@@ -356,7 +368,7 @@ fun DanmakuPanel(
         Text(
             text = stringResource(R.string.ui_label_danmaku_settings),
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            color = Color.White,
+            color = TvListItemPalette.content,
             fontSize = 24.sp,
             modifier = Modifier.padding(bottom = 16.dp)
         )
@@ -369,7 +381,7 @@ fun DanmakuPanel(
         {
             Text(
                 stringResource(R.string.ui_label_danmaku_toggle),
-                color = Color(0xFFFFFFFF), // 纯白色文字
+                color = TvListItemPalette.content,
                 modifier = Modifier.padding(end = 8.dp)
             )
             Switch(
@@ -379,15 +391,7 @@ fun DanmakuPanel(
                     // 当开关状态改变时，也触发一次更新
                     updateTrigger++
                 },
-                colors = SwitchDefaults.colors(
-                    uncheckedThumbColor = Color(0xFFB0B0B0), // 未选中时的灰色
-                    uncheckedTrackColor = Color(0xFF555555),  // 未选中时的轨道颜色
-                    checkedThumbColor = Color(0xFFEEEEEE),   // 选中时的灰色
-                    checkedTrackColor = Color(0xFF999999),    // 选中时的轨道颜色
-                    // 通过增加边框颜色来增强焦点效果
-                    uncheckedBorderColor = Color(0xFFFDFDFD), // 未选中时的边框颜色
-                    checkedBorderColor = Color(0xFFFFA500)    // 选中时的边框颜色（橙色）
-                )
+                colors = playbackSwitchColors()
             )
         }
 
@@ -396,7 +400,7 @@ fun DanmakuPanel(
         // 弹幕显示区域标题
         Text(
            stringResource(R.string.ui_label_danmaku_display_area),
-            color = Color(0xFFFFFFFF), // 纯白色文字
+            color = TvListItemPalette.content,
             modifier = Modifier
                 .padding(vertical = 8.dp)
         )
@@ -422,16 +426,7 @@ fun DanmakuPanel(
                         .padding(horizontal = 2.dp)
                         .widthIn(min = 60.dp, max = 100.dp)
                         .heightIn(30.dp, 45.dp),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color(0xFF2C2C2C),      // 深灰色背景
-                        contentColor = Color(0xFFFFFFFF),       // 白色文字
-                        selectedContainerColor = Color(0xFF555555), // 选中时的灰色
-                        selectedContentColor = Color(0xFFFFFFFF),   // 选中时的白色文字
-                        focusedSelectedContentColor = Color(0xFF121212), // 聚焦选中时的文字颜色
-                        focusedSelectedContainerColor = Color(0xFFFFFFFF), // 聚焦选中时的背景
-                        focusedContainerColor = Color(0xFFFFFFFF), // 聚焦时的背景
-                        focusedContentColor = Color(0xFF121212)    // 聚焦时的文字颜色
-                    ),
+                    colors = mySideListItemColor(),
                     shape = ListItemDefaults.shape(
                         shape = RoundedCornerShape(6.dp)
                     ),
@@ -440,7 +435,7 @@ fun DanmakuPanel(
                     leadingContent = if (isSelected) {
                         {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = Icons.Rounded.Check,
                                 contentDescription = "已选中",
                             )
                         }
@@ -481,7 +476,10 @@ fun DanmakuPanel(
             },
             maxValue = 200,
             minValue = 10,
-            label = stringResource(R.string.ui_label_danmaku_font_size)
+            label = stringResource(R.string.ui_label_danmaku_font_size),
+            containerColor = TvListItemPalette.container,
+            contentColor = TvListItemPalette.content,
+            buttonColors = myIconButtonColor()
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -496,7 +494,10 @@ fun DanmakuPanel(
             },
             maxValue = 100,
             minValue = 0,
-            label = stringResource(R.string.ui_label_danmaku_opacity)
+            label = stringResource(R.string.ui_label_danmaku_opacity),
+            containerColor = TvListItemPalette.container,
+            contentColor = TvListItemPalette.content,
+            buttonColors = myIconButtonColor()
         )
     }
 }

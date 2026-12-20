@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,6 +34,7 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.tool.logic.SeekAccelerationLogic
 import org.mz.mzdkplayer.tool.logic.SeekAccelerationPolicy
 import org.mz.mzdkplayer.tool.logic.SeekDirection
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 
 /**
  * 松手后 HUD 再停留多久（毫秒）。
@@ -157,21 +157,21 @@ fun VideoPlayerSeekHud(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 28.dp, vertical = 18.dp)
+                .background(TvListItemPalette.container.copy(alpha = 0.86f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 22.dp, vertical = 15.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painter = painterResource(
                         id = if (state.direction.isForward) {
-                            R.drawable.baseline_arrow_forward_ios_24
+                            R.drawable.player_seek_forward
                         } else {
-                            R.drawable.baseline_arrow_back_ios_new_24
+                            R.drawable.player_seek_back
                         }
                     ),
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
+                    tint = TvListItemPalette.focusedSelectedContainer,
+                    modifier = Modifier.size(22.dp)
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -179,26 +179,26 @@ fun VideoPlayerSeekHud(
                         seconds = state.accumulatedSeconds,
                         forward = state.direction.isForward
                     ),
-                    color = Color.White,
-                    fontSize = 30.sp,
+                    color = TvListItemPalette.content,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = "${SeekAccelerationLogic.formatDuration(state.targetPositionMs / 1000)} / " +
                     SeekAccelerationLogic.formatDuration(state.durationMs / 1000),
-                color = Color.White.copy(alpha = 0.78f),
+                color = TvListItemPalette.content.copy(alpha = 0.78f),
                 fontSize = 16.sp
             )
 
             Spacer(Modifier.height(10.dp))
             Box(
                 Modifier
-                    .width(320.dp)
+                    .width(264.dp)
                     .height(4.dp)
-                    .background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(2.dp))
+                    .background(TvListItemPalette.content.copy(alpha = 0.25f), RoundedCornerShape(2.dp))
             ) {
                 val fraction = if (state.durationMs > 0) {
                     (state.targetPositionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -209,7 +209,7 @@ fun VideoPlayerSeekHud(
                     Modifier
                         .fillMaxWidth(fraction)
                         .fillMaxHeight()
-                        .background(Color.White, RoundedCornerShape(2.dp))
+                        .background(TvListItemPalette.focusedSelectedContainer, RoundedCornerShape(2.dp))
                 )
             }
         }

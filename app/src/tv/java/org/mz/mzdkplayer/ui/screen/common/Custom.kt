@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -83,7 +84,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.common.MzToastState
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 import org.mz.mzdkplayer.ui.theme.myIconButtonColor
+import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
 
 /**
  * 电视端输入框。
@@ -335,32 +338,40 @@ fun rememberMzToastState() = remember { MzToastState() }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun MzToast(state: MzToastState) {
+fun MzToast(state: MzToastState, overVideo: Boolean = false) {
+    val background = if (overVideo) TvListItemPalette.container else Color.Black
+    val foreground = if (overVideo) TvListItemPalette.content else Color.White
     Box(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomCenter
+        contentAlignment = if (overVideo) Alignment.TopEnd else Alignment.BottomCenter
     ) {
         AnimatedVisibility(
             visible = state.isVisible,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
+            enter = if (overVideo) fadeIn() else fadeIn() + slideInVertically { it },
+            exit = if (overVideo) fadeOut() else fadeOut() + slideOutVertically { it }
         ) {
             Surface(
-                modifier = Modifier.padding(bottom = 80.dp),
+                // 播放时留出底部的字幕和时间轴，提示放在时钟/网速下方。
+                modifier = if (overVideo) {
+                    Modifier.padding(top = 74.dp, end = PlaybackInset).widthIn(max = 320.dp)
+                } else {
+                    Modifier.padding(bottom = 80.dp)
+                },
                 shape = RoundedCornerShape(12.dp),
                 colors = SurfaceDefaults.colors(
-                    containerColor = Color.Black.copy(alpha = 0.85f),
-                    contentColor = Color.White
+                    containerColor = background.copy(alpha = 0.85f),
+                    contentColor = foreground
                 )
             ) {
                 Text(
                     text = state.message,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Color.White,
-                        fontSize = 18.sp,
+                        color = foreground,
+                        fontSize = if (overVideo) 14.sp else 18.sp,
                         fontWeight = FontWeight.Medium
                     ),
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                    modifier = if (overVideo) Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    else Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                 )
             }
         }

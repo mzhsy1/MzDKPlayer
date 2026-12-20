@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -736,8 +737,16 @@ fun MzDKPlayerAPP(
         }
 
     }
-    MzToast(state = MzToastManager.state)
+    TvToastHost(mainNavController)
+}
 
+@Composable
+private fun TvToastHost(navController: NavHostController) {
+    val entry by navController.currentBackStackEntryAsState()
+    MzToast(
+        state = MzToastManager.state,
+        overVideo = entry?.destination?.route?.startsWith("VideoPlayer/") == true
+    )
 }
 
 // ===== 悬浮侧边栏（电视端）=====

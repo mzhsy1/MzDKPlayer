@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,6 +30,8 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
 import org.mz.mzdkplayer.ui.common.VIDEO_FINISH_ACTION_COUNT
 import org.mz.mzdkplayer.ui.common.formatVideoFinishAction
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 
 @Composable
@@ -53,7 +54,7 @@ fun VideoFinishActionPanel(settingsViewModel: SettingsViewModel) {
         Text(
             text = stringResource(R.string.setting_video_finish_action),
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = TvListItemPalette.content,
             fontSize = 24.sp,
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
         )
@@ -66,7 +67,7 @@ fun VideoFinishActionPanel(settingsViewModel: SettingsViewModel) {
             items(VIDEO_FINISH_ACTION_COUNT) { index ->
                 val isSelected = currentAction == index
                 ListItem(
-                    selected = false,
+                    selected = isSelected,
                     onClick = { settingsViewModel.setVideoFinishAction(index) },
                     modifier = Modifier
                         .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -74,17 +75,12 @@ fun VideoFinishActionPanel(settingsViewModel: SettingsViewModel) {
                             if (index == selectedIndex) it.focusOnInitialVisibility(isVis) else it
                         },
                     shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White.copy(alpha = 0.8f),
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    ),
+                    colors = mySideListItemColor(),
                     headlineContent = { Text(formatVideoFinishAction(index), fontWeight = FontWeight.Medium) },
                     leadingContent = if (isSelected) {
                         {
                             Icon(
-                                Icons.Default.Check,
+                                Icons.Rounded.Check,
                                 contentDescription = stringResource(R.string.ui_label_selected),
                                 modifier = Modifier.size(20.dp)
                             )

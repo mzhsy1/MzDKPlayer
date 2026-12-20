@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +29,7 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.tool.logic.SubtitleOffsetLogic
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 
 /**
  * 字幕时间轴微调面板。
@@ -66,20 +66,20 @@ fun SubtitleTimingPanel(
         Text(
             text = stringResource(R.string.ui_label_subtitle_delay),
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = TvListItemPalette.content,
             fontSize = 24.sp,
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)
         )
         Text(
             text = stringResource(R.string.ui_label_subtitle_delay_hint),
-            color = Color.White.copy(alpha = 0.7f),
+            color = TvListItemPalette.content.copy(alpha = 0.7f),
             fontSize = 13.sp,
             modifier = Modifier.padding(start = 20.dp, end = 12.dp, bottom = 4.dp)
         )
         if (!useVlc) {
             Text(
                 text = stringResource(R.string.ui_label_subtitle_delay_text_only),
-                color = Color.White.copy(alpha = 0.5f),
+                color = TvListItemPalette.content.copy(alpha = 0.5f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 12.dp, bottom = 8.dp)
             )
@@ -92,7 +92,7 @@ fun SubtitleTimingPanel(
         ) {
             CircularIconButton(
                 onClick = { apply(SubtitleOffsetLogic.step(displayDelayMs, -1)) },
-                icon = Icons.Outlined.KeyboardArrowDown,
+                icon = Icons.Rounded.KeyboardArrowDown,
                 modifier = Modifier.focusOnInitialVisibility(isVis),
                 enabled = SubtitleOffsetLogic.canStep(displayDelayMs, -1)
             )
@@ -100,24 +100,24 @@ fun SubtitleTimingPanel(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .background(Color(0xFF333333), shape = RoundedCornerShape(6.dp))
+                    .background(TvListItemPalette.container, shape = RoundedCornerShape(6.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = SubtitleOffsetLogic.formatSeconds(displayDelayMs) + secondsUnit,
-                    color = Color.White
+                    color = TvListItemPalette.content
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             CircularIconButton(
                 onClick = { apply(SubtitleOffsetLogic.step(displayDelayMs, 1)) },
-                icon = Icons.Outlined.KeyboardArrowUp,
+                icon = Icons.Rounded.KeyboardArrowUp,
                 enabled = SubtitleOffsetLogic.canStep(displayDelayMs, 1)
             )
             Spacer(modifier = Modifier.width(16.dp))
             MyIconButton(
                 text = stringResource(R.string.ui_label_reset),
-                icon = R.drawable.sync24dp,
+                icon = R.drawable.player_sync,
                 onClick = { apply(0) },
                 enabled = !SubtitleOffsetLogic.isDefault(displayDelayMs)
             )

@@ -17,118 +17,92 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.ui.common.PlayerStatusChip
-
-
-enum class VideoPlayerMediaTitleType { AD, LIVE, DEFAULT }
+import org.mz.mzdkplayer.player.core.MzVideoTrack
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 
 @Composable
 fun VideoPlayerMediaTitle(
     title: String,
-    statusChip: PlayerStatusChip,
-    tertiaryText: String,
-    modifier: Modifier = Modifier,
-    type: VideoPlayerMediaTitleType = VideoPlayerMediaTitleType.DEFAULT
+    statusText: String,
+    isPlaying: Boolean,
+    fileDate: String,
+    track: MzVideoTrack?
 ) {
-    Column(modifier.fillMaxWidth(0.95f)) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
+            text = title,
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TvListItemPalette.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-
-            when (type) {
-                VideoPlayerMediaTitleType.AD -> {
-                    Text(
-                        text = stringResource(R.string.ad),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        modifier = Modifier
-                            .background(Color(0xFFFBC02D), shape = RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-
-                VideoPlayerMediaTitleType.LIVE -> {
-                    Text(
-                        text = stringResource(R.string.live),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.inverseSurface,
-                        modifier = Modifier
-                            .background(Color(0xFFCC0000), shape = RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-
-                    Spacer(Modifier.width(8.dp))
-                }
-
-                VideoPlayerMediaTitleType.DEFAULT -> {}
-            }
-
-            // 播放状态做成胶囊：播放中 / 暂停中 / 缓冲中 / 播放结束 各一种颜色
-            PlayerStatusBadge(statusChip)
-
-            if (tertiaryText.isNotEmpty()) {
-                Spacer(Modifier.width(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val dotColor = if (isPlaying) TvListItemPalette.focusedSelectedContainer else TvListItemPalette.selectedContainer
+                Spacer(Modifier.size(7.dp).background(dotColor, CircleShape))
                 Text(
-                    text = tertiaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFB9B4C0)
+                    text = statusText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TvListItemPalette.content,
+                    maxLines = 1
                 )
+            }
+            if (fileDate.isNotBlank()) {
+                Spacer(Modifier.width(1.dp).height(12.dp).background(TvListItemPalette.content.copy(alpha = 0.4f)))
+                Text(text = fileDate, color = TvListItemPalette.content.copy(alpha = 0.84f), fontSize = 14.sp, maxLines = 1)
+            }
+            if (track != null) {
+                if (track.height > 0) FormatBadge("${track.height}p")
+                when {
+                    track.isDolbyVision -> FormatBadge(stringResource(R.string.ui_label_dolby_vision))
+                    track.isHdr10 -> FormatBadge("HDR")
+                }
             }
         }
     }
 }
 
-/** 状态胶囊本体：圆角全弧 + 状态色底 + 同色文字 */
 @Composable
-private fun PlayerStatusBadge(chip: PlayerStatusChip) {
-    Box(
+private fun FormatBadge(text: String) {
+    Text(
+        text = text,
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(chip.containerColor)
-            .padding(horizontal = 10.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = chip.text,
-            style = MaterialTheme.typography.labelLarge,
-            color = chip.contentColor,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
-    }
+            .border(1.dp, TvListItemPalette.content.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = TvListItemPalette.content,
+        maxLines = 1
+    )
 }
-
-
-

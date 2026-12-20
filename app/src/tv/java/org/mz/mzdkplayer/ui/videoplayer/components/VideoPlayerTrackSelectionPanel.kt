@@ -2,14 +2,20 @@ package org.mz.mzdkplayer.ui.videoplayer.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,48 +23,60 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
+import com.kuaishou.akdanmaku.ui.DanmakuPlayer
+import kotlinx.coroutines.flow.StateFlow
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.common.handleDPadKeyEvents
+import org.mz.mzdkplayer.data.model.VideoItem
+import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.player.core.IMzPlayer
+import org.mz.mzdkplayer.player.core.MzAspectRatio
 import org.mz.mzdkplayer.player.core.MzBasicTrack
 import org.mz.mzdkplayer.player.core.MzIsoTitle
 import org.mz.mzdkplayer.player.core.MzVideoTrack
-import org.mz.mzdkplayer.player.core.MzAspectRatio
-import org.mz.mzdkplayer.data.model.VideoItem
-import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.tool.Tools
-import org.mz.mzdkplayer.common.handleDPadKeyEvents
+import org.mz.mzdkplayer.ui.common.formatAspectRatio
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.kuaishou.akdanmaku.ui.DanmakuPlayer
-import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+
+private val SettingsBackground = Brush.verticalGradient(
+    listOf(TvListItemPalette.container.copy(alpha = 0.96f), PlaybackShade.copy(alpha = 0.94f))
+)
 
 @Composable
-fun RootSettingsPanel(
+private fun RootSettingsPanel(
     videoPlayerViewModel: VideoPlayerViewModel,
     mediaUri: String,
     useVlc: Boolean,
-    isoTitles: List<MzIsoTitle>
+    isoTitles: List<MzIsoTitle>,
+    playbackSpeed: Float,
+    currentAspectRatio: MzAspectRatio
 ) {
     val isIso = Tools.extractFileExtension(mediaUri).uppercase() == "ISO"
     val showBluRayIcon = useVlc && isIso
@@ -69,14 +87,30 @@ fun RootSettingsPanel(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = stringResource(R.string.ui_label_settings),
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            fontSize = 24.sp,
-            modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
-        )
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.ui_label_settings),
+                fontWeight = FontWeight.Bold,
+                color = TvListItemPalette.content,
+                fontSize = 24.sp,
+                lineHeight = 30.sp
+            )
+            Text(
+                text = stringResource(if (useVlc) R.string.setting_default_player_vlc else R.string.setting_default_player_exo),
+                color = TvListItemPalette.focusedSelectedContainer,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             item {
                 SettingItem(
                     title = stringResource(R.string.ui_label_video_track),
@@ -101,28 +135,30 @@ fun RootSettingsPanel(
             item {
                 SettingItem(
                     title = stringResource(R.string.ui_label_subtitle_select),
-                    icon = R.drawable.baseline_subtitles_24,
+                    icon = R.drawable.player_subtitles,
                     onClick = { videoPlayerViewModel.selectedAorVorS = "S" }
                 )
             }
             item {
                 SettingItem(
                     title = stringResource(R.string.ui_label_subtitle_delay),
-                    icon = R.drawable.sync24dp,
+                    icon = R.drawable.player_sync,
                     onClick = { videoPlayerViewModel.selectedAorVorS = "SUBTIME" }
                 )
             }
             item {
                 SettingItem(
                     title = stringResource(R.string.ui_label_speed),
-                    icon = R.drawable.baseline_speed_24,
+                    icon = R.drawable.player_speed,
+                    value = "$playbackSpeed×",
                     onClick = { videoPlayerViewModel.selectedAorVorS = "SPEED" }
                 )
             }
             item {
                 SettingItem(
                     title = stringResource(R.string.ui_label_aspect_ratio),
-                    icon = R.drawable.aspect_ratio_24dp,
+                    icon = R.drawable.player_aspect_ratio,
+                    value = formatAspectRatio(currentAspectRatio),
                     onClick = { videoPlayerViewModel.selectedAorVorS = "R" }
                 )
             }
@@ -136,7 +172,7 @@ fun RootSettingsPanel(
             item {
                 SettingItem(
                     title = stringResource(R.string.ui_label_playlist),
-                    icon = R.drawable.playlistplay24dp,
+                    icon = R.drawable.player_playlist,
                     onClick = { videoPlayerViewModel.selectedAorVorS = "L" }
                 )
             }
@@ -152,7 +188,7 @@ fun RootSettingsPanel(
                     title = if (videoPlayerViewModel.isCusSubtitleViewVis) 
                         stringResource(R.string.ui_label_hide_custom_subtitle) 
                         else stringResource(R.string.ui_label_show_custom_subtitle),
-                    icon = R.drawable.subtitles_off_24dp,
+                    icon = R.drawable.player_subtitles_off,
                     onClick = { 
                         videoPlayerViewModel.isCusSubtitleViewVis = !videoPlayerViewModel.isCusSubtitleViewVis 
                     }
@@ -163,26 +199,42 @@ fun RootSettingsPanel(
 }
 
 @Composable
-fun SettingItem(
+private fun SettingItem(
     title: String,
     icon: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    value: String? = null
 ) {
-    ListItem(
+    DenseListItem(
         selected = false,
         onClick = onClick,
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = Color.White.copy(alpha = 0.8f),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black
-        ),
-        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
+        modifier = modifier,
+        shape = ListItemDefaults.shape(RoundedCornerShape(10.dp)),
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
+        colors = mySideListItemColor(),
+        headlineContent = {
+            Text(title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+        },
         leadingContent = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp)) }
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (value != null) {
+                    Text(
+                        text = value,
+                        modifier = Modifier.widthIn(max = 116.dp).alpha(0.8f),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp).alpha(0.65f)
+                )
+            }
+        }
     )
 }
 
@@ -206,15 +258,12 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
 ) {
     AnimatedVisibility(
         videoPlayerViewModel.atpVisibility,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 5 },
+        exit = fadeOut(tween(140)) + slideOutHorizontally(tween(140)) { it / 5 },
         modifier = Modifier
             .width(360.dp)
             .fillMaxHeight()
             .align(AbsoluteAlignment.CenterRight)
-            .background(
-                Color.Black.copy(0.85f), shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-            )
             .onFocusChanged {
                 videoPlayerViewModel.atpFocus = it.isFocused
                 if (!it.isFocused && videoPlayerViewModel.atpVisibility) {
@@ -225,10 +274,11 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(SettingsBackground)
                 .handleDPadKeyEvents(
-                    onRight = { true },
-                    onUp = { true },
-                    onDown = { true }
+                    onRight = {},
+                    onUp = {},
+                    onDown = {}
                 )
         ) {
         when (videoPlayerViewModel.selectedAorVorS) {
@@ -236,7 +286,9 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
                 videoPlayerViewModel = videoPlayerViewModel,
                 mediaUri = mediaUri,
                 useVlc = useVlc,
-                isoTitles = isoTitles
+                isoTitles = isoTitles,
+                playbackSpeed = playbackSpeed,
+                currentAspectRatio = currentAspectRatio
             )
 
             "A" -> AudioTrackPanel(

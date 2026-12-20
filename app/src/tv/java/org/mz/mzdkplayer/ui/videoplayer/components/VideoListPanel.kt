@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +32,12 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
-import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -57,13 +58,14 @@ fun VideoListPanel(
 
     val density = LocalDensity.current
     val blurHeight = 25.dp
+    val edgeColor = TvListItemPalette.container
     val topGradient = Brush.verticalGradient(
-        colors = listOf(Color.Black.copy(alpha = 0.8f), Color.Black.copy(alpha = 0.4f), Color.Transparent),
+        colors = listOf(edgeColor.copy(alpha = 0.8f), edgeColor.copy(alpha = 0.4f), Color.Transparent),
         startY = 0f,
         endY = with(density) { blurHeight.toPx() }
     )
     val bottomGradient = Brush.verticalGradient(
-        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.4f), Color.Black.copy(alpha = 0.8f)),
+        colors = listOf(Color.Transparent, edgeColor.copy(alpha = 0.4f), edgeColor.copy(alpha = 0.8f)),
         startY = 0f,
         endY = with(density) { blurHeight.toPx() }
     )
@@ -73,7 +75,7 @@ fun VideoListPanel(
             Text(
                 text = stringResource(R.string.ui_label_playlist),
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = TvListItemPalette.content,
                 fontSize = 24.sp,
                 modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
             )
@@ -91,7 +93,7 @@ fun VideoListPanel(
                                 .height(300.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = stringResource(R.string.ui_label_no_content), fontWeight = FontWeight.Bold, color = Color.White, fontSize = 20.sp)
+                            Text(text = stringResource(R.string.ui_label_no_content), fontWeight = FontWeight.Bold, color = TvListItemPalette.content, fontSize = 20.sp)
                         }
                     }
                 } else {
@@ -101,18 +103,13 @@ fun VideoListPanel(
                                 .padding(horizontal = 15.dp)
                                 .height(40.dp)
                                 .then(if (index == selectedIndex) Modifier.focusOnInitialVisibility(isVis) else Modifier),
-                            selected = false,
-                            colors = ListItemDefaults.colors(
-                                containerColor = Color.Black,
-                                contentColor = Color.White,
-                                focusedContainerColor = Color.White,
-                                focusedContentColor = Color.Black
-                            ),
+                            selected = selectedIndex == index,
+                            colors = mySideListItemColor(),
                             headlineContent = {
                                 Text(lists[index].fileName, maxLines = 1, fontSize = 12.sp)
                             },
                             leadingContent = if (selectedIndex == index) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(12.dp)) }
+                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(12.dp)) }
                             } else null,
                             onClick = { onVideoSelected(lists[index], index) }
                         )

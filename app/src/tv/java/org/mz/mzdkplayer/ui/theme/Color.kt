@@ -14,30 +14,33 @@ import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.TabColors
 import androidx.tv.material3.TabDefaults
 
-private val DefaultBackground = Color(38, 38, 42, 255) // 深灰
-private val DefaultContent = Color(255, 248, 240)      // 暖白
-private val SelectedBackground = Color(220, 220, 220, 255) // 浅暖灰
-private val SelectedContent = Color(80, 70, 60)         // 暖深灰
-private val FocusedBackground = Color(255, 250, 245, 255) // 最亮米白
-private val FocusedContent = Color(80, 70, 60)          // 暖深灰
-private val FocusedSelectedBackground = Color(255, 240, 200, 255) // 米黄色/淡金色
-private val FocusedSelectedContent = Color(80, 70, 60)         // 暖深灰
+/** 侧栏列表项、筛选标签和播放控件共用的 TV 状态色。 */
+internal object TvListItemPalette {
+    val container = Color(38, 38, 42)
+    val content = Color(255, 248, 240)
+    val selectedContainer = Color(220, 220, 220)
+    val selectedContent = Color(80, 70, 60)
+    val focusedContainer = Color(255, 250, 245)
+    val focusedContent = selectedContent
+    val focusedSelectedContainer = Color(255, 240, 200)
+    val focusedSelectedContent = selectedContent
+}
 
 @Composable
 internal fun tvDialogColors() = SurfaceDefaults.colors(
     containerColor = Color(0xFF1B1B21),
-    contentColor = DefaultContent
+    contentColor = TvListItemPalette.content
 )
 
 @Composable
 fun myIconButtonColor(): ButtonColors{
     return ButtonDefaults.colors(
         containerColor = Color(0xFF2D2D2D), // 保持默认或根据需要调整
-        contentColor = Color(255, 248, 240), // 暖白色替代默认
-        focusedContainerColor = Color(255, 250, 245), // 米白色替代纯白
-        focusedContentColor = Color(80, 70, 60), // 暖深灰替代纯黑
-        pressedContainerColor = Color(255, 250, 245), // 与聚焦状态一致
-        pressedContentColor = Color(80, 70, 60), // 与聚焦状态一致
+        contentColor = TvListItemPalette.content,
+        focusedContainerColor = TvListItemPalette.focusedContainer,
+        focusedContentColor = TvListItemPalette.focusedContent,
+        pressedContainerColor = TvListItemPalette.focusedContainer,
+        pressedContentColor = TvListItemPalette.focusedContent,
         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), // 保持默认
         disabledContentColor = Color(150, 140, 130) // 暖中灰替代默认
     )
@@ -79,28 +82,16 @@ fun MyFileListItemColor(): ListItemColors {
  * 主页侧边栏 ListItem 颜色
  */
 @Composable
-fun mySideListItemColor(): ListItemColors {
-    return ListItemDefaults.colors(
-        // --- 默认状态 (Default) ---
-        containerColor = Color(38, 38, 42, 255), // 默认背景深灰
-        contentColor = Color(255, 248, 240),      // 默认文字暖白
-
-        // --- 选中状态 (Selected) ---
-        // 选中但未获得焦点。使用浅暖灰背景，区分于默认深灰。
-        selectedContainerColor = Color(220, 220, 220, 255), // 浅暖灰
-        selectedContentColor = Color(80, 70, 60),             // 暖深灰文字
-
-        // --- 获得焦点状态 (Focused) ---
-        // 获得焦点但未选中。使用最亮的米白色背景，突出焦点。
-        focusedContainerColor = Color(255, 250, 245, 255), // 最亮米白
-        focusedContentColor = Color(80, 70, 60),             // 暖深灰文字
-
-        // --- 获得焦点且选中状态 (FocusedSelected) ---
-        // 获得焦点且选中。使用略微偏黄的颜色，强调是“被操作的选中项”。
-        focusedSelectedContainerColor = Color(255, 240, 200, 255), // 米黄色/淡金色，最高优先级
-        focusedSelectedContentColor = Color(80, 70, 60),             // 暖深灰文字
-    )
-}
+fun mySideListItemColor(): ListItemColors = ListItemDefaults.colors(
+    containerColor = TvListItemPalette.container,
+    contentColor = TvListItemPalette.content,
+    selectedContainerColor = TvListItemPalette.selectedContainer,
+    selectedContentColor = TvListItemPalette.selectedContent,
+    focusedContainerColor = TvListItemPalette.focusedContainer,
+    focusedContentColor = TvListItemPalette.focusedContent,
+    focusedSelectedContainerColor = TvListItemPalette.focusedSelectedContainer,
+    focusedSelectedContentColor = TvListItemPalette.focusedSelectedContent
+)
 
 /**
  * 创建与 mySideListItemColor 颜色风格一致的 SelectableChipColors。
@@ -112,38 +103,35 @@ fun mySideFilterChipColor(): SelectableChipColors {
     return FilterChipDefaults.colors(
         // --- 1. 默认状态 (Default/Unselected) ---
         // 对应 ListItem 的 containerColor 和 contentColor
-        containerColor = DefaultBackground,
-        contentColor = DefaultContent,
+        containerColor = TvListItemPalette.container,
+        contentColor = TvListItemPalette.content,
 
         // --- 2. 获得焦点状态 (Focused) ---
         // 对应 ListItem 的 focusedContainerColor 和 focusedContentColor
-        focusedContainerColor = FocusedBackground,
-        focusedContentColor = FocusedContent,
+        focusedContainerColor = TvListItemPalette.focusedContainer,
+        focusedContentColor = TvListItemPalette.focusedContent,
 
         // --- 3. 选中状态 (Selected/Unfocused) ---
         // 对应 ListItem 的 selectedContainerColor 和 selectedContentColor
-        selectedContainerColor = SelectedBackground,
-        selectedContentColor = SelectedContent,
+        selectedContainerColor = TvListItemPalette.selectedContainer,
+        selectedContentColor = TvListItemPalette.selectedContent,
 
         // --- 4. 获得焦点且选中状态 (FocusedSelected) ---
         // 对应 ListItem 的 focusedSelectedContainerColor 和 focusedSelectedContentColor
-        focusedSelectedContainerColor = FocusedSelectedBackground,
-        focusedSelectedContentColor = FocusedSelectedContent,
+        focusedSelectedContainerColor = TvListItemPalette.focusedSelectedContainer,
+        focusedSelectedContentColor = TvListItemPalette.focusedSelectedContent,
 
-        // --- 5. 按下状态 (Pressed) ---
-        // FilterChip 独有，通常使用焦点或选中颜色，并稍微改变透明度或亮度
-        // 这里为了风格统一，未选中的按下状态，使用略微暗一点的 DefaultBackground
-        pressedContainerColor = DefaultBackground.copy(alpha = 0.8f),
-        pressedContentColor = DefaultContent,
+        // 按下时降低当前背景的不透明度
+        pressedContainerColor = TvListItemPalette.container.copy(alpha = 0.8f),
+        pressedContentColor = TvListItemPalette.content,
 
-        // 选中状态的按下状态，使用略微暗一点的 SelectedBackground
-        pressedSelectedContainerColor = SelectedBackground.copy(alpha = 0.8f),
-        pressedSelectedContentColor = SelectedContent,
+        pressedSelectedContainerColor = TvListItemPalette.selectedContainer.copy(alpha = 0.8f),
+        pressedSelectedContentColor = TvListItemPalette.selectedContent,
 
         // --- 6. 禁用状态 (Disabled) ---
         // 通常遵循 Material Design 规范，使用更低的透明度
-        disabledContainerColor = DefaultBackground.copy(alpha = 0.4f),
-        disabledContentColor = DefaultContent.copy(alpha = 0.4f),
+        disabledContainerColor = TvListItemPalette.container.copy(alpha = 0.4f),
+        disabledContentColor = TvListItemPalette.content.copy(alpha = 0.4f),
     )
 }
 @Composable

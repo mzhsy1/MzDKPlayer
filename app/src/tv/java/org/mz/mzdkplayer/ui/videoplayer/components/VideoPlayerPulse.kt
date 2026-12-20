@@ -17,13 +17,9 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
@@ -42,7 +37,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.ui.audioplayer.components.AudioPlayerPulse
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 
 object VideoPlayerPulse {
     enum class Type { FORWARD, BACK, NONE }
@@ -53,26 +48,19 @@ fun VideoPlayerPulse(
     state: VideoPlayerPulseState = rememberVideoPlayerPulseState()
 ) {
     val icon = when (state.type) {
-        VideoPlayerPulse.Type.FORWARD -> painterResource(R.drawable.baseline_arrow_forward_ios_24)
-        VideoPlayerPulse.Type.BACK -> painterResource(R.drawable.baseline_arrow_back_ios_new_24)
+        VideoPlayerPulse.Type.FORWARD -> painterResource(R.drawable.player_seek_forward)
+        VideoPlayerPulse.Type.BACK -> painterResource(R.drawable.player_seek_back)
         VideoPlayerPulse.Type.NONE -> null
     }
     if (icon != null) {
-        // === 核心修改点：使风格与 LoadingScreen 保持统一 ===
         Icon(
             painter = icon,
             contentDescription = null,
-            // 🔑 修改图标本身颜色为白色，与 Loading 菊花颜色一致
-            tint = Color.White,
+            tint = TvListItemPalette.content,
             modifier = Modifier
-                // 🔑 1. 修改背景：由白改黑，使用与 Loading 一致的 0.5f 透明度
-                // 🔑 2. 修改形状：由 CircleShape 改为 8dp 圆角矩形，与 Loading 框一致
-                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                // 🔑 3. 增加内边距，使图标在黑框内有呼吸感，大小更接近 Loading 框
-                .padding(5.dp)
-                // 下面保持原样，控制图标本身大小
-                .wrapContentSize()
-                .width(85.dp).height(30.dp)
+                .size(56.dp)
+                .background(TvListItemPalette.container.copy(alpha = 0.68f), CircleShape)
+                .padding(15.dp)
         )
     }
 }

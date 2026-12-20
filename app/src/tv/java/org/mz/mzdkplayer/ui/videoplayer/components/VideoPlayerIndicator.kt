@@ -17,78 +17,61 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 
-/**
- * 控制栏里的进度条。**只负责显示**，左右键不在这里处理。
- *
- * 长按快进/快退统一由播放页（`VideoPlayerScreen` 的 D-Pad 处理）驱动：这里跟着 `progress` 画即可。
- * 之前这里各写了一套「长按加速」并依赖焦点态（`isSelected` 恒为 false 导致本地累加的进度画不出来），
- * 结果是控制栏可见时长按既看不到定位、步长也不放大 —— 现在只有一条路径，行为一致。
- */
+/** 只绘制播放进度，左右键和长按步进仍由播放页统一处理。 */
 @Composable
-fun RowScope.VideoPlayerControllerIndicator(
+fun VideoPlayerControllerIndicator(
     progress: () -> Float,
     state: VideoPlayerState,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val color = Color.White
-    val strokeWidth by animateDpAsState(
-        targetValue = if (isFocused) 12.5.dp else 5.dp,
-        label = "Playback progress thickness"
+    val thickness by animateDpAsState(
+        if (isFocused) 5.dp else 3.dp, tween(150), label = "Track thickness"
+    )
+    val thumbRadius by animateDpAsState(
+        if (isFocused) 6.5.dp else 0.dp, tween(150), label = "Seek thumb"
     )
 
     Canvas(
         modifier = modifier
-            .weight(1f)
-            .height(12.5.dp)
-            .padding(horizontal = 4.dp)
+            .fillMaxWidth()
+            .height(24.dp)
             .onFocusChanged {
-                // 控制栏退出动画期间，进度条失焦不能重新唤起遮罩。
+                // 退出动画期间不能重新唤起遮罩。
                 if (it.isFocused && state.controlsVisible) state.showControls()
             }
-            .focusable(interactionSource = interactionSource),
-        onDraw = {
-            val yOffset = size.height / 2
-            val currentProgressX = size.width * progress().coerceIn(0f, 1f)
-            val thickness = strokeWidth.toPx()
-            drawLine(
-                color = color.copy(alpha = 0.24f),
-                start = Offset(x = 0f, y = yOffset),
-                end = Offset(x = size.width, y = yOffset),
-                strokeWidth = thickness,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = color,
-                start = Offset(x = 0f, y = yOffset),
-                end = Offset(x = currentProgressX, y = yOffset),
-                strokeWidth = thickness,
-                cap = StrokeCap.Round
-            )
-            // 进度条末尾的小圆球
-            drawCircle(
-                color = color,
-                radius = thickness * 0.8f,
-                center = Offset(x = currentProgressX, y = yOffset)
-            )
+            .focusable(interactionSource = interactionSource)
+    ) {
+        val stroke = thickness.toPx()
+        val radius = thumbRadius.toPx()
+        val start = Offset(stroke / 2, center.y)
+        val end = Offset(size.width - stroke / 2, center.y)
+        val position = Offset(start.x + (end.x - start.x) * progress().coerceIn(0f, 1f), center.y)
+        drawLine(TvListItemPalette.content.copy(alpha = 0.32f), start, end, stroke, StrokeCap.Round)
+        if (position.x > start.x) {
+            drawLine(TvListItemPalette.focusedSelectedContainer, start, position, stroke, StrokeCap.Round)
         }
-    )
+        if (radius > 0f) {
+            drawCircle(TvListItemPalette.focusedSelectedContainer.copy(alpha = 0.3f), radius * 1.8f, position)
+            drawCircle(TvListItemPalette.focusedContainer, radius, position)
+        }
+    }
 }

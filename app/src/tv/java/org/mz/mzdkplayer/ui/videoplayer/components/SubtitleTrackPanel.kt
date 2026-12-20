@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,7 +38,8 @@ import org.mz.mzdkplayer.player.core.MzBasicTrack
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
-import org.mz.mzdkplayer.ui.theme.myListItemCoverColor
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 
 @Composable
 fun SubtitleTrackPanel(
@@ -63,14 +63,14 @@ fun SubtitleTrackPanel(
             Text(
                 text = stringResource(R.string.ui_label_subtitle_tracks),
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = TvListItemPalette.content,
                 fontSize = 24.sp,
                 modifier = Modifier.weight(1f)
             )
 
             MyIconButton(
                 text = stringResource(R.string.ui_label_load_external_subtitles),
-                icon = R.drawable.baseline_search_24,
+                icon = R.drawable.player_search,
                 onClick = {
                     onLoadExternalSubtitle() // 直接调用回调，解耦到底层实现
                 }
@@ -83,7 +83,7 @@ fun SubtitleTrackPanel(
             if (lists.isEmpty()) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.ui_label_no_subtitle_tracks_in_file), fontWeight = FontWeight.Bold, color = Color.White, fontSize = 20.sp)
+                        Text(stringResource(R.string.ui_label_no_subtitle_tracks_in_file), fontWeight = FontWeight.Bold, color = TvListItemPalette.content, fontSize = 20.sp)
                     }
                 }
             } else {
@@ -118,14 +118,9 @@ fun SubtitleTrackPanel(
                             .let {
                                 if (index == selectedIndex) it.focusOnInitialVisibility(isVis) else it
                             },
-                        selected = false,
+                        selected = selectedIndex == index,
                         shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = Color.White.copy(alpha = 0.8f),
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = Color.Black
-                        ),
+                        colors = mySideListItemColor(),
                         headlineContent = {
                             if (track.id!="-1") {
                                 Text(
@@ -143,7 +138,7 @@ fun SubtitleTrackPanel(
                                 }
                         },
                         leadingContent = if (selectedIndex == index) {
-                            { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.ui_label_selected)) }
+                            { Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.ui_label_selected)) }
                         } else null,
                         onClick = {
                             onTrackSelected(track)

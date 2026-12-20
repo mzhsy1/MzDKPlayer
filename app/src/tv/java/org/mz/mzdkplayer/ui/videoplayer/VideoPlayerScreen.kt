@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +73,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
-
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.kuaishou.akdanmaku.DanmakuConfig
 import com.kuaishou.akdanmaku.ext.RETAINER_BILIBILI
@@ -116,7 +114,6 @@ import org.mz.mzdkplayer.data.datasource.SmbUtils
 import org.mz.mzdkplayer.common.SubtitleView
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.common.findActivity
-import org.mz.mzdkplayer.tool.Tools.toSafeInt
 import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.datasource.WebDavDataSource
@@ -137,22 +134,17 @@ import org.mz.mzdkplayer.ui.videoplayer.components.AkDanmakuPlayer
 import org.mz.mzdkplayer.ui.videoplayer.components.AudioTrackPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.DanmakuPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.IsoTitlePanel
+import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
+import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackReadout
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackClockIndicator
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackSpeedPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.SubtitleTrackPanel
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerControls
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerControlsIcon
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerMainFrame
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerMediaTitle
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerMediaTitleType
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerOverlay
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerOverlayLayer
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerPulse
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerPulseState
 import org.mz.mzdkplayer.ui.videoplayer.components.SEEK_HUD_LINGER_MS
 import org.mz.mzdkplayer.ui.videoplayer.components.SeekHoldState
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerSeekHud
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerSeeker
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerState
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerStatusLayer
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerTrackSelectionPanel
@@ -760,30 +752,17 @@ fun VideoPlayerScreen(
             currentCueGroup = { currentCueGroup },
             subtitleFontSize = settingsState.subFontSize,
             customSubtitleStyle = customSubtitleStyle,
-            subBottomPadding = settingsState.subBottomPadding,
+            // 只在控制栏展开时把文字字幕抬到进度条上方，保留用户设置的更大边距。
+            subBottomPadding = if (videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility) {
+                settingsState.subBottomPadding.coerceAtLeast(136f)
+            } else {
+                settingsState.subBottomPadding
+            },
             subBgColor = settingsState.subBgColor,
             forcePgsCenter = settingsState.forcePgsCenter,
             mDanmakuPlayer = mDanmakuPlayer
         )
 
-        // 实时网速显示
-        if (isPlaying && !settingsState.hideNetworkSpeed) {
-            NetworkSpeedIndicator(
-                modifier = Modifier
-                    .align(Alignment.TopEnd) // 右上角对齐
-                    .padding(16.dp) // 内边距
-            )
-        }
-        // 暂停时右上角换成当前时间：长时间暂停（去泡茶、接电话）回来能一眼看到几点了。
-        // 网速只在播放中显示，两者不会叠在一起；暂停后控制栏 6 秒收起，右上角的时间就一直在。
-        // 要求 READY：刚进播放页时还没准备好（IDLE / BUFFERING），那时冒一个时钟出来纯属闪眼睛
-        if (!isPlaying && playerStatus == VideoPlayerStatus.READY) {
-            PlaybackClockIndicator(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp)
-            )
-        }
         // 暂停时状态仍是 READY（VLC/Exo 都如此），必须结合 isPlayingFlow 才能显示成「暂停中」
         val statusChip = playerStatusChip(playerStatus, isPlayerPlaying)
 
@@ -800,6 +779,8 @@ fun VideoPlayerScreen(
                 mediaTitle = displayTitle,
                 mediaDateText = displayDateText,
                 statusChip = statusChip,
+                track = videoTracks.firstOrNull { it.isSelected },
+                playbackSpeed = playbackSpeed,
                 hasPreviousVideo = hasPreviousVideo,
                 hasNextVideo = hasNextVideo,
                 // 按钮点完顺手续一下控制栏的自动隐藏计时：否则点一下就得看着它消失
@@ -816,15 +797,17 @@ fun VideoPlayerScreen(
                     playAdjacentVideo(1)
                 }
             )
+
+            // 右上角随设置面板一起避让，避免透过半透明面板看到时钟或网速。
+            val readout = Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = PlaybackInset)
+            if (isPlaying && !settingsState.hideNetworkSpeed) {
+                NetworkSpeedIndicator(readout)
+            } else if (!isPlaying && playerStatus == VideoPlayerStatus.READY) {
+                PlaybackClockIndicator(readout)
+            }
         }
 
-        // 长按快进/快退的 HUD：告诉用户一共跳了多少、跳到哪儿了。
-        //
-        // 位置只能选底部：
-        // - 正中央偏上是「正在缓冲」的菊花（`VideoPlayerStatusLayer` 的 LoadingScreen 定在
-        //   `Alignment.Center` + `offset(-68.dp)`），长按 seek 必然触发缓冲，放上面会压成一团；
-        // - 与控制栏**互斥**：控制栏可见时进度条本身就在实时跟着定位，再叠一个 HUD 就是两套 seek
-        //   提示一起糊在屏幕上（用户反馈的「UI 重叠」）；控制栏收起时底部空着，HUD 才接管提示。
+        // 控制栏已显示目标位置时不再叠加长按快进/快退提示。
         if (!videoPlayerViewModel.atpVisibility && !videoPlayerState.controlsVisible) {
             VideoPlayerSeekHud(
                 state = seekHold,
@@ -844,8 +827,8 @@ fun VideoPlayerScreen(
         AnimatedVisibility(
             visible = showHistoryTip,
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 40.dp, bottom = 150.dp) // 避开进度条位置
+                .align(Alignment.TopStart)
+                .padding(start = PlaybackInset, top = 112.dp)
         ) {
             Button(
                 modifier = Modifier.focusRequester(reRequester),
@@ -853,20 +836,21 @@ fun VideoPlayerScreen(
                     player.seekTo(0L)
                     reRequester.freeFocus()
                     showHistoryTip = false
-
                 },
+                scale = ButtonDefaults.scale(focusedScale = 1.02f),
                 colors = myIconButtonColor()
             ) {
-                val minutes = (historySeekPos / 1000 / 60).toString().padStart(2, '0').toSafeInt(0)
-                val seconds = (historySeekPos / 1000 % 60).toString().padStart(2, '0').toSafeInt(0)
+                Icon(painterResource(R.drawable.player_history), contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                val minutes = historySeekPos / 60_000
+                val seconds = historySeekPos / 1000 % 60
                 Text(
                     text = stringResource(
                         id = R.string.ui_label_resume_from_time,
                         minutes,
                         seconds
                     ),
-                    fontSize = 14.sp,
-                     // 建议给提示语加点透明度，更符合电视端审美
+                    fontSize = 14.sp
                 )
             }
         }
@@ -974,21 +958,7 @@ private fun NetworkSpeedIndicator(modifier: Modifier = Modifier) {
         } $mbps"
     }
 
-    // 绘制包含网速文本的 Box
-    Box(
-        modifier = modifier
-            .background(
-                Color.Black.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(4.dp)
-            ) // 半透明黑色背景和圆角
-            .padding(horizontal = 8.dp, vertical = 4.dp) // 内边距
-    ) {
-        Text(
-            text = speedText, // 显示的文本
-            color = Color.White, // 文本颜色
-            fontSize = 14.sp // 字体大小
-        )
-    }
+    PlaybackReadout(speedText, R.drawable.player_download, modifier)
 }
 
 /**

@@ -9,14 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +26,8 @@ import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.common.focusOnInitialVisibility
+import org.mz.mzdkplayer.ui.theme.TvListItemPalette
+import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 
 @Composable
 fun PlaybackSpeedPanel(
@@ -42,7 +43,7 @@ fun PlaybackSpeedPanel(
         Text(
             text = stringResource(R.string.ui_label_speed),
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = TvListItemPalette.content,
             fontSize = 24.sp,
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
         )
@@ -58,7 +59,7 @@ fun PlaybackSpeedPanel(
                 ) {
                     Text(
                         text = stringResource(R.string.ui_label_speed_passthrough_locked),
-                        color = Color.Yellow,
+                        color = TvListItemPalette.focusedSelectedContainer,
                         fontSize = 14.sp
                     )
                 }
@@ -74,19 +75,14 @@ fun PlaybackSpeedPanel(
                     .let {
                         if (isSelected) it.focusOnInitialVisibility(isVis) else it
                     },
-                selected = false,
+                selected = isSelected,
                 shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = Color.White.copy(alpha = 0.8f),
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black
-                ),
+                colors = mySideListItemColor(),
                 headlineContent = {
-                    Text("${speed}x")
+                    Text("$speed×")
                 },
                 leadingContent = if (isSelected) {
-                    { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.ui_label_checked)) }
+                    { Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.ui_label_checked)) }
                 } else null,
                 onClick = {
                     onSpeedSelected(speed)
