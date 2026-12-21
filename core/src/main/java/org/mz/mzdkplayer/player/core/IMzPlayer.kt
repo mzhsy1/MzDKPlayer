@@ -3,7 +3,6 @@ package org.mz.mzdkplayer.player.core
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
-import org.mz.mzdkplayer.tool.SubtitleScanner
 import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
 
 interface IMzPlayer {
@@ -90,21 +89,6 @@ interface IMzPlayer {
      * 当前字幕时间轴偏移（毫秒），供播放页浮层显示
      */
     val subtitleDelayMs: StateFlow<Int>
-}
-
-/**
- * 协程版自动加载同名字幕：
- * 1. 在 IO 线程扫描视频所在目录（本地 + SMB/NFS/FTP/WebDAV/HTTP），找出与视频同名的字幕文件；
- * 2. 找到后切回主线程交给播放器加载；
- * 3. 返回实际找到的字幕条数（未找到返回 0，调用方据此决定是否提示）。
- */
-suspend fun autoLoadSameNameSubtitles(videoUri: String, dataSourceType: String, player: IMzPlayer): Int {
-    val found = SubtitleScanner.scan(videoUri, dataSourceType)
-
-    if (found.isNotEmpty()) {
-        player.addExternalSubtitles(found)
-    }
-    return found.size
 }
 
 // 1. 在 IMzPlayer.kt 文件中增加一个新的数据类

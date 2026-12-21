@@ -86,7 +86,6 @@ import org.mz.mzdkplayer.di.RepositoryProvider
 
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.player.core.MzIsoTitle
-import org.mz.mzdkplayer.player.core.autoLoadSameNameSubtitles
 import org.mz.mzdkplayer.player.exo.MzExoPlayer
 import org.mz.mzdkplayer.player.vlc.MzVlcPlayer
 import org.mz.mzdkplayer.data.datasource.FtpDataSource
@@ -115,7 +114,9 @@ import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
 import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
 import org.mz.mzdkplayer.ui.common.playerStatusChip
+import org.mz.mzdkplayer.ui.common.manualLoadAction
 import org.mz.mzdkplayer.ui.common.rememberDanmakuPlayer
+import org.mz.mzdkplayer.ui.common.rememberSubtitleLoader
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.theme.myIconButtonColor
 import org.mz.mzdkplayer.ui.videoplayer.components.AudioTrackPanel
@@ -400,8 +401,7 @@ fun VideoPlayerScreen(
 
     // 👇 新增：标记是否是首次加载
     var isFirstLoad by remember { mutableStateOf(true) }
-    // 自动加载同名字幕：只尝试一次，避免播放器重载导致重复触发
-    var autoSubtitleAttempted by remember { mutableStateOf(false) }
+    val subtitleLoader = rememberSubtitleLoader(player, mediaUri, dataSourceType)
     val videoTracks by player.videoTracks.collectAsState()
     val audioTracks by player.audioTracks.collectAsState()
 
@@ -533,15 +533,14 @@ fun VideoPlayerScreen(
     )
 
     // 监听准备就绪状态：按顺序处理自动加载字幕和历史进度跳转，避免两者冲突
-    LaunchedEffect(playerStatus) {
+    LaunchedEffect(player, playerStatus) {
         if (playerStatus == VideoPlayerStatus.READY) {
             isFirstLoad = false
             videoPlayerViewModel.updatePlayerStatus(VideoPlayerStatus.READY)
 
             // 1. 优先尝试自动加载同名字幕
-            if (!autoSubtitleAttempted && settingsState.autoLoadSubtitle) {
-                autoSubtitleAttempted = true
-                val count = autoLoadSameNameSubtitles(mediaUri, dataSourceType, player)
+            if (settingsState.autoLoadSubtitle) {
+                val count = subtitleLoader.load(automatic = true)
                 if (count > 0) {
                     showToast(context, context.getString(R.string.ui_label_auto_subtitle_found, count))
                 }
@@ -808,6 +807,7 @@ fun VideoPlayerScreen(
             mediaUri = mediaUri,
             useVlc = useVlc,
             onHideControls = { videoPlayerState.hideControls() },
+            onLoadExternalSubtitle = subtitleLoader.manualLoadAction { showToast(context, it) },
             onVideoSelected = onSwitchVideo
         )
 

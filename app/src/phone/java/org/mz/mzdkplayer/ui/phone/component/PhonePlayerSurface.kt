@@ -69,7 +69,7 @@ internal fun PhonePlayerSurface(
                 .onSizeChanged { surfaceSizePx = it }
         )
 
-        if (showCustomSubtitle && !useVlc) {
+        if (showCustomSubtitle && (!useVlc || cueGroup != null)) {
             SubtitleView(
                 cueGroup = cueGroup,
                 subtitleFontSize = subtitleFontSize,

@@ -84,6 +84,7 @@ import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.logic.PhonePlayerLogic
 import org.mz.mzdkplayer.tool.logic.SubtitleOffsetLogic
 import org.mz.mzdkplayer.ui.common.VIDEO_FINISH_ACTION_COUNT
+import org.mz.mzdkplayer.ui.common.audioTrackLabels
 import org.mz.mzdkplayer.ui.common.formatAspectRatio
 import org.mz.mzdkplayer.ui.common.formatVideoFinishAction
 import org.mz.mzdkplayer.ui.phone.PhoneIcons
@@ -385,35 +386,21 @@ private fun AudioTrackPanel(
     onBack: () -> Unit,
     onSelect: (MzBasicTrack) -> Unit,
 ) {
+    val labels = audioTrackLabels(tracks)
     PanelScaffold(title = stringResource(R.string.ui_label_audio_track), onBack = onBack) {
         if (tracks.isEmpty()) {
             item { EmptyEntry(stringResource(R.string.ui_label_no_audio_tracks_in_file)) }
             return@PanelScaffold
         }
-        itemsIndexed(tracks, key = { _, track -> "a-${track.id}" }) { _, track ->
+        itemsIndexed(tracks, key = { _, track -> "a-${track.id}" }) { index, track ->
+            val label = labels[index]
             PlayerPanelItem(
                 selected = track.isSelected,
                 onClick = { onSelect(track) },
-                supporting = {
-                    Text(
-                        // 「几声道 · 什么格式 · 采样率」与电视端共用同一条文案
-                        text = stringResource(
-                            R.string.ui_label_audio_track_details,
-                            track.channelCount,
-                            Tools.inferAudioFormatType(track.mimeType),
-                            String.format(
-                                Locale.getDefault(),
-                                "%.1f kHz",
-                                track.sampleRate / 1000.0,
-                            ),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                supporting = if (label.details.isEmpty()) null else {
+                    { Text(label.details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 },
-                headline = {
-                    Text("${Tools.getFullLanguageName(track.language)} ${track.bitrate / 1000}Kbps")
-                },
+                headline = { Text(label.headline) },
             )
         }
     }
@@ -456,7 +443,9 @@ private fun SubtitleTrackPanel(
             val language = Tools.getFullLanguageName(track.language)
             val headline = when {
                 isOff -> stringResource(R.string.ui_label_subtitle_off)
-                isExternal -> "$language $externalMark $cleanedLabel"
+                isExternal -> listOfNotNull(
+                    language.takeIf { track.language.isNotBlank() }, externalMark, cleanedLabel,
+                ).joinToString(" ")
                 cleanedLabel.isNotEmpty() -> "$language $cleanedLabel"
                 else -> "$language $languageSubtitles"
             }

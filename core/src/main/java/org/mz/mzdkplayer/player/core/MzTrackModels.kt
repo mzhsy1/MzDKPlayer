@@ -22,7 +22,7 @@ data class MzBasicTrack(
     val isSelected: Boolean,
     val language: String = "",
     val mimeType: String = "",     // 用于 codecs，比如 "application/x-subrip" 或 "audio/ac3"
-    val channelCount: Int = 2,     // 音频声道数
+    val channelCount: Int = 0,     // 音频声道数，未知时不假定为双声道
     val sampleRate: Int = 0,       // 音频采样率
     val bitrate: Int = 0,          // 音频比特率
     val rawData: Any? = null       // 保留底层原始对象引用

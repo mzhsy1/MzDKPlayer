@@ -2,6 +2,7 @@ package org.mz.mzdkplayer.ui.phone.screen
 
 import android.content.pm.ActivityInfo
 import android.net.TrafficStats
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -67,7 +68,6 @@ import org.mz.mzdkplayer.data.model.MediaHistoryRecord
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.player.core.IMzPlayer
-import org.mz.mzdkplayer.player.core.autoLoadSameNameSubtitles
 import org.mz.mzdkplayer.player.exo.MzExoPlayer
 import org.mz.mzdkplayer.player.vlc.MzVlcPlayer
 import org.mz.mzdkplayer.tool.FileTimeResolver
@@ -75,7 +75,9 @@ import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.logic.PhonePlayerLogic
 import org.mz.mzdkplayer.tool.logic.PhoneSettingsLogic
 import org.mz.mzdkplayer.tool.logic.PlayerMediaText
+import org.mz.mzdkplayer.ui.common.manualLoadAction
 import org.mz.mzdkplayer.ui.common.rememberDanmakuPlayer
+import org.mz.mzdkplayer.ui.common.rememberSubtitleLoader
 import org.mz.mzdkplayer.ui.phone.component.PhoneLongPressSpeedOverlay
 import org.mz.mzdkplayer.ui.phone.component.PhonePlayerBanner
 import org.mz.mzdkplayer.ui.phone.component.PhonePlayerControls
@@ -187,7 +189,7 @@ fun PhonePlayerScreen(
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isFirstLoad by remember { mutableStateOf(true) }
-    var cueGroup by remember { mutableStateOf<CueGroup?>(null) }
+    var cueGroup by remember(player) { mutableStateOf<CueGroup?>(null) }
     var fileTimeMillis by remember { mutableLongStateOf(0L) }
 
     val isPlaying by player.isPlayingFlow.collectAsState()
@@ -221,7 +223,10 @@ fun PhonePlayerScreen(
     var resumeTipVisible by remember { mutableStateOf(false) }
     var resumePositionMs by remember { mutableLongStateOf(0L) }
     var hasResumed by remember { mutableStateOf(false) }
-    var hasAutoLoadedSubtitle by remember { mutableStateOf(false) }
+    val subtitleLoader = rememberSubtitleLoader(player, mediaUri, dataSourceType)
+    val loadExternalSubtitles = subtitleLoader.manualLoadAction {
+        Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+    }
 
     val showControls: () -> Unit = {
         controlsVisible = true
@@ -399,15 +404,12 @@ fun PhonePlayerScreen(
     }
 
     // 播放状态 → 首帧加载标记；就绪后按顺序做「自动字幕 → 历史跳转」
-    LaunchedEffect(playerStatus) {
+    LaunchedEffect(player, playerStatus) {
         if (playerStatus == VideoPlayerStatus.READY) {
             isFirstLoad = false
 
-            if (!hasAutoLoadedSubtitle && settingsState.autoLoadSubtitle) {
-                hasAutoLoadedSubtitle = true
-                val count = runCatching {
-                    autoLoadSameNameSubtitles(mediaUri, dataSourceType, player)
-                }.getOrDefault(0)
+            if (settingsState.autoLoadSubtitle) {
+                val count = subtitleLoader.load(automatic = true)
                 if (count > 0) {
                     transientMessage = context.getString(R.string.ui_label_auto_subtitle_found, count)
                 }
@@ -724,9 +726,7 @@ fun PhonePlayerScreen(
                 onShowCustomSubtitleChange = {
                     videoPlayerViewModel.isCusSubtitleViewVis = it
                 },
-                onLoadExternalSubtitles = {
-                    loadExternalSubtitles(mediaUri, player)
-                },
+                onLoadExternalSubtitles = loadExternalSubtitles,
                 onVideoSelected = { item ->
                     panel = null
                     onPlayOther(item)
@@ -755,22 +755,6 @@ private fun PlayerControlsTransition(
     ) {
         content()
     }
-}
-
-/**
- * 同步加载同名的四个候选外挂字幕（ass / srt / ssa / vtt）。
- *
- * 与电视端的「加载外部字幕」是同一套候选与同一份 `[外部加载]` 标记口径：
- * 面板靠这个标记把外挂字幕与内嵌轨道区分开。
- */
-private fun loadExternalSubtitles(mediaUri: String, player: IMzPlayer) {
-    val lastDot = mediaUri.lastIndexOf('.')
-    if (lastDot <= 0) return
-    val basePath = mediaUri.substring(0, lastDot)
-    val subtitles = listOf("ass", "srt", "ssa", "vtt").map { extension ->
-        Tools.encodeUrlForPlayer("$basePath.$extension") to "[外部加载]$extension"
-    }
-    player.addExternalSubtitles(subtitles)
 }
 
 /**

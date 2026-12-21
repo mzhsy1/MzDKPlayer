@@ -474,7 +474,9 @@
     <string name="ui_label_buffering_now">Buffering</string>
     <string name="ui_label_loading_do_not_operate">Loading in progress, Do not operate</string>
     <string name="ui_label_no_audio_tracks_in_file">No audio tracks in this file</string>
-    <string name="ui_label_audio_track_details">%1$d Channels · %2$s · %3$s</string>
+    <string name="ui_label_audio_track_number">Track %1$d</string>
+    <string name="ui_label_audio_channels">%1$d ch</string>
+    <string name="ui_label_audio_off">Audio Off</string>
     <string name="ui_label_selected">Selected</string>
     <string name="ui_label_format_icon">Format Icon</string>
     <string name="ui_label_externally_loaded_file">Externally Loaded fileName</string>
@@ -528,7 +530,10 @@
     <string name="ui_label_no_poster">No Poster</string>
     <string name="ui_label_subtitle_off">Turn off Subtitles</string>
     <string name="ui_label_subtitle_file_not_found_hint">(External)</string>
-    <string name="ui_label_auto_subtitle_found">Auto-loaded %1$d subtitle(s) with the same name</string>
+    <string name="ui_label_auto_subtitle_found">Found %1$d matching subtitle file(s)</string>
+    <string name="ui_label_new_subtitles_found">Found %1$d new subtitle file(s)</string>
+    <string name="ui_label_no_new_subtitles">No new matching subtitles found</string>
+    <string name="ui_label_try_subtitle_links">Trying direct links to matching subtitles</string>
 
     <string name="ui_label_author">Author</string>
     <string name="ui_label_github">GitHub Project</string>

@@ -48,7 +48,7 @@ fun BoxScope.VideoPlayerViewLayer(
         .onSizeChanged { videoSizePx = it })
 
     // 自定义字幕层
-    if (isCusSubtitleViewVis && !useVlc) {
+    if (isCusSubtitleViewVis && (!useVlc || currentCueGroup() != null)) {
         VideoPlayerSubtitleLayer(
             player = player,
             currentCueGroup = currentCueGroup,

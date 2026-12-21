@@ -447,7 +447,9 @@
     <string name="ui_label_buffering_now">バッファリング中</string>
     <string name="ui_label_loading_do_not_operate">読み込み中、操作しないでください</string>
     <string name="ui_label_no_audio_tracks_in_file">このファイルにオーディオトラックはありません</string>
-    <string name="ui_label_audio_track_details">%1$d チャンネル · %2$s · %3$s</string>
+    <string name="ui_label_audio_track_number">トラック %1$d</string>
+    <string name="ui_label_audio_channels">%1$d チャンネル</string>
+    <string name="ui_label_audio_off">音声をオフにする</string>
     <string name="ui_label_selected">選択済み</string>
     <string name="ui_label_format_icon">形式アイコン</string>
     <string name="ui_label_externally_loaded_file">[外部読み込み] fileName</string>
@@ -550,7 +552,10 @@
     <string name="ui_label_recently_added">最近追加された項目</string>
     <string name="ui_label_recently_visited">最近アクセスした項目</string>
     <string name="ui_label_play_season_episode_short">S%1$d E%2$d を再生</string>
-    <string name="ui_label_auto_subtitle_found">同名の字幕を %1$d 件自動読み込みしました</string>
+    <string name="ui_label_auto_subtitle_found">同名の字幕が %1$d 件見つかりました</string>
+    <string name="ui_label_new_subtitles_found">新しい字幕が %1$d 件見つかりました</string>
+    <string name="ui_label_no_new_subtitles">新しい同名の字幕は見つかりませんでした</string>
+    <string name="ui_label_try_subtitle_links">同名の字幕の直接リンクを確認しています</string>
 
     <string name="setting_subtitle_delay">字幕タイミング（+ 遅らせる / − 早める）</string>
     <string name="setting_remember_playback_pref">再生設定を記憶</string>

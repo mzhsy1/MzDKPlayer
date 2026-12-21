@@ -464,7 +464,9 @@
     <string name="ui_label_buffering_now">正在緩衝</string>
     <string name="ui_label_loading_do_not_operate">正在載入中，請勿操作</string>
     <string name="ui_label_no_audio_tracks_in_file">該檔案無音訊軌道</string>
-    <string name="ui_label_audio_track_details">%1$d 聲道 · %2$s · %3$s</string>
+    <string name="ui_label_audio_track_number">音軌 %1$d</string>
+    <string name="ui_label_audio_channels">%1$d 聲道</string>
+    <string name="ui_label_audio_off">關閉音訊</string>
     <string name="ui_label_selected">已選擇</string>
     <string name="ui_label_format_icon">格式圖示</string>
     <string name="ui_label_externally_loaded_file">[外部載入] fileName</string>
@@ -517,7 +519,10 @@
     <string name="ui_label_no_poster">無海報</string>
     <string name="ui_label_subtitle_off">關閉字幕</string>
     <string name="ui_label_subtitle_file_not_found_hint">(外掛字幕)</string>
-    <string name="ui_label_auto_subtitle_found">已自動載入 %1$d 條同名字幕</string>
+    <string name="ui_label_auto_subtitle_found">找到 %1$d 條同名字幕</string>
+    <string name="ui_label_new_subtitles_found">找到 %1$d 條新字幕</string>
+    <string name="ui_label_no_new_subtitles">未找到新的同名字幕</string>
+    <string name="ui_label_try_subtitle_links">正在嘗試同名字幕直連</string>
     <string name="ui_label_author">作者</string>
     <string name="ui_label_github">GitHub 專案地址</string>
     <string name="ui_label_gitee">Gitee 專案地址</string>

@@ -21,6 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 
 import kotlinx.coroutines.Dispatchers
 
@@ -38,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 
 import kotlinx.coroutines.cancel
 
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 
 import org.mz.mzdkplayer.player.core.IMzPlayer
@@ -101,7 +106,7 @@ class MzVlcPlayer(
 
     private val mediaUri: String,
 
-    dataSourceType: String,
+    private val dataSourceType: String,
 
 // 如果需要，可以把语言偏好也传进来
 
@@ -134,6 +139,7 @@ class MzVlcPlayer(
 // 0. 字幕字体：优先用户在设置里挑的第三方字体，否则用内置的得意黑。
 //    精简版 aar 的字幕字体补丁支持直接传字体文件的绝对路径（以前只能传字体族名）。
 
+    private val m2tsFileName = mediaUri.toUri().lastPathSegment?.takeIf { it.endsWith(".m2ts", true) }
     private val subtitleSettings = settingsViewModel.uiState.value
     private val subtitleFontFile = Tools.resolveSubtitleFont(context, subtitleSettings.subFontPath)
 
@@ -204,7 +210,8 @@ class MzVlcPlayer(
         add("--freetype-background-color=$backgroundRgb")
         add("--freetype-background-opacity=$backgroundOpacity")
 
-        if (subtitleSettings.autoLoadSubtitle) {
+        // M2TS 的外挂字幕由应用统一扫描，避免 VLC 自行挂载字幕时切走当前 TS 节目。
+        if (subtitleSettings.autoLoadSubtitle && m2tsFileName == null) {
             add("--sub-autodetect-file")
             add("--sub-autodetect-fuzzy=2")
         } else {
@@ -245,13 +252,19 @@ class MzVlcPlayer(
      */
     private val playerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private var durationProbe: Job? = null
+    private var m2tsDurationMs = 0L
+    private var pendingSeekMs: Long? = null
+
     /** release() 之后置 true；此后任何事件回调都不再访问 native 对象 */
     @Volatile
     private var released = false
 
 
 
-    private var lastSubtitleCount = 0
+    private val externalTextTracks = linkedMapOf<String, MzBasicTrack>()
+    private var selectedTextId: String? = null
+    private var textJob: Job? = null
 
 
 
@@ -321,7 +334,7 @@ class MzVlcPlayer(
 
     override var onError: ((String) -> Unit)? = null
     override var onPlaybackEnded: (() -> Unit)? = null
-    override var onCuesChanged: ((Any) -> Unit)? = null // VLC 不需要，留空
+    override var onCuesChanged: ((Any) -> Unit)? = null
 
 
 
@@ -447,25 +460,23 @@ class MzVlcPlayer(
 
     override val videoHeight: Int get() = _videoHeight
 
+    private fun onReady() {
+        // Playing 和 Buffering(100%) 都可能先到，必须在界面恢复历史进度前启动探测。
+        probeM2tsDuration()
+        _isPlayingFlow.value = true
+        _playerStatus.value = VideoPlayerStatus.READY
+    }
+
     private fun setupEventListener() {
 
         mediaPlayer.setEventListener { event ->
+            if (released) return@setEventListener
 
             when (event.type) {
 
                 MediaPlayer.Event.Playing -> {
 
-                    _isPlayingFlow.value = true
-
-                    _playerStatus.value = VideoPlayerStatus.READY
-
-// CoroutineScope(Dispatchers.Main).launch {
-
-// delay(1000)
-
-// updateTracks()
-
-// }
+                    onReady()
 
                     updateTracks() // 播放开始后刷新轨道信息
 
@@ -505,13 +516,11 @@ class MzVlcPlayer(
 
                     if (event.buffering == 100f) {
 
-                        _isPlayingFlow.value = true // 缓冲开始，视为停止播放
-
-                        _playerStatus.value = VideoPlayerStatus.READY
+                        onReady()
 
                     } else {
 
-                        _isPlayingFlow.value = false // 缓冲结束
+                        _isPlayingFlow.value = false
 
                         _playerStatus.value = VideoPlayerStatus.BUFFERING
 
@@ -673,16 +682,13 @@ class MzVlcPlayer(
 // 2. 🎧 音频轨道
 
         val audioDescriptions = mediaPlayer.audioTracks ?: emptyArray()
+        val audioMetadata = vlcAudioMetadataByTrackId(
+            mediaUri, audioDescriptions.map { it.id }, trackMetadataMap,
+        ) { it is IMedia.AudioTrack }
 
         _audioTracks.value = audioDescriptions.mapIndexed { index, desc ->
 
-            val meta = trackMetadataMap[desc.id] as? IMedia.AudioTrack
-
-            val isDisableTrack = desc.id == -1
-
-            val displayName = if (isDisableTrack) "关闭音频" else (desc.name ?: "音轨 $index")
-
-
+            val meta = audioMetadata[desc.id] as? IMedia.AudioTrack
 
             MzBasicTrack(
 
@@ -694,13 +700,13 @@ class MzVlcPlayer(
 
                 channelCount = meta?.channels ?: 0,
 
-                mimeType = meta?.codec ?: "",
+                mimeType = meta?.codec?.takeIf { it.isNotBlank() } ?: meta?.originalCodec.orEmpty(),
 
                 sampleRate = meta?.rate ?: 0,
 
                 bitrate = meta?.bitrate ?: 0,
 
-                name = displayName,
+                name = meta?.description?.takeIf { it.isNotBlank() } ?: desc.name.orEmpty(),
 
                 isSelected = desc.id == mediaPlayer.audioTrack,
 
@@ -716,7 +722,7 @@ class MzVlcPlayer(
 
         val spuDescriptions = mediaPlayer.spuTracks ?: emptyArray()
 
-        _subtitleTracks.value = spuDescriptions.mapIndexed { index, desc ->
+        val nativeSubtitles = spuDescriptions.mapIndexed { index, desc ->
 
             val meta = trackMetadataMap[desc.id] as? IMedia.SubtitleTrack
 
@@ -747,6 +753,8 @@ class MzVlcPlayer(
         }
 
 
+
+        _subtitleTracks.value = M2tsTextSubtitles.merge(nativeSubtitles, externalTextTracks.values, selectedTextId)
 
 // 4. 📺 视频轨道
 
@@ -834,7 +842,36 @@ class MzVlcPlayer(
 
     override val currentPosition: Long get() = if (released) 0L else mediaPlayer.time
 
-    override val duration: Long get() = if (released) 0L else mediaPlayer.length
+    override val duration: Long
+        get() {
+            if (released) return 0L
+            val length = mediaPlayer.length
+            return if (length <= 0 && m2tsDurationMs > 0) m2tsDurationMs else length
+        }
+
+    private fun probeM2tsDuration() {
+        if (m2tsFileName == null || durationProbe != null || mediaPlayer.length > 0) return
+        val uri = mediaUri.toUri()
+        if (!uri.scheme.equals("smb", true)) return
+
+        durationProbe = playerScope.launch {
+            val estimate = try {
+                withTimeoutOrNull(8_000L) {
+                    runInterruptible(Dispatchers.IO) { M2tsDuration.readSmb(uri) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("MzVlcPlayer", "无法读取 M2TS 时长：${e.javaClass.simpleName}")
+                null
+            }
+            if (released) return@launch
+            m2tsDurationMs = estimate ?: 0L
+            // READY 后可能立即请求恢复历史位置，只执行探测期间的最后一次请求。
+            pendingSeekMs?.let { applySeek(it) }
+            pendingSeekMs = null
+        }
+    }
 
 
 
@@ -842,11 +879,28 @@ class MzVlcPlayer(
 
     override fun pause() { mediaPlayer.pause() }
 
-    override fun seekTo(positionMs: Long) { mediaPlayer.time = positionMs }
+    override fun seekTo(positionMs: Long) {
+        if (released) return
+        if (durationProbe?.isActive == true && mediaPlayer.length <= 0) {
+            pendingSeekMs = positionMs
+            return
+        }
+        pendingSeekMs = null
+        applySeek(positionMs)
+    }
 
-    override fun seekForward(ms: Long) { mediaPlayer.time = currentPosition + ms }
+    private fun applySeek(positionMs: Long) {
+        // SMB 上 VLC 的 TS 解复用器可能没有时长，此时按时间跳转无效，但可按文件比例定位。
+        if (m2tsDurationMs > 0 && mediaPlayer.length <= 0 && mediaPlayer.isSeekable) {
+            mediaPlayer.position = (positionMs.toDouble() / m2tsDurationMs).coerceIn(0.0, 1.0).toFloat()
+        } else {
+            mediaPlayer.time = positionMs
+        }
+    }
 
-    override fun seekBack(ms: Long) { mediaPlayer.time = currentPosition - ms }
+    override fun seekForward(ms: Long) = seekTo(currentPosition + ms)
+
+    override fun seekBack(ms: Long) = seekTo(currentPosition - ms)
 
 
 
@@ -872,13 +926,42 @@ class MzVlcPlayer(
 
 
     override fun selectSubtitleTrack(track: MzBasicTrack) {
-
-        mediaPlayer.spuTrack = track.rawData as? Int ?: -1
-
-        updateTracks()
-
+        if (released) return
+        applySubtitleTrack(track)
         rememberTrackSelection { it.copy(subtitle = PlaybackTrackRef(track.id, track.index)) }
+    }
 
+    private fun applySubtitleTrack(track: MzBasicTrack) {
+        textJob?.cancel()
+        textJob = null
+        if (selectedTextId != null) onCuesChanged?.invoke(CueGroup.EMPTY_TIME_ZERO)
+        selectedTextId = null
+
+        val external = externalTextTracks[track.id]
+        if (external != null) {
+            if (mediaPlayer.spuTrack != -1) mediaPlayer.spuTrack = -1
+            selectedTextId = track.id
+            textJob = playerScope.launch {
+                try {
+                    M2tsTextSubtitles.display(
+                        external, dataSourceType,
+                        positionMs = { currentPosition - _subtitleDelayMs.value },
+                        emit = { onCuesChanged?.invoke(it) },
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (released || selectedTextId != track.id) return@launch
+                    selectedTextId = null
+                    updateTracks()
+                    Log.w("MzVlcPlayer", "外挂字幕读取失败：${e.javaClass.simpleName}")
+                    MzToastManager.show("无法读取外挂字幕")
+                }
+            }
+        } else {
+            mediaPlayer.spuTrack = track.rawData as? Int ?: -1
+        }
+        updateTracks()
     }
 
     override fun setSubtitleDelay(ms: Int) {
@@ -923,6 +1006,8 @@ class MzVlcPlayer(
 
         if (audioIndex >= 0) selectAudioTrack(_audioTracks.value[audioIndex])
 
+        // 外挂文本轨道要等目录扫描完成后再按文件名恢复，不能套用同序号的内嵌轨道。
+        if (saved.subtitle?.id?.startsWith("external:") == true) return
         val subtitleIndex = PlaybackPreferenceLogic.selectIndex(
             _subtitleTracks.value.map { PlaybackTrackRef(it.id, it.index) },
             saved.subtitle
@@ -1045,33 +1130,30 @@ class MzVlcPlayer(
 
 
     override fun addExternalSubtitles(subtitles: List<Pair<String, String>>) {
-
         if (released) return
-
-        val media = runCatching { mediaPlayer.media }.getOrNull() ?: return
-
-
-
-        lastSubtitleCount = media.trackCount // ⭐️记录之前数量（或只数 Text 轨）
-
-        subtitles.forEach { (uri, _) ->
-
-// 对字幕路径也进行编码，防止包含空格或中文导致加载失败
-
-            val encodedSubUri = Tools.encodeUrlForPlayer(uri)
-
-// true 表示优先选中最后添加的那个
-
-            mediaPlayer.addSlave(IMedia.Slave.Type.Subtitle, encodedSubUri.toUri(), true)
-
-
-
+        if (m2tsFileName != null) {
+            val added = subtitles.mapNotNull { (uri, name) ->
+                M2tsTextSubtitles.track(m2tsFileName, uri, name)
+            }
+            if (added.isNotEmpty()) {
+                added.forEach { externalTextTracks[it.id] = it }
+                updateTracks()
+                // 手动扫描补入新的语言时，不打断已经选中的字幕。
+                if (selectedTextId != null) return
+                val savedId = if (SettingsRepository.rememberPlaybackPreference) {
+                    PlaybackPreferenceRepository.load(mediaUri)?.subtitle?.id
+                } else null
+                val preferred = _subtitleTracks.value.firstOrNull { it.id == savedId }
+                    ?: added.lastOrNull { it.language.substringBefore('-').equals(preferredTextLang, true) }
+                    ?: added.last()
+                applySubtitleTrack(preferred)
+                return
+            }
         }
-
-        MzToastManager.show("加载外部字幕中...")
-
-
-
+        subtitles.forEach { (uri, _) ->
+            val encodedSubUri = Tools.encodeUrlForPlayer(uri)
+            mediaPlayer.addSlave(IMedia.Slave.Type.Subtitle, encodedSubUri.toUri(), true)
+        }
     }
 
     companion object {

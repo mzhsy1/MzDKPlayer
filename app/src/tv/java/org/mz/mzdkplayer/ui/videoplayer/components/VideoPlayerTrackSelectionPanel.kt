@@ -254,6 +254,7 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
     mediaUri: String,
     useVlc: Boolean,
     onHideControls: () -> Unit,
+    onLoadExternalSubtitle: () -> Unit,
     onVideoSelected: (VideoItem) -> Unit
 ) {
     AnimatedVisibility(
@@ -347,19 +348,7 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
                     onTrackSelected = { track ->
                         player.selectSubtitleTrack(track)
                     },
-                    onLoadExternalSubtitle = {
-                        val lastDotIndex = mediaUri.lastIndexOf('.')
-                        if (lastDotIndex > 0) {
-                            val basePath = mediaUri.substring(0, lastDotIndex)
-                            val extensions = listOf("ass", "srt", "ssa", "vtt")
-                            val subList = extensions.map { ext ->
-                                val rawSubtitleUrl = "$basePath.$ext"
-                                val safeSubtitleUrl = Tools.encodeUrlForPlayer(rawSubtitleUrl)
-                                safeSubtitleUrl to "[外部加载]$ext"
-                            }
-                            player.addExternalSubtitles(subList)
-                        }
-                    }
+                    onLoadExternalSubtitle = onLoadExternalSubtitle
                 )
             }
 

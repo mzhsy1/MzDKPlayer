@@ -481,7 +481,9 @@
     <string name="ui_label_buffering_now">正在缓冲</string>
     <string name="ui_label_loading_do_not_operate">正在加载中 请勿操作</string>
     <string name="ui_label_no_audio_tracks_in_file">该文件无音频轨道</string>
-    <string name="ui_label_audio_track_details">%1$d 声道 · %2$s · %3$s</string>
+    <string name="ui_label_audio_track_number">音轨 %1$d</string>
+    <string name="ui_label_audio_channels">%1$d 声道</string>
+    <string name="ui_label_audio_off">关闭音频</string>
     <string name="ui_label_selected">已选择</string>
     <string name="ui_label_format_icon">格式图标</string>
     <string name="ui_label_externally_loaded_file">[外部加载] fileName</string>
@@ -535,7 +537,10 @@
     <string name="ui_label_no_poster">无海报</string>
     <string name="ui_label_subtitle_off">关闭字幕</string>
     <string name="ui_label_subtitle_file_not_found_hint">(外挂字幕)</string>
-    <string name="ui_label_auto_subtitle_found">已自动加载 %1$d 条同名字幕</string>
+    <string name="ui_label_auto_subtitle_found">找到 %1$d 条同名字幕</string>
+    <string name="ui_label_new_subtitles_found">找到 %1$d 条新字幕</string>
+    <string name="ui_label_no_new_subtitles">未找到新的同名字幕</string>
+    <string name="ui_label_try_subtitle_links">正在尝试同名字幕直链</string>
 
     <string name="ui_label_author">作者</string>
     <string name="ui_label_github">GitHub 项目地址</string>

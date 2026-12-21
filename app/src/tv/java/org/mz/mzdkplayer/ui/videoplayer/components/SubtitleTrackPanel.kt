@@ -18,7 +18,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -32,7 +32,6 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.player.core.MzBasicTrack
 import org.mz.mzdkplayer.tool.Tools
@@ -49,11 +48,14 @@ fun SubtitleTrackPanel(
 ) {
     val focusRequester = remember { FocusRequester() }
     val isVis = remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val lists by subtitleTracks.collectAsState()   // ← 关键
     // 找出当前选中的 index
     val selectedIndex = lists.indexOfFirst { it.isSelected }.takeIf { it >= 0 } ?: 0
+
+    LaunchedEffect(selectedIndex, lists.size) {
+        if (lists.isNotEmpty()) listState.scrollToItem(selectedIndex)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -69,6 +71,7 @@ fun SubtitleTrackPanel(
             )
 
             MyIconButton(
+                modifier = if (lists.isEmpty()) Modifier.focusOnInitialVisibility(isVis) else Modifier,
                 text = stringResource(R.string.ui_label_load_external_subtitles),
                 icon = R.drawable.player_search,
                 onClick = {
@@ -87,9 +90,6 @@ fun SubtitleTrackPanel(
                     }
                 }
             } else {
-                coroutineScope.launch {
-                    listState.animateScrollToItem(index = selectedIndex)
-                }
                 items(lists.size) { index ->
                     val track = lists[index]
 
@@ -106,11 +106,14 @@ fun SubtitleTrackPanel(
                     val languageText = Tools.getFullLanguageName(trackLang)
 
                     val titleText = when {
-                        isExternalAutoSearch -> "$languageText ${stringResource(R.string.ui_label_externally_loaded)} $labelText"
+                        isExternalAutoSearch -> listOfNotNull(
+                            languageText.takeIf { trackLang.isNotBlank() },
+                            stringResource(R.string.ui_label_externally_loaded),
+                            labelText,
+                        ).joinToString(" ")
                         trackLabel.isNotEmpty() -> "$languageText $labelText"
                         else -> "$languageText ${stringResource(R.string.ui_label_language_subtitles)}"
                     }
-                    println("TrackDebug: name='$trackLabel', isExternal=$isExternalAutoSearch")
 
                     ListItem(
                         modifier = Modifier
