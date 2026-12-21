@@ -51,10 +51,15 @@
 # 保持 jaudiotagger 的所有类和成员不被混淆和移除
 -keep class org.jaudiotagger.** { *; }
 # ====================== 其他必要库的保留规则（避免兼容性问题） ======================
-## 保留 SMB 相关类（你的 SmbDataSource 依赖）
-#-keep class com.hierynomus.smbj.** { *; }
-#-keep class com.hierynomus.smbj.protocol.** { *; }
-#
+# MBassador 通过反射调用 SMBJ 的关闭回调。裁掉回调后，连接关闭时会重复注销已退出的会话。
+-keep @interface net.engio.mbassy.listener.Handler { *; }
+-keepclassmembers class com.hierynomus.smbj.** {
+    @net.engio.mbassy.listener.Handler <methods>;
+}
+-keep class net.engio.mbassy.dispatch.ReflectiveHandlerInvocation {
+    public <init>(net.engio.mbassy.subscription.SubscriptionContext);
+}
+
 # 保留 Retrofit 和 Gson（避免网络请求崩溃）
 -keep interface retrofit.** { *; }
 
