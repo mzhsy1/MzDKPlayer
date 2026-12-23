@@ -313,7 +313,7 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 
 ### Example 5: Subtitles
 
-- Press the **Menu** key during playback to bring up the control bar, then open the subtitle menu to switch tracks.
+- Press **Menu** during playback to open playback settings, then open the subtitle menu to switch tracks.
 - With `Settings -> Subtitles -> Auto-load same-name subtitles` enabled, the player scans the video's directory and loads matching subtitles automatically.
 - Text-based subtitles (rendered by ExoPlayer) support custom font, size, color, background color, and bottom padding; fonts can be picked from a local folder.
 - When subtitles are out of sync, use **Subtitle timing** in the playback overlay to shift them in 0.5 s steps (up to ±30 s); `Settings -> Subtitles -> Subtitle timing` edits the very same value. Note that with the ExoPlayer engine this only works for text subtitles — switch to the VLC engine for PGS and other graphic subtitles.
@@ -336,10 +336,14 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 | --- | --- |
 | Left / Right | Rewind / Fast forward (long-press for continuous seeking; whether a tap opens the bottom bar is configurable) |
 | OK | Pause / Play |
-| Menu | Show / hide the control bar (tracks, subtitles, speed, danmaku, etc.) |
+| Menu | Open or close playback settings. From a submenu, return to the settings list with the corresponding item focused |
 | Up | Danmaku settings (configurable) |
 | Down | Audio track selection (configurable) |
-| Back | Exit playback / collapse the control bar |
+| Back | Press once to dismiss the playback menu, controls, or resume prompt. With these hidden, press twice within 2 seconds to exit playback |
+
+> Use the D-pad to move through search fields. Press OK to open the keyboard. Press Back to close it and keep focus on the search field.
+
+> Movie and series details open with Play selected. Press Up to reach the synopsis (if available) and title, or Down to browse the information cards. You can also press OK on the title to start playback.
 
 > The Up and Down key behaviors can be customized under `Settings -> Remote & Input -> Remote Up Key / Remote Down Key`: audio track, subtitles, danmaku, video track, speed, aspect ratio, bottom bar, or playlist. With `Bottom Bar` bound, a single press pops up the bottom bar instead of opening the side panel; with `Playlist` bound it opens the playlist drawer directly.
 
@@ -349,7 +353,7 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 
 > A tap on Left / Right opens the bottom bar by default (together with the full-screen gradient dim). To seek without dimming the picture, turn off `Settings -> Remote & Input -> Show Bottom Bar on Seek`: a tap then only seeks with no bar, while the long-press seek HUD is unaffected.
 
-> On the home screen, Back no longer exits immediately: the first press only shows "Press again to exit", and a second press within 2 seconds quits. On other screens Back still goes up one level.
+> On the home screen, Back shows “Press again to exit”. Press Back again within 2 seconds to quit the app.
 
 ### Phone Gestures
 

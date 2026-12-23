@@ -1,24 +1,18 @@
 package org.mz.mzdkplayer.ui.videoplayer
 
-// 导入必要的库和组件
-
 import android.net.TrafficStats
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,46 +28,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.key.Key
-
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.withResumed
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.compose.ContentFrame
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -81,74 +68,56 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.data.model.MediaHistoryRecord
-import org.mz.mzdkplayer.di.RepositoryProvider
-
-import org.mz.mzdkplayer.player.core.IMzPlayer
-import org.mz.mzdkplayer.player.core.MzIsoTitle
-import org.mz.mzdkplayer.player.exo.MzExoPlayer
-import org.mz.mzdkplayer.player.vlc.MzVlcPlayer
-import org.mz.mzdkplayer.data.datasource.FtpDataSource
-import org.mz.mzdkplayer.tool.FileTimeResolver
 import org.mz.mzdkplayer.common.ImmersiveModeManager
 import org.mz.mzdkplayer.common.KeepScreenOnManager
-import org.mz.mzdkplayer.tool.logic.DpadActionPolicy
+import org.mz.mzdkplayer.common.MzToastManager
+import org.mz.mzdkplayer.common.findActivity
+import org.mz.mzdkplayer.data.model.MediaHistoryRecord
+import org.mz.mzdkplayer.data.model.VideoItem
+import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
+import org.mz.mzdkplayer.di.RepositoryProvider
+import org.mz.mzdkplayer.di.viewModelWithFactory
+import org.mz.mzdkplayer.player.core.IMzPlayer
+import org.mz.mzdkplayer.player.exo.MzExoPlayer
+import org.mz.mzdkplayer.player.vlc.MzVlcPlayer
+import org.mz.mzdkplayer.tool.FileTimeResolver
+import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.logic.PlayerMediaText
 import org.mz.mzdkplayer.tool.logic.SeekAccelerationLogic
-import org.mz.mzdkplayer.tool.logic.SeekFeedbackPolicy
 import org.mz.mzdkplayer.tool.logic.SeekDirection
-import org.mz.mzdkplayer.common.SubtitleView
-import org.mz.mzdkplayer.tool.Tools
-import org.mz.mzdkplayer.common.findActivity
-import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
-import org.mz.mzdkplayer.data.model.VideoItem
-import org.mz.mzdkplayer.data.datasource.WebDavDataSource
-import org.mz.mzdkplayer.common.handleDPadKeyEvents
-
-import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
-import org.mz.mzdkplayer.ui.screen.common.VAErrorScreen
-import org.mz.mzdkplayer.ui.screen.common.showToast
-import org.mz.mzdkplayer.viewmodel.MediaHistoryViewModel
-import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
-import org.mz.mzdkplayer.viewmodel.SettingsViewModel
-import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
-import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
-import org.mz.mzdkplayer.ui.common.playerStatusChip
+import org.mz.mzdkplayer.tool.logic.SeekFeedbackPolicy
 import org.mz.mzdkplayer.ui.common.manualLoadAction
+import org.mz.mzdkplayer.ui.common.playerStatusChip
 import org.mz.mzdkplayer.ui.common.rememberDanmakuPlayer
 import org.mz.mzdkplayer.ui.common.rememberSubtitleLoader
-import org.mz.mzdkplayer.di.viewModelWithFactory
+import org.mz.mzdkplayer.ui.screen.common.showToast
 import org.mz.mzdkplayer.ui.theme.myIconButtonColor
-import org.mz.mzdkplayer.ui.videoplayer.components.AudioTrackPanel
-import org.mz.mzdkplayer.ui.videoplayer.components.IsoTitlePanel
+import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackClockIndicator
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackReadout
-import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackClockIndicator
-import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackSpeedPanel
-import org.mz.mzdkplayer.ui.videoplayer.components.SubtitleTrackPanel
+import org.mz.mzdkplayer.ui.videoplayer.components.SEEK_HUD_LINGER_MS
+import org.mz.mzdkplayer.ui.videoplayer.components.SeekHoldState
+import org.mz.mzdkplayer.ui.videoplayer.components.VideoPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerOverlayLayer
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerPulse
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerPulseState
-import org.mz.mzdkplayer.ui.videoplayer.components.SEEK_HUD_LINGER_MS
-import org.mz.mzdkplayer.ui.videoplayer.components.SeekHoldState
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerSeekHud
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerState
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerStatusLayer
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerTrackSelectionPanel
 import org.mz.mzdkplayer.ui.videoplayer.components.VideoPlayerViewLayer
-import org.mz.mzdkplayer.ui.videoplayer.components.VideoTrackPanel
-
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberSeekHoldState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerPulseState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerState
-import java.util.Locale
-import kotlin.concurrent.thread
-import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
-import androidx.compose.ui.platform.LocalLocale
+import org.mz.mzdkplayer.viewmodel.MediaHistoryViewModel
+import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
+import org.mz.mzdkplayer.viewmodel.SettingsViewModel
+import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
+import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
 
 /** 播放历史的定时落盘间隔：播放中每隔这么久写一次数据库 */
 private const val HISTORY_SAVE_INTERVAL_MS = 10_000L
+private const val EXIT_CONFIRMATION_MS = 2000L
 
 /** 相比上一次落盘，播放位置至少要推进这么多毫秒，才值得再写一次库 */
 private const val HISTORY_SAVE_MIN_DELTA_MS = 1_000L
@@ -273,8 +242,6 @@ fun VideoPlayerScreen(
         }
     }
 
-    // 状态：返回按钮按压状态，用于双击退出逻辑
-    var backPressState by remember { mutableStateOf<BackPress>(BackPress.Idle) }
     // 状态：当前的字幕组 (CueGroup)
     var currentCueGroup by remember(player) { mutableStateOf<CueGroup?>(null) }
     val pulseState = rememberVideoPlayerPulseState()
@@ -356,6 +323,7 @@ fun VideoPlayerScreen(
 
     // 松手：停掉节拍，HUD 多留一会儿再消失（再按一次会把这个收尾协程取消掉）
     val stopSeekHold: () -> Unit = {
+        seekHold.release()
         Log.d(
             "VideoPlayerScreen",
             "[SEEK] 松手 ticks=${seekHold.tickCount} accumulated=${seekHold.accumulatedSeconds}s"
@@ -379,8 +347,8 @@ fun VideoPlayerScreen(
     //
     // 这里只认抽屉面板，不认控制栏：控制栏可见时长按会持续续命、收起时长按只出 HUD，
     // 两种情况都不该打断正在跑的长按（早先把 controlsVisible 也算进来，长按一露控制栏就被取消）。
-    LaunchedEffect(videoPlayerViewModel.atpVisibility) {
-        if (videoPlayerViewModel.atpVisibility) {
+    LaunchedEffect(videoPlayerState.panelVisible) {
+        if (videoPlayerState.panelVisible) {
             seekHoldJob?.cancel()
             seekHoldJob = null
             seekHold.hide()
@@ -394,8 +362,6 @@ fun VideoPlayerScreen(
 
     // 记录从数据库查到的历史进度
     var historySeekPos by remember { mutableLongStateOf(0L) }
-    // 控制跳转提示条的显示
-    var showHistoryTip by remember { mutableStateOf(false) }
     // 增加一个标记，确保只在第一次准备好时触发计时
     var hasTriggeredTimer by remember { mutableStateOf(false) }
 
@@ -552,7 +518,7 @@ fun VideoPlayerScreen(
             // 2. 处理历史进度跳转
             if (historySeekPos > 0 && !hasTriggeredTimer) {
                 player.seekTo(historySeekPos)
-                showHistoryTip = true
+                videoPlayerState.showHistoryTip()
                 hasTriggeredTimer = true
             }
         } else {
@@ -607,6 +573,37 @@ fun VideoPlayerScreen(
 
     // 主 UI 布局 - 保持 PlayerView 作为底层渲染，状态覆盖层在上层
     val playerFocusRequester = remember { FocusRequester() }
+    val progressFocusRequester = remember { FocusRequester() }
+    val historyFocusRequester = remember { FocusRequester() }
+
+    // 面板自己定位到选中项。其余浮层只在切换时申请焦点，避免续播、倒计时和切集互相抢焦点。
+    val focusTarget = when {
+        videoPlayerState.panelVisible -> null
+        videoPlayerState.historyTipVisible -> historyFocusRequester
+        videoPlayerState.controlsVisible -> progressFocusRequester
+        else -> playerFocusRequester
+    }
+    LaunchedEffect(focusTarget) { focusTarget?.requestFocus() }
+    LaunchedEffect(videoPlayerState.historyTipVisible) {
+        if (videoPlayerState.historyTipVisible) {
+            delay(5000)
+            videoPlayerState.hideHistoryTip()
+        }
+    }
+
+    // 只在纯播放时进入两秒确认期，关闭菜单、进度条或续播提示都不计入退出次数。
+    LaunchedEffect(videoPlayerState.exitPending) {
+        if (videoPlayerState.exitPending) {
+            // 提示与确认期使用同一作用域，打开菜单或离开播放页时会一起取消。
+            MzToastManager.state.show(
+                context.getString(R.string.ui_label_press_again_to_exit), this, EXIT_CONFIRMATION_MS
+            )
+            delay(EXIT_CONFIRMATION_MS)
+            videoPlayerState.cancelExit()
+        }
+    }
+    BackHandler(enabled = !videoPlayerState.exitPending, onBack = videoPlayerState::onBack)
+
     Box(
         Modifier
             // 添加 D-Pad 事件处理
@@ -614,7 +611,6 @@ fun VideoPlayerScreen(
                 player = player,
                 videoPlayerState = videoPlayerState,
                 pulseState = pulseState,
-                videoPlayerViewModel = videoPlayerViewModel,
                 seekHold = seekHold,
                 dpadUpAction = settingsState.dpadUpAction,
                 dpadDownAction = settingsState.dpadDownAction,
@@ -633,26 +629,6 @@ fun VideoPlayerScreen(
             .fillMaxWidth()
     ) {
 
-        // 创建焦点请求器
-        val focusRequester = remember { FocusRequester() }
-        val reRequester = remember { FocusRequester() }
-        // 在 VideoPlayerScreen.kt 中修改或添加以下 LaunchedEffect
-        LaunchedEffect(showHistoryTip) {
-            if (showHistoryTip) {
-                // 给一点点时间让 AnimatedVisibility 把内容挂载到树上
-                delay(100.milliseconds)
-                try {
-                    reRequester.requestFocus()
-                } catch (e: Exception) {
-                    Log.e("VideoPlayer", "Focus request failed", e)
-                }
-
-                // 原有的 5 秒后自动消失逻辑
-                delay(5000.milliseconds)
-                showHistoryTip = false
-            }
-        }
-
         // AndroidView 包裹 PlayerView
         VideoPlayerViewLayer(
             player = player,
@@ -662,7 +638,7 @@ fun VideoPlayerScreen(
             subtitleFontSize = settingsState.subFontSize,
             customSubtitleStyle = customSubtitleStyle,
             // 只在控制栏展开时把文字字幕抬到进度条上方，保留用户设置的更大边距。
-            subBottomPadding = if (videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility) {
+            subBottomPadding = if (videoPlayerState.controlsVisible) {
                 settingsState.subBottomPadding.coerceAtLeast(136f)
             } else {
                 settingsState.subBottomPadding
@@ -676,10 +652,9 @@ fun VideoPlayerScreen(
         val statusChip = playerStatusChip(playerStatus, isPlayerPlaying)
 
         // 视频播放器覆盖层
-        if (!videoPlayerViewModel.atpVisibility) {
+        if (!videoPlayerState.panelVisible) {
             VideoPlayerOverlayLayer(
-                videoPlayerViewModel = videoPlayerViewModel,
-                focusRequester = focusRequester,
+                focusRequester = progressFocusRequester,
                 videoPlayerState = videoPlayerState,
                 isPlaying = isPlaying,
                 pulseState = pulseState,
@@ -717,7 +692,7 @@ fun VideoPlayerScreen(
         }
 
         // 控制栏已显示目标位置时不再叠加长按快进/快退提示。
-        if (!videoPlayerViewModel.atpVisibility && !videoPlayerState.controlsVisible) {
+        if (!videoPlayerState.panelVisible && !videoPlayerState.controlsVisible) {
             VideoPlayerSeekHud(
                 state = seekHold,
                 modifier = Modifier
@@ -726,25 +701,20 @@ fun VideoPlayerScreen(
             )
         }
 
-        // 切集时没有进度条接收遥控器按键。抽屉或续播按钮显示时保留它们的焦点。
-        LaunchedEffect(videoPlayerState.controlsVisible, videoPlayerViewModel.atpVisibility, showHistoryTip) {
-            if (!videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility && !showHistoryTip) {
-                playerFocusRequester.requestFocus()
-            }
-        }
         // 历史记录跳转提示浮窗
         AnimatedVisibility(
-            visible = showHistoryTip,
+            visible = videoPlayerState.historyTipVisible,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = PlaybackInset, top = 112.dp)
         ) {
             Button(
-                modifier = Modifier.focusRequester(reRequester),
+                modifier = Modifier
+                    .focusRequester(historyFocusRequester)
+                    .focusProperties { canFocus = videoPlayerState.historyTipVisible },
                 onClick = {
                     player.seekTo(0L)
-                    reRequester.freeFocus()
-                    showHistoryTip = false
+                    videoPlayerState.hideHistoryTip()
                 },
                 scale = ButtonDefaults.scale(focusedScale = 1.02f),
                 colors = myIconButtonColor()
@@ -763,34 +733,6 @@ fun VideoPlayerScreen(
                 )
             }
         }
-        // 处理双击返回退出逻辑
-        LaunchedEffect(key1 = backPressState) {
-            if (backPressState == BackPress.InitialTouch) {
-                delay(2000.milliseconds) // 2秒延迟
-                backPressState = BackPress.Idle // 重置状态
-            }
-        }
-        LaunchedEffect(videoPlayerViewModel.conFocus) {
-            Log.d("conFocus", videoPlayerViewModel.conFocus.toString())
-        }
-
-        BackHandler(backPressState == BackPress.Idle) {
-            if (backPressState == BackPress.Idle && !videoPlayerState.controlsVisible) {
-                backPressState = BackPress.InitialTouch
-                // 提示必须在按键回调里发。原来写成「组合里的 if (showToast) 发提示 → 复位」，
-                // 属于组合期副作用：播放页每帧都在重组（进度 / 网速 / 弹幕），只要复位那一次写没落住，
-                // 之后每次重组都会重新 show 一遍，把 3 秒的自动消失计时一路重置 ——
-                // 表现就是提示有时正常消失、有时一直挂在画面上
-                showToast(context, context.getString(R.string.ui_label_press_again_to_exit))
-            }
-        }
-        BackHandler(videoPlayerState.controlsVisible) {
-            if (!videoPlayerViewModel.conFocus) {
-                videoPlayerState.hideControls()
-            }
-        }
-
-
         // 音轨/字幕选择面板
         VideoPlayerTrackSelectionPanel(
             videoPlayerViewModel = videoPlayerViewModel,
@@ -806,7 +748,9 @@ fun VideoPlayerScreen(
             mDanmakuPlayer = mDanmakuPlayer,
             mediaUri = mediaUri,
             useVlc = useVlc,
-            onHideControls = { videoPlayerState.hideControls() },
+            state = videoPlayerState,
+            playlist = videoPlaylist,
+            playlistIndex = playlistIndex,
             onLoadExternalSubtitle = subtitleLoader.manualLoadAction { showToast(context, it) },
             onVideoSelected = onSwitchVideo
         )
@@ -871,20 +815,11 @@ private fun NetworkSpeedIndicator(modifier: Modifier = Modifier) {
     PlaybackReadout(speedText, R.drawable.player_download, modifier)
 }
 
-/**
- * 为 Modifier 添加 D-Pad 事件处理
- *
- * @param
- * @param videoPlayerState 视频播放器状态
- * @param pulseState 脉冲状态
- * @param videoPlayerViewModel ViewModel
- * @return 添加了事件处理的 Modifier
- */
+/** 面板内使用 Compose 自身的方向导航。只有播放画面和进度条能发起快进 / 快退。 */
 private fun Modifier.dPadEvents(
     player: IMzPlayer,
     videoPlayerState: VideoPlayerState,
     pulseState: VideoPlayerPulseState,
-    videoPlayerViewModel: VideoPlayerViewModel,
     seekHold: SeekHoldState,
     dpadUpAction: String,
     dpadDownAction: String,
@@ -894,160 +829,89 @@ private fun Modifier.dPadEvents(
     showControlsOnSeek: Boolean,
     onSeekHoldStart: (SeekDirection, Int) -> Unit,
     onSeekHoldStop: () -> Unit
-): Modifier = this.onKeyEvent { keyEvent ->
-    val isActionDown = keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
-    val isActionUp = keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP
-    val isLongPress = keyEvent.nativeKeyEvent.repeatCount > 0
+): Modifier = this.onPreviewKeyEvent { event ->
+    if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && event.key != Key.Back) {
+        videoPlayerState.cancelExit()
+    }
+    // 按住快进再向下移到按钮行时，松键也要交给发起快进的播放器。
+    if (!seekHold.isHeld || event.nativeKeyEvent.action != KeyEvent.ACTION_UP) {
+        return@onPreviewKeyEvent false
+    }
+    val direction = seekHold.direction
+    val heldKey = if (direction.isForward) Key.DirectionRight else Key.DirectionLeft
+    if (event.key != heldKey) return@onPreviewKeyEvent false
 
-    when (keyEvent.key) {
+    onSeekHoldStop()
+    val feedback = SeekFeedbackPolicy.shortPressFeedback(
+        showControlsOnSeek = showControlsOnSeek,
+        tickCount = seekHold.tickCount,
+        panelTakenOver = videoPlayerState.panelVisible
+    )
+    if (feedback.pulse) {
+        pulseState.setType(
+            if (direction.isForward) VideoPlayerPulse.Type.FORWARD else VideoPlayerPulse.Type.BACK
+        )
+    }
+    if (feedback.showControls) videoPlayerState.showControls()
+    true
+}.onKeyEvent { event ->
+    val down = event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+    val up = event.nativeKeyEvent.action == KeyEvent.ACTION_UP
+    val repeat = event.nativeKeyEvent.repeatCount > 0
+
+    if (event.key == Key.Menu || event.key == Key.ButtonY) {
+        if (up) videoPlayerState.onMenu()
+        return@onKeyEvent true
+    }
+    if (videoPlayerState.panelVisible) return@onKeyEvent false
+
+    when (event.key) {
         Key.DirectionLeft, Key.DirectionRight -> {
-            val direction = if (keyEvent.key == Key.DirectionLeft) {
-                SeekDirection.BACK
-            } else {
-                SeekDirection.FORWARD
-            }
-            val baseSeconds = if (direction == SeekDirection.BACK) rwDuration else ffDuration
-
-            if (isActionUp) {
-                // 松手一律收尾：中途「按住右键再按上键打开面板」时，这个 UP 可能已经不再走播放页的
-                // 焦点路径，但绝不能让 seek 协程继续跑下去
-                val takenOver = videoPlayerViewModel.atpVisibility
-                onSeekHoldStop()
-                // 单击：方向箭头脉冲照旧；控制栏看设置项 —— 关掉后只跳步，画面不会被
-                // 控制栏的整屏渐变压暗。长按（步进 ≥ 2 次）只由 HUD 负责，这里不插一脚。
-                val feedback = SeekFeedbackPolicy.shortPressFeedback(
-                    showControlsOnSeek = showControlsOnSeek,
-                    tickCount = seekHold.tickCount,
-                    panelTakenOver = takenOver
-                )
-                if (feedback.pulse) {
-                    pulseState.setType(
-                        if (direction == SeekDirection.FORWARD) {
-                            VideoPlayerPulse.Type.FORWARD
-                        } else {
-                            VideoPlayerPulse.Type.BACK
-                        }
-                    )
+            if (down && !repeat) {
+                videoPlayerState.hideHistoryTip()
+                if (event.key == Key.DirectionLeft) {
+                    onSeekHoldStart(SeekDirection.BACK, rwDuration)
+                } else {
+                    onSeekHoldStart(SeekDirection.FORWARD, ffDuration)
                 }
-                if (feedback.showControls) {
-                    videoPlayerState.showControls()
-                }
-                return@onKeyEvent !takenOver
             }
-
-            // 只有抽屉面板接管时才让出左右键。控制栏可见时左右键也归这里统一处理
-            // （进度条本身不再处理键盘，见 VideoPlayerIndicator），否则「长按加速」在
-            // 「控制栏可见 / 不可见」两种状态下的行为会不一致
-            if (videoPlayerViewModel.atpVisibility) {
-                return@onKeyEvent false
-            }
-
-            if (isActionDown) {
-                // 只有第一次按下（repeatCount == 0）才启动节拍；后续重复键直接吞掉，
-                // 加速完全由 SeekAccelerationLogic 的固定节拍驱动
-                if (!isLongPress) {
-                    onSeekHoldStart(direction, baseSeconds)
-                }
-                return@onKeyEvent true
-            }
-            false
+            true
         }
 
         Key.DirectionCenter, Key.Enter -> {
-            if (isActionUp) {
-                if (videoPlayerState.controlsVisible) {
-                    if (player.isPlaying) {
-                        player.pause()
-                    } else {
-                        player.play()
-                        videoPlayerState.hideControls()
-                    }
+            if (up) {
+                if (player.isPlaying) {
+                    player.pause()
+                    videoPlayerState.showControls()
                 } else {
-                    if (player.isPlaying) {
-                        player.pause()
-                        videoPlayerState.showControls()
-                    } else {
-                        player.play()
-                    }
-                }
-                return@onKeyEvent true
-            }
-            false
-        }
-
-        Key.DirectionUp -> {
-            if (isActionUp) {
-                if (!videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility) {
-                    activateDpadAction(dpadUpAction, videoPlayerState, videoPlayerViewModel)
-                    return@onKeyEvent true
-                }
-            } else if (isActionDown && isLongPress) {
-                videoPlayerViewModel.selectedAorVorS = "ROOT"
-                videoPlayerViewModel.atpVisibility = true
-                return@onKeyEvent true
-            }
-            false
-        }
-
-        Key.DirectionDown -> {
-            if (isActionUp) {
-                if (!videoPlayerState.controlsVisible && !videoPlayerViewModel.atpVisibility) {
-                    activateDpadAction(dpadDownAction, videoPlayerState, videoPlayerViewModel)
-                    return@onKeyEvent true
+                    player.play()
+                    videoPlayerState.hideControls()
                 }
             }
-            false
+            true
         }
 
-        Key.Menu, Key.ButtonY -> {
-            if (isActionUp) {
-                videoPlayerViewModel.selectedAorVorS = "ROOT"
-                videoPlayerViewModel.atpVisibility = true
-                return@onKeyEvent true
-            }
-            false
-        }
-
-        else -> {
-            if (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU) {
-                if (isActionUp) {
-                    videoPlayerViewModel.selectedAorVorS = "ROOT"
-                    videoPlayerViewModel.atpVisibility = true
-                    return@onKeyEvent true
+        Key.DirectionUp, Key.DirectionDown -> {
+            val isUpKey = event.key == Key.DirectionUp
+            when {
+                down && repeat && isUpKey -> {
+                    videoPlayerState.openPanel(VideoPanel.Settings)
+                    true
                 }
-                false
-            } else false
+                // 续播按钮位于全屏遮罩外。明确交给进度条，同时取消提示的超时回调。
+                down && !isUpKey && videoPlayerState.historyTipVisible && videoPlayerState.controlsVisible -> {
+                    videoPlayerState.hideHistoryTip()
+                    true
+                }
+                videoPlayerState.controlsVisible -> false
+                else -> {
+                    if (up) videoPlayerState.activateShortcut(if (isUpKey) dpadUpAction else dpadDownAction)
+                    true
+                }
+            }
         }
-    }
-}
 
-
-
-
-/**
- * 上 / 下键单击时执行绑定的功能。
- *
- * - 「底部进度条」（[DpadActionPolicy.CONTROLS]）直接唤起控制栏 —— 把
- *   「方向键快进唤起底部进度条」关掉之后，这是只看一眼进度条、又不打断播放的最顺手的入口；
- * - 「播放列表」（[DpadActionPolicy.PLAYLIST]）打开右侧抽屉并直接停在列表本身，
- *   不是面板首页（[DpadActionPolicy.PLAYLIST] 的 code 与面板里的字面量 "L" 不同，要单独映射）；
- * - 其它功能照旧按 code 开右侧抽屉面板。
- */
-private fun activateDpadAction(
-    action: String,
-    videoPlayerState: VideoPlayerState,
-    videoPlayerViewModel: VideoPlayerViewModel
-) {
-    when {
-        DpadActionPolicy.isControls(action) -> videoPlayerState.showControls()
-        DpadActionPolicy.isPlaylist(action) -> {
-            videoPlayerViewModel.selectedAorVorS = "L"
-            videoPlayerViewModel.atpVisibility = true
-        }
-        else -> {
-            videoPlayerViewModel.selectedAorVorS = action
-            videoPlayerViewModel.atpVisibility = true
-        }
+        else -> false
     }
 }
 
@@ -1056,6 +920,3 @@ sealed class BackPress {
     data object Idle : BackPress()
     data object InitialTouch : BackPress()
 }
-
-
-

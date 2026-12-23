@@ -11,17 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -35,7 +29,6 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.VideoItem
-import org.mz.mzdkplayer.common.focusOnInitialVisibility
 import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 import org.mz.mzdkplayer.ui.theme.mySideListItemColor
 
@@ -46,15 +39,7 @@ fun VideoListPanel(
     onVideoSelected: (VideoItem, Int) -> Unit,
     lists: List<VideoItem>
 ) {
-    val focusRequester = remember { FocusRequester() }
-    val isVis = remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(selectedIndex) {
-        if (lists.isNotEmpty() && selectedIndex in lists.indices) {
-            listState.animateScrollToItem(selectedIndex)
-        }
-    }
+    val focus = rememberPanelListFocus(lists.size, selectedIndex)
 
     val density = LocalDensity.current
     val blurHeight = 25.dp
@@ -80,10 +65,8 @@ fun VideoListPanel(
                 modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 10.dp)
             )
             LazyColumn(
-                modifier = Modifier
-                    .width(360.dp)
-                    .focusRequester(focusRequester),
-                state = listState
+                modifier = Modifier.width(360.dp),
+                state = focus.listState
             ) {
                 if (lists.isEmpty()) {
                     item {
@@ -102,7 +85,7 @@ fun VideoListPanel(
                             modifier = Modifier
                                 .padding(horizontal = 15.dp)
                                 .height(40.dp)
-                                .then(if (index == selectedIndex) Modifier.focusOnInitialVisibility(isVis) else Modifier),
+                                .then(focus.item(index)),
                             selected = selectedIndex == index,
                             colors = mySideListItemColor(),
                             headlineContent = {

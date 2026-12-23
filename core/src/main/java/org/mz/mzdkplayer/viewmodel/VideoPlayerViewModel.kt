@@ -40,12 +40,6 @@ class VideoPlayerViewModel:ViewModel() {
 
     var isSubtitlePanelVis by mutableStateOf("S")
 
-    var selectedAorVorS by mutableStateOf("ROOT")
-
-    var atpVisibility by mutableStateOf(false)
-    var atpFocus by mutableStateOf(false)
-    var conFocus by mutableStateOf(false)
-
     // 弹幕配置相关
     var danmakuConfig by mutableStateOf(DanmakuConfig())
     var danmakuVisibility by mutableStateOf(true)

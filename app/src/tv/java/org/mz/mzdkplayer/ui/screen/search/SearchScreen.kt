@@ -1,12 +1,5 @@
 package org.mz.mzdkplayer.ui.screen.search
 
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import org.mz.mzdkplayer.di.RepositoryProvider.createSearchViewModel
-import org.mz.mzdkplayer.di.viewModelWithFactory
-import org.mz.mzdkplayer.viewmodel.SearchViewModel
-
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,29 +23,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
-
-import androidx.tv.material3.Text
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.di.RepositoryProvider.createSearchViewModel
+import org.mz.mzdkplayer.di.viewModelWithFactory
+import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.ui.screen.common.EmptyStateView
 import org.mz.mzdkplayer.ui.screen.common.MediaCard
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
-import org.mz.mzdkplayer.ui.screen.common.TvTextField
+import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.ui.screen.common.TwoArcLoading
-import org.mz.mzdkplayer.ui.screen.library.EpisodeSelectionDialog // 假设你已将其提取或放在同一包下
-import org.mz.mzdkplayer.tool.Tools.toBase64
-import java.net.URLEncoder
+import org.mz.mzdkplayer.ui.screen.library.EpisodeSelectionDialog
+import org.mz.mzdkplayer.viewmodel.SearchViewModel
 
 @Composable
 fun SearchScreen(
@@ -59,26 +55,22 @@ fun SearchScreen(
         createSearchViewModel()
     }
 ) {
-    val query by viewModel.searchQuery.collectAsState()
+    val searchField = rememberTextFieldState(initialQuery.ifBlank { viewModel.searchQuery.value })
+    val query = searchField.text.toString()
     val pagedItems = viewModel.searchResults.collectAsLazyPagingItems()
 
-    // 主页搜索框回车后直接把词丢进 ViewModel（防抖逻辑仍在 ViewModel 里，这里只灌一次）
-    LaunchedEffect(initialQuery) {
-        if (initialQuery.isNotBlank() && initialQuery != query) {
-            viewModel.onSearchQueryChanged(initialQuery)
-        }
+    // 初始关键词、后续输入和清空均从同一个输入框状态进入原有的防抖搜索。
+    LaunchedEffect(searchField, viewModel) {
+        snapshotFlow { searchField.text.toString() }.collect(viewModel::onSearchQueryChanged)
     }
 
     // --- TV 弹窗状态管理 ---
     val episodes by viewModel.selectedSeriesEpisodes.collectAsState()
     var showEpisodeDialog by remember { mutableStateOf(false) }
     var selectedSeriesName by remember { mutableStateOf("") }
-    // 👇 添加一个 FocusRequester
-    val buttonFocusRequester = remember { FocusRequester() }
-
-    // 👇 关键：页面加载后，主动把焦点丢给按钮
+    val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        buttonFocusRequester.requestFocus()
+        searchFocusRequester.requestFocus()
     }
     Column(
         modifier = Modifier
@@ -90,18 +82,19 @@ fun SearchScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TvTextField(
-                value = query,
-                onValueChange = { viewModel.onSearchQueryChanged(it) },
+            TvSearchField(
+                state = searchField,
                 placeholder = stringResource(R.string.ui_label_search_movies_shows),
-                modifier = Modifier.weight(1f).focusRequester(buttonFocusRequester),
-                textStyle = TextStyle(color = Color.White),
+                modifier = Modifier.weight(1f).focusRequester(searchFocusRequester),
             )
             Spacer(modifier = Modifier.width(16.dp))
             MyIconButton(
                 text = if (query.isNotEmpty()) stringResource(R.string.ui_label_clear) else stringResource(R.string.ui_label_search),
-                icon = if (query.isNotEmpty()) R.drawable.baseline_search_24 else R.drawable.baseline_search_24,
-                onClick = { if (query.isNotEmpty()) viewModel.onSearchQueryChanged("") }
+                icon = R.drawable.baseline_search_24,
+                onClick = {
+                    searchField.clearText()
+                    searchFocusRequester.requestFocus()
+                }
             )
         }
 

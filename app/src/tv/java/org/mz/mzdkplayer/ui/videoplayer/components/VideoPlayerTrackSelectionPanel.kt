@@ -1,6 +1,5 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -28,14 +29,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,9 +52,7 @@ import androidx.tv.material3.Text
 import com.kuaishou.akdanmaku.ui.DanmakuPlayer
 import kotlinx.coroutines.flow.StateFlow
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.common.handleDPadKeyEvents
 import org.mz.mzdkplayer.data.model.VideoItem
-import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.player.core.MzAspectRatio
 import org.mz.mzdkplayer.player.core.MzBasicTrack
@@ -69,8 +69,16 @@ private val SettingsBackground = Brush.verticalGradient(
     listOf(TvListItemPalette.container.copy(alpha = 0.96f), PlaybackShade.copy(alpha = 0.94f))
 )
 
+private data class SettingOption(
+    val panel: VideoPanel,
+    val title: Int,
+    val icon: Int,
+    val value: String? = null
+)
+
 @Composable
 private fun RootSettingsPanel(
+    state: VideoPlayerState,
     videoPlayerViewModel: VideoPlayerViewModel,
     mediaUri: String,
     useVlc: Boolean,
@@ -80,11 +88,25 @@ private fun RootSettingsPanel(
 ) {
     val isIso = Tools.extractFileExtension(mediaUri).uppercase() == "ISO"
     val showBluRayIcon = useVlc && isIso
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
+    val options = listOf(
+        SettingOption(
+            if (showBluRayIcon && isoTitles.isNotEmpty()) VideoPanel.IsoTitle else VideoPanel.Video,
+            R.string.ui_label_video_track,
+            if (showBluRayIcon) R.drawable.blu_ray_disc else R.drawable.baseline_hd_24
+        ),
+        SettingOption(VideoPanel.Audio, R.string.ui_label_audio_track, R.drawable.baseline_speaker_24),
+        SettingOption(VideoPanel.Subtitle, R.string.ui_label_subtitle_select, R.drawable.player_subtitles),
+        SettingOption(VideoPanel.SubtitleTiming, R.string.ui_label_subtitle_delay, R.drawable.player_sync),
+        SettingOption(VideoPanel.Speed, R.string.ui_label_speed, R.drawable.player_speed, "$playbackSpeed×"),
+        SettingOption(
+            VideoPanel.AspectRatio, R.string.ui_label_aspect_ratio,
+            R.drawable.player_aspect_ratio, formatAspectRatio(currentAspectRatio)
+        ),
+        SettingOption(VideoPanel.Danmaku, R.string.ui_label_danmaku_settings, R.drawable.video_danmu_config),
+        SettingOption(VideoPanel.Playlist, R.string.ui_label_playlist, R.drawable.player_playlist),
+        SettingOption(VideoPanel.FinishAction, R.string.setting_video_finish_action, R.drawable.baseline_settings_24)
+    )
+    val focus = rememberPanelListFocus(options.size, options.indexOfFirst { it.panel == state.panel.returnTo })
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -107,90 +129,30 @@ private fun RootSettingsPanel(
             )
         }
         LazyColumn(
+            state = focus.listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            item {
+            items(options.size) { index ->
+                val option = options[index]
                 SettingItem(
-                    title = stringResource(R.string.ui_label_video_track),
-                    icon = if (showBluRayIcon) R.drawable.blu_ray_disc else R.drawable.baseline_hd_24,
-                    modifier = Modifier.focusRequester(focusRequester),
-                    onClick = {
-                        if (useVlc && isIso && isoTitles.isNotEmpty()) {
-                            videoPlayerViewModel.selectedAorVorS = "ISO"
-                        } else {
-                            videoPlayerViewModel.selectedAorVorS = "V"
-                        }
-                    }
+                    title = stringResource(option.title),
+                    icon = option.icon,
+                    value = option.value,
+                    modifier = focus.item(index),
+                    onClick = { state.openPanel(option.panel) }
                 )
             }
             item {
                 SettingItem(
-                    title = stringResource(R.string.ui_label_audio_track),
-                    icon = R.drawable.baseline_speaker_24,
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "A" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.ui_label_subtitle_select),
-                    icon = R.drawable.player_subtitles,
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "S" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.ui_label_subtitle_delay),
-                    icon = R.drawable.player_sync,
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "SUBTIME" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.ui_label_speed),
-                    icon = R.drawable.player_speed,
-                    value = "$playbackSpeed×",
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "SPEED" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.ui_label_aspect_ratio),
-                    icon = R.drawable.player_aspect_ratio,
-                    value = formatAspectRatio(currentAspectRatio),
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "R" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.ui_label_danmaku_settings),
-                    icon = R.drawable.video_danmu_config,
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "D" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.ui_label_playlist),
-                    icon = R.drawable.player_playlist,
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "L" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = stringResource(R.string.setting_video_finish_action),
-                    icon = R.drawable.baseline_settings_24,
-                    onClick = { videoPlayerViewModel.selectedAorVorS = "ACTION" }
-                )
-            }
-            item {
-                SettingItem(
-                    title = if (videoPlayerViewModel.isCusSubtitleViewVis) 
-                        stringResource(R.string.ui_label_hide_custom_subtitle) 
-                        else stringResource(R.string.ui_label_show_custom_subtitle),
+                    title = stringResource(
+                        if (videoPlayerViewModel.isCusSubtitleViewVis) R.string.ui_label_hide_custom_subtitle
+                        else R.string.ui_label_show_custom_subtitle
+                    ),
                     icon = R.drawable.player_subtitles_off,
-                    onClick = { 
-                        videoPlayerViewModel.isCusSubtitleViewVis = !videoPlayerViewModel.isCusSubtitleViewVis 
+                    onClick = {
+                        videoPlayerViewModel.isCusSubtitleViewVis = !videoPlayerViewModel.isCusSubtitleViewVis
                     }
                 )
             }
@@ -253,143 +215,130 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
     mDanmakuPlayer: DanmakuPlayer,
     mediaUri: String,
     useVlc: Boolean,
-    onHideControls: () -> Unit,
+    state: VideoPlayerState,
+    playlist: List<VideoItem>,
+    playlistIndex: Int,
     onLoadExternalSubtitle: () -> Unit,
     onVideoSelected: (VideoItem) -> Unit
 ) {
     AnimatedVisibility(
-        videoPlayerViewModel.atpVisibility,
+        visible = state.panelVisible,
         enter = fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 5 },
         exit = fadeOut(tween(140)) + slideOutHorizontally(tween(140)) { it / 5 },
         modifier = Modifier
             .width(360.dp)
             .fillMaxHeight()
             .align(AbsoluteAlignment.CenterRight)
-            .onFocusChanged {
-                videoPlayerViewModel.atpFocus = it.isFocused
-                if (!it.isFocused && videoPlayerViewModel.atpVisibility) {
-                    onHideControls()
-                }
-            }
     ) {
+        val entry = state.panel
+        val empty = when (entry.page) {
+            VideoPanel.Audio -> audioTracks.isEmpty()
+            VideoPanel.Video -> videoTracks.isEmpty()
+            VideoPanel.IsoTitle -> isoTitles.isEmpty()
+            VideoPanel.Playlist -> playlist.isEmpty()
+            else -> false
+        }
+        val emptyFocus = remember { FocusRequester() }
+        LaunchedEffect(entry, empty, state.panelVisible) {
+            if (empty && state.panelVisible) emptyFocus.requestFocus()
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(SettingsBackground)
-                .handleDPadKeyEvents(
-                    onRight = {},
-                    onUp = {},
-                    onDown = {}
-                )
+                .focusProperties {
+                    onExit = { if (state.panelVisible) cancelFocusChange() }
+                    onEnter = { if (!state.panelVisible) cancelFocusChange() }
+                }
+                .focusGroup()
+                .focusRequester(emptyFocus)
+                .focusable(enabled = empty)
         ) {
-        when (videoPlayerViewModel.selectedAorVorS) {
-            "ROOT" -> RootSettingsPanel(
-                videoPlayerViewModel = videoPlayerViewModel,
-                mediaUri = mediaUri,
-                useVlc = useVlc,
-                isoTitles = isoTitles,
-                playbackSpeed = playbackSpeed,
-                currentAspectRatio = currentAspectRatio
-            )
+            key(entry) {
+                when (entry.page) {
+                    VideoPanel.Settings -> RootSettingsPanel(
+                        state = state,
+                        videoPlayerViewModel = videoPlayerViewModel,
+                        mediaUri = mediaUri,
+                        useVlc = useVlc,
+                        isoTitles = isoTitles,
+                        playbackSpeed = playbackSpeed,
+                        currentAspectRatio = currentAspectRatio
+                    )
 
-            "A" -> AudioTrackPanel(
-                lists = audioTracks, onTrackSelected = { track ->
-                    player.selectAudioTrack(track)
-                }
-            )
+                    VideoPanel.Audio -> AudioTrackPanel(audioTracks, player::selectAudioTrack)
 
-            "V" -> VideoTrackPanel(lists = videoTracks, onTrackSelected = { track ->
-                player.selectVideoTrack(track)
-            })
+                    VideoPanel.Video -> VideoTrackPanel(videoTracks, player::selectVideoTrack)
 
-            "D" -> DanmakuPanel(
-                danmakuPlayer = mDanmakuPlayer,
-                videoPlayerViewModel = videoPlayerViewModel,
-            )
+                    VideoPanel.Danmaku -> DanmakuPanel(
+                        danmakuPlayer = mDanmakuPlayer,
+                        videoPlayerViewModel = videoPlayerViewModel,
+                    )
 
-            "ISO" -> IsoTitlePanel(
-                lists = isoTitles,
-                onTitleSelected = { title ->
-                    player.selectIsoTitle(title.index)
-                }
-            )
-
-            "SPEED" -> PlaybackSpeedPanel(
-                currentSpeed = playbackSpeed,
-                onSpeedSelected = { speed ->
-                    player.setPlaybackSpeed(speed)
-                },
-                isPassthroughEnabled = enablePassthrough
-            )
-
-            "R" -> {
-                val settingsState by settingsViewModel.uiState.collectAsState()
-                AspectRatioPanel(
-                    currentRatio = currentAspectRatio,
-                    isLocked = settingsState.lockVideoRatio,
-                    onRatioSelected = { ratio ->
-                        player.setAspectRatio(ratio)
-                        if (settingsState.lockVideoRatio) {
-                            settingsViewModel.setGlobalVideoRatio(ratio.name)
+                    VideoPanel.IsoTitle -> IsoTitlePanel(
+                        lists = isoTitles,
+                        onTitleSelected = { title ->
+                            player.selectIsoTitle(title.index)
                         }
-                    },
-                    onLockedChange = { locked ->
-                        settingsViewModel.toggleLockVideoRatio(locked)
-                        if (locked) {
-                            settingsViewModel.setGlobalVideoRatio(currentAspectRatio.name)
-                        }
+                    )
+
+                    VideoPanel.Speed -> PlaybackSpeedPanel(
+                        currentSpeed = playbackSpeed,
+                        onSpeedSelected = player::setPlaybackSpeed,
+                        isPassthroughEnabled = enablePassthrough
+                    )
+
+                    VideoPanel.AspectRatio -> {
+                        val settingsState by settingsViewModel.uiState.collectAsState()
+                        AspectRatioPanel(
+                            currentRatio = currentAspectRatio,
+                            isLocked = settingsState.lockVideoRatio,
+                            onRatioSelected = { ratio ->
+                                player.setAspectRatio(ratio)
+                                if (settingsState.lockVideoRatio) {
+                                    settingsViewModel.setGlobalVideoRatio(ratio.name)
+                                }
+                            },
+                            onLockedChange = { locked ->
+                                settingsViewModel.toggleLockVideoRatio(locked)
+                                if (locked) {
+                                    settingsViewModel.setGlobalVideoRatio(currentAspectRatio.name)
+                                }
+                            }
+                        )
                     }
-                )
-            }
 
-            "S" -> {
-                SubtitleTrackPanel(
-                    subtitleTracks = subtitleTracksFlow,
-                    onTrackSelected = { track ->
-                        player.selectSubtitleTrack(track)
-                    },
-                    onLoadExternalSubtitle = onLoadExternalSubtitle
-                )
-            }
+                    VideoPanel.Subtitle -> SubtitleTrackPanel(
+                        subtitleTracks = subtitleTracksFlow,
+                        onTrackSelected = player::selectSubtitleTrack,
+                        onLoadExternalSubtitle = onLoadExternalSubtitle
+                    )
 
-            "SUBTIME" -> {
-                val settingsState by settingsViewModel.uiState.collectAsState()
-                SubtitleTimingPanel(
-                    currentDelayMs = settingsState.subtitleDelayMs,
-                    useVlc = useVlc,
-                    onDelayChange = { newDelayMs ->
-                        // 设置页与这里共用同一个存储值，顺手同步给播放器即时生效
-                        settingsViewModel.setSubtitleDelayMs(newDelayMs)
-                        player.setSubtitleDelay(newDelayMs)
+                    VideoPanel.SubtitleTiming -> {
+                        val settingsState by settingsViewModel.uiState.collectAsState()
+                        SubtitleTimingPanel(
+                            currentDelayMs = settingsState.subtitleDelayMs,
+                            useVlc = useVlc,
+                            onDelayChange = { newDelayMs ->
+                                // 设置页与这里共用同一个存储值，顺手同步给播放器即时生效
+                                settingsViewModel.setSubtitleDelayMs(newDelayMs)
+                                player.setSubtitleDelay(newDelayMs)
+                            }
+                        )
                     }
-                )
-            }
 
-            "L" -> {
-                val playlist by VideoPlaylistRepository.playlist.collectAsState()
-                val currentVideoIndex = playlist.indexOfFirst { it.uri == mediaUri }
-                VideoListPanel(
-                    selectedIndex = currentVideoIndex,
-                    onVideoSelected = { videoItem, index ->
-                        videoPlayerViewModel.atpVisibility = false
-                        onVideoSelected(videoItem)
-                    },
-                    lists = playlist
-                )
-            }
+                    VideoPanel.Playlist -> VideoListPanel(
+                        selectedIndex = playlistIndex,
+                        onVideoSelected = { videoItem, _ ->
+                            state.dismissOverlays()
+                            onVideoSelected(videoItem)
+                        },
+                        lists = playlist
+                    )
 
-            "ACTION" -> {
-                VideoFinishActionPanel(settingsViewModel = settingsViewModel)
-            }
-        }
-        BackHandler(true) {
-            if (videoPlayerViewModel.selectedAorVorS != "ROOT") {
-                videoPlayerViewModel.selectedAorVorS = "ROOT"
-            } else {
-                videoPlayerViewModel.atpVisibility = false
+                    VideoPanel.FinishAction -> VideoFinishActionPanel(settingsViewModel)
+                }
             }
         }
     }
 }
-}
-

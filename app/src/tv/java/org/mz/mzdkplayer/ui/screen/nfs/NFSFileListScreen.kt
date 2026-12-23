@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +22,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,7 +69,7 @@ import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
 import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
 import org.mz.mzdkplayer.ui.screen.common.MediaTitle
-import org.mz.mzdkplayer.ui.screen.common.TvTextField
+import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.ui.screen.common.VAErrorScreen
 import org.mz.mzdkplayer.ui.screen.common.showToast
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
@@ -125,7 +125,8 @@ fun NFSFileListScreen(
     val fileList = directoryFiles.orEmpty()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
     val focusedFile = remember(sharePath) { mutableStateOf<BrowserFileFocus?>(null) }
-    var seaText by remember { mutableStateOf("") }
+    val searchField = rememberTextFieldState()
+    val seaText = searchField.text.toString()
     val movieViewModel: MovieViewModel = viewModelWithFactory {
         RepositoryProvider.createMovieViewModel()
     }// 新增：获取MovieViewModel
@@ -453,14 +454,12 @@ fun NFSFileListScreen(
                                     .padding(horizontal = 8.dp),
                             )
                             Spacer(Modifier.height(8.dp))
-                            TvTextField(
-                                value = seaText,
-                                onValueChange = { seaText = it },
+                            TvSearchField(
+                                state = searchField,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 8.dp),
                                 placeholder = stringResource(R.string.ui_label_please_enter_filename),
-                                textStyle = TextStyle(color = Color.White),
                             )
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(

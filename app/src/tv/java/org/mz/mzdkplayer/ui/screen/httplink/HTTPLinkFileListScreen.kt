@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +22,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +70,7 @@ import org.mz.mzdkplayer.viewmodel.HTTPLinkConViewModel
 
 import org.mz.mzdkplayer.ui.theme.MyFileListItemColor
 
-import org.mz.mzdkplayer.ui.screen.common.TvTextField
+import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
@@ -104,7 +104,8 @@ fun HTTPLinkFileListScreen(
 
     val focusedFile = remember(path) { mutableStateOf<BrowserFileFocus?>(null) }
     // 当传入的 serverAddressAndShare, effectiveSubPath 参数变化时，或者首次进入时，尝试加载文件列表
-    var seaText by remember { mutableStateOf("") }
+    val searchField = rememberTextFieldState()
+    val seaText = searchField.text.toString()
     val movieViewModel: MovieViewModel = viewModelWithFactory {
         RepositoryProvider.createMovieViewModel()
     }// 新增：获取MovieViewModel
@@ -422,12 +423,10 @@ fun HTTPLinkFileListScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            TvTextField(
-                                value = seaText,
-                                onValueChange = { seaText = it },
+                            TvSearchField(
+                                state = searchField,
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = stringResource(R.string.ui_label_please_enter_filename),
-                                textStyle = TextStyle(color = Color.White),
                             )
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(

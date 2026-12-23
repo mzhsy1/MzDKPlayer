@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,7 +20,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,7 +71,7 @@ import org.mz.mzdkplayer.viewmodel.FTPConViewModel
 
 import org.mz.mzdkplayer.ui.theme.MyFileListItemColor
 
-import org.mz.mzdkplayer.ui.screen.common.TvTextField
+import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
@@ -107,7 +107,8 @@ fun FTPFileListScreen(
     val isScanning by movieViewModel.isScanning.collectAsState()
     val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
     val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
-    var seaText by remember { mutableStateOf("") }
+    val searchField = rememberTextFieldState()
+    val seaText = searchField.text.toString()
     //  新增：过滤后的文件列表
     // 排序：设置里存一条，六个协议页面共用；先过滤再排序
     val sortOption = remember(settingsState.fileBrowserSort) {
@@ -417,12 +418,10 @@ fun FTPFileListScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            TvTextField(
-                                value = seaText,
-                                onValueChange = { seaText = it },
+                            TvSearchField(
+                                state = searchField,
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = stringResource(R.string.ui_label_please_enter_filename),
-                                textStyle = TextStyle(color = Color.White),
                             )
                             // 2. 中间的海报和文字区域（包裹在一个 Column 里）
                             MediaPreviewSection(

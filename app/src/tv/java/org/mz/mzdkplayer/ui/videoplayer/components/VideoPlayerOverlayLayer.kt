@@ -5,15 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.player.core.MzVideoTrack
 import org.mz.mzdkplayer.ui.common.PlayerStatusChip
-import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
 
 @Composable
 fun BoxScope.VideoPlayerOverlayLayer(
-    videoPlayerViewModel: VideoPlayerViewModel,
     focusRequester: FocusRequester,
     videoPlayerState: VideoPlayerState,
     isPlaying: Boolean,
@@ -32,12 +29,7 @@ fun BoxScope.VideoPlayerOverlayLayer(
     onNextVideo: () -> Unit
 ) {
     VideoPlayerOverlay(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .onFocusChanged {
-                videoPlayerViewModel.conFocus = it.isFocused
-            },
-        focusRequester = focusRequester,
+        modifier = Modifier.align(Alignment.BottomCenter),
         state = videoPlayerState,
         centerButton = { VideoPlayerPulse(pulseState) },
         controls = {

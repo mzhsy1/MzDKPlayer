@@ -45,6 +45,7 @@ android {
     productFlavors {
         create("tv") {
             dimension = "form"
+            testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             // 沿用历史包名：老用户可以直接升级，Release 资产名保持同一套口径
             applicationId = "org.mz.mzdkplayer"
         }
@@ -179,7 +180,7 @@ dependencies {
     "phoneImplementation"(libs.androidx.material.icons.core)
 
     debugImplementation(libs.androidx.ui.tooling.preview)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
+    // 测试与被测变体沿用同一套 Compose UI 版本约束，避免引入另一版 BOM。
     androidTestImplementation(libs.androidx.ui.test.junit4)
     // JVM 单元测试：业务层测试都随 :core 走，app 这两条仅为保留原有配置
     testImplementation(libs.junit)

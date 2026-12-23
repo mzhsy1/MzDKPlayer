@@ -28,14 +28,42 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.CONFLATED
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
+import org.mz.mzdkplayer.tool.logic.DpadActionPolicy
+
+internal enum class VideoPanel(val shortcut: String? = null) {
+    Settings,
+    Video(DpadActionPolicy.VIDEO),
+    IsoTitle,
+    Audio(DpadActionPolicy.AUDIO),
+    Subtitle(DpadActionPolicy.SUBTITLE),
+    SubtitleTiming,
+    Speed(DpadActionPolicy.SPEED),
+    AspectRatio(DpadActionPolicy.ASPECT_RATIO),
+    Danmaku(DpadActionPolicy.DANMAKU),
+    Playlist(DpadActionPolicy.PLAYLIST),
+    FinishAction
+}
+
+// 每次进入都是新的焦点范围，即便上一次关闭的动画尚未结束。
+internal class PanelEntry(val page: VideoPanel, val returnTo: VideoPanel = VideoPanel.Video)
 
 class VideoPlayerState internal constructor(
     @param:IntRange(from = 0)
     private val hideSeconds: Int,
     initiallyVisible: Boolean
 ) {
-    private var _controlsVisible by mutableStateOf(initiallyVisible)
-    val controlsVisible get() = _controlsVisible
+    private enum class Layer { Playback, Controls, Panel }
+    private var layer by mutableStateOf(if (initiallyVisible) Layer.Controls else Layer.Playback)
+    val controlsVisible get() = layer == Layer.Controls
+    internal val panelVisible get() = layer == Layer.Panel
+    // 退场动画需要保留最后一页，能否处理按键只看 layer。
+    internal var panel by mutableStateOf(PanelEntry(VideoPanel.Settings))
+        private set
+    internal var historyTipVisible by mutableStateOf(false)
+        private set
+    internal var exitPending by mutableStateOf(false)
+        private set
+
     private val channel = Channel<Int>(CONFLATED)
 
     init {
@@ -44,18 +72,73 @@ class VideoPlayerState internal constructor(
     }
 
     fun showControls(seconds: Int = hideSeconds) {
-        _controlsVisible = true
+        if (panelVisible) return
+        exitPending = false
+        layer = Layer.Controls
         channel.trySend(seconds)
     }
+
     fun hideControls() {
-        _controlsVisible = false
+        if (controlsVisible) layer = Layer.Playback
+    }
+
+    internal fun showHistoryTip() {
+        if (!panelVisible && !exitPending) historyTipVisible = true
+    }
+
+    internal fun hideHistoryTip() {
+        historyTipVisible = false
+    }
+
+    internal fun openPanel(page: VideoPanel) {
+        val returnTo = if (panelVisible) panel.page else VideoPanel.Video
+        panel = PanelEntry(page, returnTo)
+        historyTipVisible = false
+        exitPending = false
+        layer = Layer.Panel
+    }
+
+    internal fun onMenu() {
+        if (panelVisible && panel.page == VideoPanel.Settings) {
+            dismissOverlays()
+        } else {
+            openPanel(VideoPanel.Settings)
+        }
+    }
+
+    internal fun activateShortcut(action: String) {
+        if (panelVisible || controlsVisible) return
+        if (DpadActionPolicy.isControls(action)) {
+            showControls()
+        } else {
+            openPanel(VideoPanel.entries.firstOrNull { it.shortcut == action } ?: VideoPanel.Settings)
+        }
+    }
+
+    internal fun dismissOverlays() {
+        layer = Layer.Playback
+        historyTipVisible = false
+        exitPending = false
+    }
+
+    // 确认退出只在没有任何浮层时开始。第二次返回交给 NavHost。
+    internal fun onBack() {
+        if (panelVisible || controlsVisible || historyTipVisible) {
+            dismissOverlays()
+        } else {
+            exitPending = true
+        }
+    }
+
+    internal fun cancelExit() {
+        exitPending = false
     }
 
     @OptIn(FlowPreview::class)
     suspend fun observe() {
         channel.consumeAsFlow()
             .debounce { it.toLong() * 1000 }
-            .collect { _controlsVisible = false }
+            .collect { hideControls() }
     }
 }
 

@@ -3,6 +3,7 @@ package org.mz.mzdkplayer.ui.screen.common
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -131,20 +137,18 @@ fun ImmersiveBackdrop(
 }
 
 /**
- * 详情页的玻璃质感面板。
- *
- * @param clickable 为 true 时保持可聚焦（用于电视端焦点滚动），聚焦后边框与底色提亮
+ * 每张卡片是一个方向键停靠点。只读信息可聚焦滚动，只有带操作的卡片响应确认键。
  */
 @Composable
 fun DetailPanel(
     modifier: Modifier = Modifier,
-    clickable: Boolean = true,
+    onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(24.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (clickable) {
+    if (onClick != null) {
         Surface(
-            onClick = { },
+            onClick = onClick,
             shape = ClickableSurfaceDefaults.shape(shape = DetailPanelShape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Color.Black.copy(alpha = 0.28f),
@@ -161,12 +165,15 @@ fun DetailPanel(
             Column(modifier = Modifier.padding(contentPadding)) { content() }
         }
     } else {
+        var focused by remember { mutableStateOf(false) }
         Column(
             modifier = modifier
                 .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+                .focusable()
                 .clip(DetailPanelShape)
-                .background(Color.Black.copy(alpha = 0.28f))
-                .border(1.dp, Color.White.copy(alpha = 0.1f), DetailPanelShape)
+                .background(Color.Black.copy(alpha = if (focused) 0.12f else 0.28f))
+                .border(1.dp, Color.White.copy(alpha = if (focused) 0.45f else 0.1f), DetailPanelShape)
                 .padding(contentPadding)
         ) { content() }
     }

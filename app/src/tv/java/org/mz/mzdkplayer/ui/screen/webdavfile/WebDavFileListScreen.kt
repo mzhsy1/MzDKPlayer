@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,7 +23,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -67,7 +67,7 @@ import org.mz.mzdkplayer.ui.screen.common.MediaTitle
 import org.mz.mzdkplayer.ui.screen.common.VAErrorScreen
 import org.mz.mzdkplayer.ui.theme.MyFileListItemColor
 
-import org.mz.mzdkplayer.ui.screen.common.TvTextField
+import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
@@ -99,7 +99,8 @@ fun WebDavFileListScreen(
     // 新增：电影信息状态
     val settingsState by settingsViewModel.uiState.collectAsState()
 // 过滤后的文件列表
-    var seaText by remember { mutableStateOf("") }
+    val searchField = rememberTextFieldState()
+    val seaText = searchField.text.toString()
 
     // ✅ 新增：过滤后的文件列表
     // 排序：设置里存一条，六个协议页面共用；先过滤再排序
@@ -392,12 +393,10 @@ fun WebDavFileListScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            TvTextField(
-                                value = seaText,
-                                onValueChange = { seaText = it },
+                            TvSearchField(
+                                state = searchField,
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = stringResource(R.string.ui_label_please_enter_filename),
-                                textStyle = TextStyle(color = Color.White),
                             )
                             // 添加弹性空间，让海报区域在垂直方向上居中
                             MediaPreviewSection(

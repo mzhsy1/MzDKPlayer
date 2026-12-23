@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,11 +27,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -49,7 +48,7 @@ import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.tool.logic.RecentConnectionLogic
 import org.mz.mzdkplayer.ui.screen.common.DeleteConfirmDialog
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
-import org.mz.mzdkplayer.ui.screen.common.TvTextField
+import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.ui.screen.common.TwoArcLoading
 import java.text.DateFormat
 import java.util.Date
@@ -87,8 +86,9 @@ fun HomeScreen(
     val settingsState by settingsViewModel.uiState.collectAsState()
 
     // 主页搜索框：关键词先存在页面里，回车 / 点「搜索」时带去搜索页执行
-    var searchQuery by remember { mutableStateOf("") }
+    val searchField = rememberTextFieldState()
     val submitSearch: () -> Unit = {
+        val searchQuery = searchField.text.toString()
         if (searchQuery.isNotBlank()) {
             homeNavController.navigate("SearchPage/${searchQuery.toBase64()}")
         }
@@ -145,9 +145,7 @@ fun HomeScreen(
                 var headerHeightPx by remember { mutableIntStateOf(0) }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    // 注意组合顺序：滚动列表在前、顶部搜索区在后。
-                    // Compose 找「页面里第一个可聚焦控件」是按组合顺序来的，
-                    // 反过来的话初始焦点会落在搜索框上 —— 搜索框一拿到焦点就会弹出软键盘
+                    // 先组合滚动列表，让初始焦点优先落在内容卡片上。
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -248,8 +246,7 @@ fun HomeScreen(
                             .padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 20.dp)
                     ) {
                         HomeSearchBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
+                            state = searchField,
                             onSearch = submitSearch
                         )
                         Spacer(modifier = Modifier.height(20.dp))
@@ -687,8 +684,7 @@ private fun FileHistoryCard(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun HomeSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    state: TextFieldState,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -696,19 +692,11 @@ fun HomeSearchBar(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TvTextField(
-            value = query,
-            onValueChange = onQueryChange,
+        TvSearchField(
+            state = state,
             placeholder = stringResource(R.string.ui_label_search_movies_shows),
             modifier = Modifier.weight(1f),
             leadingIcon = R.drawable.baseline_search_24,
-            textStyle = TextStyle(color = Color.White),
-            // showKeyboardOnFocus = false：主页一进来焦点就在这个框上，别自动弹软键盘；
-            // 真要输入时按遥控器「确定」，TvTextField 会把键盘叫出来
-            keyboardOptions = KeyboardOptions(
-                imeAction = ImeAction.Search,
-                showKeyboardOnFocus = false
-            ),
             onSubmit = onSearch
         )
         Spacer(modifier = Modifier.width(16.dp))
@@ -716,7 +704,7 @@ fun HomeSearchBar(
             text = stringResource(R.string.ui_label_search),
             icon = R.drawable.baseline_search_24,
             // 空词没必要跳页，直接禁掉按钮（禁用后也不参与焦点遍历）
-            enabled = query.isNotBlank(),
+            enabled = state.text.isNotBlank(),
             onClick = onSearch
         )
     }

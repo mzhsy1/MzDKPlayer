@@ -53,6 +53,10 @@ const val SEEK_HUD_LINGER_MS = 1500L
  */
 class SeekHoldState internal constructor() {
 
+    // 单击时 HUD 不显示，长按松手后 HUD 仍会短暂保留，不能用 visible 判断键是否还按着。
+    var isHeld = false
+        private set
+
     /** HUD 是否可见 */
     var visible by mutableStateOf(false)
         private set
@@ -112,6 +116,7 @@ class SeekHoldState internal constructor() {
         startPositionMs: Long,
         durationMs: Long
     ) {
+        isHeld = true
         this.direction = direction
         this.baseSeconds = baseSeconds
         this.accelerationLevel = SeekAccelerationPolicy.normalize(accelerationLevel)
@@ -129,7 +134,12 @@ class SeekHoldState internal constructor() {
         if (tickCount > 1) visible = true
     }
 
+    fun release() {
+        isHeld = false
+    }
+
     fun hide() {
+        release()
         visible = false
     }
 }

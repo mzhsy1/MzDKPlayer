@@ -1,51 +1,35 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.C
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
-import kotlinx.coroutines.launch
-import org.mz.mzdkplayer.R // 确保 R.drawable.hdr_1 和 R.drawable.dolby_vision_seeklogo 等存在
+import java.util.Locale
+import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.player.core.MzVideoTrack
-import org.mz.mzdkplayer.common.focusOnInitialVisibility
 import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 import org.mz.mzdkplayer.ui.theme.mySideListItemColor
-import java.util.Locale
-
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalFoundationApi::class)
@@ -54,12 +38,8 @@ fun VideoTrackPanel(
     lists: List<MzVideoTrack>, // 使用统一的模型
     onTrackSelected: (MzVideoTrack) -> Unit
 ) {
-    val focusRequester = remember { FocusRequester() }
-    val isVis = remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    val selectedIndex = lists.indexOfFirst { it.isSelected }.takeIf { it >= 0 } ?: 0
-    
+    val focus = rememberPanelListFocus(lists.size, lists.indexOfFirst { it.isSelected })
+
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.ui_label_video_track),
@@ -70,86 +50,80 @@ fun VideoTrackPanel(
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            state = listState
+            state = focus.listState
         ) {
-        if (lists.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_label_no_video_tracks_in_file),
-                        fontWeight = FontWeight.Bold,
-                        color = TvListItemPalette.content,
-                        fontSize = 20.sp
+            if (lists.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ui_label_no_video_tracks_in_file),
+                            fontWeight = FontWeight.Bold,
+                            color = TvListItemPalette.content,
+                            fontSize = 20.sp
+                        )
+                    }
+                }
+            } else {
+                items(lists.size) { index ->
+                    val track = lists[index]
+
+                    val qualityPrefix = when {
+                        track.isDolbyVision -> stringResource(R.string.ui_label_dolby_vision)
+                        track.isHdr10 -> "HDR"
+                        track.height >= 2160 -> "4K/UHD"
+                        track.height >= 1440 -> "2K/1440P"
+                        track.height >= 1080 -> "1080P"
+                        track.height >= 720 -> "720P"
+                        else -> stringResource(R.string.ui_label_standard_definition)
+                    }
+
+                    ListItem(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .then(focus.item(index)),
+                        selected = track.isSelected,
+                        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+                        colors = mySideListItemColor(),
+                        headlineContent = {
+                            Text(
+                                "$qualityPrefix " +
+                                        "${String.format(Locale.getDefault(), "%.1f", track.bitrate / 1000.0 / 1000.0)}Mbps"
+                            )
+                        },
+                        leadingContent = if (track.isSelected) {
+                            { Icon(Icons.Rounded.Check, contentDescription = "已选择") }
+                        } else null,
+                        trailingContent = {
+                            if (track.isDolbyVision) {
+                                Icon(painterResource(id = R.drawable.dolby_vision_seeklogo), "杜比视界", Modifier.size(38.dp))
+                            } else if (track.isHdr10) {
+                                Icon(painterResource(id = R.drawable.hdr_1), "HDR", Modifier.size(38.dp))
+                            }
+
+                            val isHevc = track.codecs.contains("hev", true)
+                            val isAvc = track.codecs.contains("avc", true)
+                            val isAv1 = track.codecs.contains("av0", true)
+
+                            if (isHevc) {
+                                Icon(painterResource(id = R.drawable.h265), "H.265/HEVC", Modifier.size(46.dp, 23.dp))
+                            } else if (isAvc) {
+                                Icon(painterResource(id = R.drawable.h264), "H.264/AVC", Modifier.size(46.dp, 23.dp))
+                            } else if (isAv1) {
+                                Icon(painterResource(id = R.drawable.av1), "AV1", Modifier.size(46.dp, 23.dp))
+                            }
+                        },
+                        onClick = {
+                            onTrackSelected(track) // 把选中的轨道丢给外层，Player会处理具体的切换逻辑
+                        }
                     )
                 }
+
             }
-        } else {
-            // LazyColumn滚到到当前选择位置
-            // 找到选中的 index 用于自动滚动和打勾
-
-            coroutineScope.launch {
-                listState.animateScrollToItem(index = selectedIndex)
-            }
-            items(lists.size) { index ->
-                val track = lists[index]
-
-                val qualityPrefix = when {
-                    track.isDolbyVision -> stringResource(R.string.ui_label_dolby_vision)
-                    track.isHdr10 -> "HDR"
-                    track.height >= 2160 -> "4K/UHD"
-                    track.height >= 1440 -> "2K/1440P"
-                    track.height >= 1080 -> "1080P"
-                    track.height >= 720 -> "720P"
-                    else -> stringResource(R.string.ui_label_standard_definition)
-                }
-
-                ListItem(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp) .let {
-                        if (index == selectedIndex) it.focusOnInitialVisibility(isVis) else it
-                    },
-                    selected = selectedIndex == index,
-                    shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                    colors = mySideListItemColor(),
-                    headlineContent = {
-                        Text(
-                            "$qualityPrefix " +
-                                    "${String.format(Locale.getDefault(), "%.1f", track.bitrate / 1000.0 / 1000.0)}Mbps"
-                        )
-                    },
-                    leadingContent = if (selectedIndex == index) {
-                        { Icon(Icons.Rounded.Check, contentDescription = "已选择") }
-                    } else null,
-                    trailingContent = {
-                        if (track.isDolbyVision) {
-                            Icon(painterResource(id = R.drawable.dolby_vision_seeklogo), "杜比视界", Modifier.size(38.dp))
-                        } else if (track.isHdr10) {
-                            Icon(painterResource(id = R.drawable.hdr_1), "HDR", Modifier.size(38.dp))
-                        }
-
-                        val isHevc = track.codecs.contains("hev", true)
-                        val isAvc = track.codecs.contains("avc", true)
-                        val isAv1 = track.codecs.contains("av0", true)
-
-                        if (isHevc) {
-                            Icon(painterResource(id = R.drawable.h265), "H.265/HEVC", Modifier.size(46.dp, 23.dp))
-                        } else if (isAvc) {
-                            Icon(painterResource(id = R.drawable.h264), "H.264/AVC", Modifier.size(46.dp, 23.dp))
-                        } else if (isAv1) {
-                            Icon(painterResource(id = R.drawable.av1), "AV1", Modifier.size(46.dp, 23.dp))
-                        }
-                    },
-                    onClick = {
-                        onTrackSelected(track) // 把选中的轨道丢给外层，Player会处理具体的切换逻辑
-                    }
-                )
-            }
-
         }
     }
-}
 }

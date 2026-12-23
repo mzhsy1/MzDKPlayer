@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,7 +78,8 @@ fun EditTMDBInfoScreen(
     }
 
     // UI 状态
-    var searchKeyword by remember { mutableStateOf(initialInfo.title) }
+    val searchField = rememberTextFieldState(initialInfo.title)
+    val searchKeyword = searchField.text.toString()
     var isSearchMovie by remember { mutableStateOf(initialInfo.mediaType == "movie") }
     // 搜索源默认跟随设置里选的刮削数据源，用户可以单独切成另一个源
     var searchSource by remember { mutableStateOf(movieViewModel.defaultSearchSource()) }
@@ -126,9 +128,8 @@ fun EditTMDBInfoScreen(
 
             // 1. 搜索关键词输入
             Text(stringResource(R.string.ui_label_search_keyword_name), color = Color.LightGray, fontSize = 12.sp)
-            TvTextField(
-                value = searchKeyword,
-                onValueChange = { searchKeyword = it },
+            TvSearchField(
+                state = searchField,
                 placeholder = stringResource(R.string.ui_label_enter_movie_series_name),
             )
 

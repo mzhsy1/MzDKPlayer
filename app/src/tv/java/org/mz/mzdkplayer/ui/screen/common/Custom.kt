@@ -1,87 +1,80 @@
 package org.mz.mzdkplayer.ui.screen.common
 
 import android.content.Context
-import android.view.KeyEvent
-import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
+import android.view.InputDevice
+import android.view.KeyEvent.FLAG_SOFT_KEYBOARD
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
-
-import androidx.tv.material3.ClickableSurfaceColors
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ShapeDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
-
 import androidx.tv.material3.Text
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.common.MzToastState
 import org.mz.mzdkplayer.ui.theme.TvListItemPalette
@@ -89,16 +82,94 @@ import org.mz.mzdkplayer.ui.theme.myIconButtonColor
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
 
 /**
- * 电视端输入框。
- *
- * androidx.tv.material3 至今没有 TextField，这里用它的 Surface / ShapeDefaults / typography 拼一个：
- * - 焦点由 BasicTextField 自己持有，外层 Surface 不再可聚焦 —— 旧实现外层是个可聚焦的
- *   ClickableSurface，于是「聚焦外框 → 按确定键 → 才进输入」要按两次，而且外框的聚焦态
- *   与输入框的聚焦态是两套状态，边框高亮经常对不上
- * - 聚焦时描边换成主题色并轻微放大，未聚焦是低调的深灰底
- * - 支持常驻字段名 label（输入后不消失）、placeholder、前置图标、密码掩码与错误态
- * - 可选的 [onSubmit]：软键盘上按「搜索 / 完成」时回调（主页搜索框靠它回车即搜）
+ * 搜索框的浏览和编辑共用一个焦点。只有 state 版 BasicTextField 支持
+ * showKeyboardOnFocus，String 重载会在方向键经过时直接启动输入法。
  */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TvSearchField(
+    state: TextFieldState,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    leadingIcon: Int? = null,
+    onSubmit: (() -> Unit)? = null,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var keyboardRequested by remember { mutableStateOf(false) }
+    var confirmKey by remember { mutableStateOf<Key?>(null) }
+    val imeVisible = WindowInsets.isImeVisible
+    // 返回由输入法自己处理。收起后仍停在搜索框，再次按确定可以继续输入。
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible) keyboardRequested = false
+    }
+
+    TvFieldContainer(
+        modifier = modifier,
+        isEmpty = state.text.isEmpty(),
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
+    ) { interactionSource, fieldTextStyle ->
+        BasicTextField(
+            state = state,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = fieldTextStyle,
+            cursorBrush = SolidColor(fieldTextStyle.color),
+            interactionSource = interactionSource,
+            keyboardOptions = KeyboardOptions(
+                imeAction = if (onSubmit == null) ImeAction.Done else ImeAction.Search,
+                showKeyboardOnFocus = keyboardRequested,
+            ),
+            onKeyboardAction = {
+                keyboard?.hide()
+                keyboardRequested = false
+                onSubmit?.invoke()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged {
+                    if (!it.isFocused) {
+                        confirmKey = null
+                        keyboardRequested = false
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    // 软键盘发来的回车和外接键盘的文字编辑交给 BasicTextField。
+                    val native = event.nativeKeyEvent
+                    if (native.flags and FLAG_SOFT_KEYBOARD != 0) return@onPreviewKeyEvent false
+                    val hardwareKeyboard = native.source == InputDevice.SOURCE_KEYBOARD &&
+                        native.device?.let {
+                            !it.isVirtual && it.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+                        } == true
+                    when {
+                        event.key == Key.DirectionCenter ||
+                            (event.key == Key.Enter && !imeVisible && !hardwareKeyboard) -> {
+                            // 只响应在本框按下并松开的确定键，跳转过来时的抬键不算。
+                            if (event.type == KeyEventType.KeyDown && native.repeatCount == 0) {
+                                confirmKey = event.key
+                            } else if (event.type == KeyEventType.KeyUp) {
+                                if (confirmKey == event.key && !native.isCanceled) {
+                                    if (keyboardRequested) keyboard?.show()
+                                    keyboardRequested = true
+                                }
+                                confirmKey = null
+                            }
+                            true
+                        }
+                        event.type != KeyEventType.KeyDown -> false
+                        event.key == Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                        event.key == Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                        hardwareKeyboard -> false
+                        event.key == Key.DirectionLeft -> focusManager.moveFocus(FocusDirection.Left)
+                        event.key == Key.DirectionRight -> focusManager.moveFocus(FocusDirection.Right)
+                        else -> false
+                    }
+                },
+        )
+    }
+}
+
+/** 连接表单等普通输入框沿用获焦即输入，和搜索框只共享外观。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvTextField(
@@ -116,15 +187,68 @@ fun TvTextField(
     compact: Boolean = label != null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
     textStyle: TextStyle = TextStyle.Default,
-    // 软键盘上按「搜索 / 完成」时回调；不传则维持原来的空实现（表单页不需要）
-    onSubmit: (() -> Unit)? = null,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    TvFieldContainer(
+        modifier = modifier,
+        isEmpty = value.isEmpty(),
+        placeholder = placeholder,
+        label = label,
+        leadingIcon = leadingIcon,
+        isError = isError,
+        enabled = enabled,
+        compact = compact,
+        textStyle = textStyle,
+    ) { interactionSource, fieldTextStyle ->
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = true,
+            textStyle = fieldTextStyle,
+            cursorBrush = SolidColor(fieldTextStyle.color),
+            interactionSource = interactionSource,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = KeyboardActions(onAny = { }),
+            visualTransformation = if (isPassword) {
+                PasswordVisualTransformation()
+            } else {
+                VisualTransformation.None
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
+                    when (event.key) {
+                        Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                        Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                        Key.Back -> focusManager.moveFocus(FocusDirection.Exit)
+                        Key.DirectionCenter -> keyboardController?.show()
+                        else -> return@onKeyEvent false
+                    }
+                    true
+                },
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvFieldContainer(
+    modifier: Modifier,
+    isEmpty: Boolean,
+    placeholder: String,
+    leadingIcon: Int?,
+    label: String? = null,
+    isError: Boolean = false,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    textStyle: TextStyle = TextStyle.Default,
+    content: @Composable (MutableInteractionSource, TextStyle) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isTfFocused by interactionSource.collectIsFocusedAsState()
-    val focusManager = LocalFocusManager.current
-    val tfFocusRequester = remember { FocusRequester() } // 独立焦点请求器
-    val keyboardController = LocalSoftwareKeyboardController.current
-
     val shape = ShapeDefaults.Medium
     val containerColor by animateColorAsState(
         targetValue = when {
@@ -205,7 +329,7 @@ fun TvTextField(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) {
+                    if (isEmpty && placeholder.isNotEmpty()) {
                         Text(
                             text = placeholder,
                             style = fieldTextStyle.copy(color = Color(0xFF6E6E6E)),
@@ -213,70 +337,7 @@ fun TvTextField(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        enabled = enabled,
-                        singleLine = true,
-                        textStyle = fieldTextStyle,
-                        cursorBrush = SolidColor(contentColor),
-                        interactionSource = interactionSource,
-                        keyboardOptions = keyboardOptions,
-                        // 回车 / 软键盘的「搜索」「完成」都算提交。
-                        // 注意 KeyboardActions 的两组重载：带 onSearch 的那个没有 onAny，
-                        // 所以只有传了 onSubmit 时才接管这两个动作，其余情况维持原来的空实现
-                        keyboardActions = if (onSubmit == null) {
-                            KeyboardActions(onAny = { })
-                        } else {
-                            KeyboardActions(
-                                onSearch = { onSubmit() },
-                                onDone = { onSubmit() },
-                            )
-                        },
-                        visualTransformation = if (isPassword) {
-                            PasswordVisualTransformation()
-                        } else {
-                            VisualTransformation.None
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(tfFocusRequester)
-                            .onKeyEvent { keyEvent ->
-                                // 上下键自己接管（交给焦点系统），其余按键一律放行：
-                                // 旧实现在所有按键上都返回 true，连外接键盘的字符键都会被吞掉
-                                if (keyEvent.type == KeyEventType.KeyUp) {
-                                    when (keyEvent.key) {
-                                        Key.DirectionUp -> {
-                                            focusManager.moveFocus(FocusDirection.Up)
-                                            true
-                                        }
-
-                                        Key.DirectionDown -> {
-                                            focusManager.moveFocus(FocusDirection.Down)
-                                            true
-                                        }
-
-                                        Key.Back -> {
-                                            focusManager.moveFocus(FocusDirection.Exit)
-                                            true
-                                        }
-
-                                        // 遥控器「确定」：把软键盘叫出来。
-                                        // 调用方如果传了 showKeyboardOnFocus = false（主页搜索框就是这样，
-                                        // 免得一进页面焦点落在输入框上就弹键盘），键盘就只能靠这里显式拉起；
-                                        // 键盘已经在显示时焦点在输入法窗口上，这段根本不会被触发
-                                        Key.DirectionCenter -> {
-                                            keyboardController?.show()
-                                            true
-                                        }
-
-                                        else -> false
-                                    }
-                                } else {
-                                    false
-                                }
-                            },
-                    )
+                    content(interactionSource, fieldTextStyle)
                 }
             }
         }
@@ -377,7 +438,3 @@ fun MzToast(state: MzToastState, overVideo: Boolean = false) {
         }
     }
 }
-
-
-
-
