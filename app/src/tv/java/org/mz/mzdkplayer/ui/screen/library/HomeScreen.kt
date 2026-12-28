@@ -50,6 +50,7 @@ import org.mz.mzdkplayer.ui.screen.common.DeleteConfirmDialog
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.ui.screen.common.TvSearchField
 import org.mz.mzdkplayer.ui.screen.common.TwoArcLoading
+import org.mz.mzdkplayer.ui.screen.history.openHistory
 import java.text.DateFormat
 import java.util.Date
 
@@ -446,7 +447,7 @@ private fun HistoryCard(
                         navController.navigate("TVSeriesDetails/$encodedUri/${meta.dataSourceType}/$encodedFileName/$connectionName/${meta.tmdbId}/${meta.seasonNumber}/${meta.episodeNumber}")
                     }
                 } else {
-                    navController.navigate("VideoPlayer/$encodedUri/${item.history.protocolName}/$encodedFileName/$connectionName")
+                    navController.openHistory(item.history)
                 }
             },
             onLongClick = onLongClick,
@@ -624,12 +625,7 @@ private fun FileHistoryCard(
         modifier = Modifier.width(160.dp)
     ) {
         Card(
-            onClick = {
-                val encodedUri = item.mediaUri.toBase64()
-                val encodedFileName = item.fileName.toBase64()
-                val connectionName = item.connectionName.toBase64()
-                navController.navigate("VideoPlayer/$encodedUri/${item.protocolName}/$encodedFileName/$connectionName")
-            },
+            onClick = { navController.openHistory(item) },
             onLongClick = onLongClick,
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
             modifier = modifier

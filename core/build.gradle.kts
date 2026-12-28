@@ -71,6 +71,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.ui.compose)
+    // 只使用 Monkey's Audio 解码器，Android 不需要桌面 Java Sound 的 Tritonus 适配层。
+    implementation(libs.jmac) { isTransitive = false }
     // VLC 内核：自编译的精简版（无 lua / chromecast / sout / fontconfig，含 user-font 与
     // ASS 缩放/强制字体补丁），与官方 libvlc-all 同一套 org.videolan.libvlc API，体积小一半。
     // 3.7.8 已发到 Maven Central（io.github.mzhsy1:vlc-android-mini），三架构合并在一个包里，

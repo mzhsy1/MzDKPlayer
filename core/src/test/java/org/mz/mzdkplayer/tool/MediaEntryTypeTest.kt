@@ -13,7 +13,7 @@ import java.util.Locale
  * 「显示成普通文件、点了没反应」或者「把图片丢给播放器」。
  *
  * 注意三个函数的匹配口径并不一致，用例里专门把差异钉住：
- * - `containsVideoFormat` / `containsAudioFormat` 是**子串**匹配；
+ * - `containsVideoFormat` / `containsAudioFormat` 主要是子串匹配，APE 要求完整后缀；
  * - `containsImageFileExtension` 是**扩展名全集**比对，必须先 `extractFileExtension`。
  */
 class MediaEntryTypeTest {
@@ -81,15 +81,23 @@ class MediaEntryTypeTest {
 
     @Test
     fun `音频类型 - 项目当前支持的扩展名`() {
-        listOf("mp3", "flac", "wav", "aac").forEach { ext ->
+        listOf("mp3", "flac", "wav", "aac", "ape").forEach { ext ->
             assertTrue("$ext 应被识别为音频", Tools.containsAudioFormat(ext))
         }
     }
 
     @Test
+    fun `APE 匹配完整后缀并忽略大小写`() {
+        assertTrue(Tools.containsAudioFormat("APE"))
+        assertTrue(Tools.containsAudioFormat(Tools.extractFileExtension("碟一.01.ApE")))
+        assertFalse(Tools.containsAudioFormat("tape"))
+        assertFalse(Tools.containsAudioFormat("ape.cue"))
+    }
+
+    @Test
     fun `音频类型 - 未收录的常见音频扩展名当前不识别`() {
         // 已知缺口：m4a / ogg / wma 都不在白名单里
-        listOf("m4a", "ogg", "wma", "ape").forEach { ext ->
+        listOf("m4a", "ogg", "wma").forEach { ext ->
             assertFalse("$ext 目前不在音频白名单里", Tools.containsAudioFormat(ext))
         }
     }

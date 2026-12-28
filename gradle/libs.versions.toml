@@ -14,6 +14,7 @@ gdxBackendAndroid = "1.14.2"
 gson = "2.15.0"
 converterGson = "3.0.0"
 jaudiotagger = "3.0.1"
+jmac = "1.7.6"
 junit = "4.13.2"
 vlcAndroidMini = "3.7.8"
 kotlin = "2.5.0"
@@ -102,6 +103,7 @@ commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "converterGson" }
 jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
+jmac = { module = "com.tianscar.javasound:jmac", version.ref = "jmac" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 logback-android = { module = "com.github.tony19:logback-android", version.ref = "logbackAndroid" }

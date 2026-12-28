@@ -126,6 +126,7 @@ fun PhoneHomeScreen(
     showRecentlyWatched: Boolean = true,
     showRecentlyAdded: Boolean = true,
     showRecentlyVisited: Boolean = true,
+    onPlayAudio: (MediaHistoryEntity) -> Unit,
     /** [fileName] 是原始文件名（播放页自己拼刮削标题）、[connectionName] 用于写播放历史 */
     onPlay: (
         sourceUri: String,
@@ -137,6 +138,14 @@ fun PhoneHomeScreen(
     val recentlyWatched by libraryViewModel.recentlyWatched.collectAsState()
     val recentlyAccessed by libraryViewModel.recentlyAccessedFiles.collectAsState()
     val recentlyAdded = libraryViewModel.recentlyAdded.collectAsLazyPagingItems()
+
+    fun playHistory(file: MediaHistoryEntity) {
+        if (file.isAudioHistory()) {
+            onPlayAudio(file)
+        } else {
+            onPlay(file.mediaUri, file.protocolName, file.fileName, file.connectionName)
+        }
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val isLoading = recentlyAdded.loadState.refresh is LoadState.Loading
@@ -180,14 +189,7 @@ fun PhoneHomeScreen(
                             ContinueWatchingHero(
                                 item = hero,
                                 modifier = Modifier.animateItem(),
-                                onClick = {
-                                    onPlay(
-                                        hero.history.mediaUri,
-                                        hero.history.protocolName,
-                                        hero.history.fileName,
-                                        hero.history.connectionName,
-                                    )
-                                },
+                                onClick = { playHistory(hero.history) },
                             )
                         }
                     }
@@ -210,14 +212,7 @@ fun PhoneHomeScreen(
                                     ) { item ->
                                         HistoryCard(
                                             item = item,
-                                            onClick = {
-                                                onPlay(
-                                                    item.history.mediaUri,
-                                                    item.history.protocolName,
-                                                    item.history.fileName,
-                                                    item.history.connectionName,
-                                                )
-                                            },
+                                            onClick = { playHistory(item.history) },
                                         )
                                     }
                                 }
@@ -277,14 +272,7 @@ fun PhoneHomeScreen(
                             RecentFileRow(
                                 file = file,
                                 modifier = Modifier.animateItem(),
-                                onClick = {
-                                    onPlay(
-                                        file.mediaUri,
-                                        file.protocolName,
-                                        file.fileName,
-                                        file.connectionName,
-                                    )
-                                },
+                                onClick = { playHistory(file) },
                             )
                         }
                     }
@@ -757,7 +745,7 @@ private fun RecentFileRow(
                 rotation = 10f,
             ) {
                 Icon(
-                    imageVector = PhoneIcons.Movie,
+                    imageVector = if (file.isAudioHistory()) PhoneIcons.Music else PhoneIcons.Movie,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(20.dp),

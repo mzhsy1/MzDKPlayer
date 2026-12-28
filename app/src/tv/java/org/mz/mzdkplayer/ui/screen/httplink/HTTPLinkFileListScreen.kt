@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.MzDkPlayerApplication
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.FileSortLogic
 import org.mz.mzdkplayer.ui.screen.common.FileSortEntry
 import org.mz.mzdkplayer.data.repository.AudioPlaylistRepository
@@ -67,6 +68,7 @@ import org.mz.mzdkplayer.ui.screen.common.MzToast
 import org.mz.mzdkplayer.ui.screen.common.VAErrorScreen
 import org.mz.mzdkplayer.ui.screen.common.rememberMzToastState
 import org.mz.mzdkplayer.viewmodel.HTTPLinkConViewModel
+import org.mz.mzdkplayer.viewmodel.HTTPLinkResource
 
 import org.mz.mzdkplayer.ui.theme.MyFileListItemColor
 
@@ -147,6 +149,9 @@ fun HTTPLinkFileListScreen(
         }
         return
     }
+
+    // name 只用于显示与识别格式，播放和入库使用带签名参数的原始链接。
+    fun HTTPLinkResource.fullUrl() = FileBrowserLogic.resolveHttpUrl(this.path, normalizedPath)
 
     // 专门监听连接状态变化，连接成功后检查是否需要导航到初始子路径
     LaunchedEffect(path, connectionStatus) {
@@ -246,7 +251,7 @@ fun HTTPLinkFileListScreen(
                                             selected = false,
                                             onClick = {
                                                 coroutineScope.launch {
-                                                    val fullFileUrl = viewModel.getResourceFullUrl(resourceName)
+                                                    val fullFileUrl = resource.fullUrl()
                                                     val encodedFileUrl = fullFileUrl.toBase64()
                                                     val encodedResourceName = resourceName.toBase64()
                                                     val encodedConnectionName = connectionName.toBase64()
@@ -276,7 +281,7 @@ fun HTTPLinkFileListScreen(
                                                                 }
                                                                 val videoItems = videoFiles.map { httpFile ->
                                                                     VideoItem(
-                                                                        uri = viewModel.getResourceFullUrl(httpFile.name),
+                                                                        uri = httpFile.fullUrl(),
                                                                         fileName = httpFile.name,
                                                                         dataSourceType = "HTTP",
                                                                         connectionName = connectionName
@@ -336,9 +341,7 @@ fun HTTPLinkFileListScreen(
                                                                 val audioItems =
                                                                     audioFiles.map { httpFile ->
                                                                         AudioItem(
-                                                                            uri = viewModel.getResourceFullUrl(
-                                                                                httpFile.name
-                                                                            ),
+                                                                            uri = httpFile.fullUrl(),
                                                                             fileName = httpFile.name,
                                                                             dataSourceType = "HTTP"
                                                                         )
@@ -379,7 +382,7 @@ fun HTTPLinkFileListScreen(
                                                 .height(52.dp)
                                                 .onFocusChanged {
                                                     if (it.isFocused) {
-                                                        focusedFile.value = BrowserFileFocus(resourceName, viewModel.getResourceFullUrl(resourceName), isDirectory)
+                                                        focusedFile.value = BrowserFileFocus(resourceName, resource.fullUrl(), isDirectory)
                                                     }
                                                 },
                                             scale = ListItemDefaults.scale(
@@ -504,7 +507,7 @@ fun HTTPLinkFileListScreen(
                                                                         )
                                                                     )
                                                         }.map { file ->
-                                                            file.name to viewModel.getResourceFullUrl(file.name)
+                                                            file.name to file.fullUrl()
                                                         }
                                                     }
 
@@ -554,7 +557,7 @@ fun HTTPLinkFileListScreen(
 
                                             // 2. 只有文件名和URI是必须的
                                             val list = audioFiles.map {
-                                                it.name to viewModel.getResourceFullUrl(it.name)
+                                                it.name to it.fullUrl()
                                             }
 
                                             // 3. 直接调用，瞬间完成

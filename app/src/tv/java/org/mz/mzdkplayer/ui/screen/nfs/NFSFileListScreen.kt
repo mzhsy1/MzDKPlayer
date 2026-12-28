@@ -347,7 +347,7 @@ fun NFSFileListScreen(
                                                         //  构建音频文件列表
                                                         val audioFiles =
                                                             fileList.filter { nfsFile ->
-                                                                Tools.containsAudioFormat(
+                                                                !nfsFile.isDirectory && Tools.containsAudioFormat(
                                                                     Tools.extractFileExtension(
                                                                         nfsFile.name
                                                                     )
@@ -377,7 +377,7 @@ fun NFSFileListScreen(
                                                             AudioItem(
                                                                 uri = "nfs://${nfsConnection.serverAddress}:${nfsConnection.shareName}:${nfsFile.path}",
                                                                 fileName = nfsFile.name,
-                                                                dataSourceType = "HTTP"
+                                                                dataSourceType = "NFS"
                                                             )
                                                         }
                                                         // 设置数据

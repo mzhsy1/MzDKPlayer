@@ -3,211 +3,202 @@ package org.mz.mzdkplayer.ui.audioplayer.components
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.mz.mzdkplayer.common.ColorExtractor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 
 @Composable
-fun AlbumCoverDisplay(
-    coverArt: Bitmap?,
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val rotationAngle = remember { Animatable(0f) }
-    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
-    var currentCoverArt by remember { mutableStateOf<Bitmap?>(null) }
-    var shouldAnimate by remember { mutableStateOf(false) }
+internal fun AlbumCoverDisplay(coverArt: Bitmap?, isPlaying: Boolean, modifier: Modifier = Modifier) {
+    val rotation = remember(coverArt) { Animatable(0f) }
+    LaunchedEffect(rotation, isPlaying) {
+        if (isPlaying) {
+            rotation.animateTo(
+                rotation.value + 360f,
+                infiniteRepeatable(tween(34_000, easing = LinearEasing))
+            )
+        }
+    }
+    val armAngle = animateFloatAsState(
+        targetValue = if (isPlaying) 0f else -15f,
+        animationSpec = tween(650),
+        label = "Tonearm"
+    )
 
-    // 检测专辑封面变化
-    LaunchedEffect(coverArt) {
-        if (coverArt != currentCoverArt) {
-            currentCoverArt = coverArt
-
-            // 如果封面为null，停止动画
-            if (coverArt == null) {
-                rotationAngle.stop()
-                rotationAngle.snapTo(0f)
-                shouldAnimate = false
-            } else {
-                // 停止当前动画并重置角度
-                rotationAngle.stop()
-                rotationAngle.snapTo(0f)
-
-                // 提取专辑图片的主题色
-                gradientColors = withContext(Dispatchers.IO) {
-                    ColorExtractor.extractColorsFromBitmap(coverArt)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        // 为唱臂留出横向空间。沟槽和环境反光固定，只有唱片标签需要每帧旋转。
+        Box(Modifier.fillMaxWidth(0.84f).wrapContentSize().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            VinylSurface()
+            Box(
+                Modifier.fillMaxSize(0.57f).graphicsLayer {
+                    rotationZ = rotation.value
+                    shape = CircleShape
+                    clip = true
                 }
-
-                // 如果当前正在播放，标记需要启动动画
-                shouldAnimate = isPlaying
-
-                // 如果当前正在播放，立即启动动画
-                if (isPlaying) {
-                    rotationAngle.animateTo(
-                        targetValue = rotationAngle.value + 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 30000, easing = LinearEasing)
-                        )
+            ) {
+                if (coverArt != null) {
+                    Image(
+                        bitmap = remember(coverArt) { coverArt.asImageBitmap() },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
+                } else {
+                    PaperLabel()
                 }
             }
-        }
-    }
-
-    // 播放状态改变时的动画控制
-    LaunchedEffect(isPlaying) {
-        if (isPlaying && currentCoverArt != null && !rotationAngle.isRunning) {
-            // 启动旋转动画（仅当封面不为null时）
-            rotationAngle.animateTo(
-                targetValue = rotationAngle.value + 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 30000, easing = LinearEasing)
-                )
-            )
-        } else if (!isPlaying || currentCoverArt == null) {
-            // 暂停动画（无论是否为null）
-            rotationAngle.stop()
-        }
-    }
-
-    // 如果没有提取到颜色，使用默认颜色
-    val finalColors = gradientColors.ifEmpty {
-        listOf(
-            Color(0xFF81ECEC), // 薄荷蓝
-            Color(0xFF74B9FF), // 天空蓝
-            Color(0xFFA29BFE)  // 淡紫色
-        )
-    }
-
-    Box(
-        modifier = modifier.size(240.dp)
-    ) {
-        Canvas(
-            modifier = Modifier.size(240.dp)
-        ) {
-            val canvasSize = size.minDimension
-            val center = Offset(canvasSize / 2, canvasSize / 2)
-            val cdRadius = canvasSize / 2
-            val albumRadius = cdRadius * 0.75f
-
-            rotate(rotationAngle.value, pivot = center) {
-                // CD背景 - 使用从专辑图片提取的主题色渐变
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = finalColors,
-                        center = center,
-                        radius = cdRadius
-                    ),
-                    radius = cdRadius
-                )
-
-                // 创建圆形裁剪路径
-                val clipPath = Path().apply {
-                    addOval(
-                        Rect(
-                            center.x - albumRadius,
-                            center.y - albumRadius,
-                            center.x + albumRadius,
-                            center.y + albumRadius
-                        )
-                    )
+            Canvas(Modifier.fillMaxSize()) {
+                // 以直径 300 为设计坐标，唱臂、轴心和唱片等比缩放。
+                scale(size.width / 300f, pivot = Offset.Zero) {
+                    drawSpindle(Offset(150f, 150f), 5.5f)
+                    drawTonearm(armAngle.value)
                 }
-
-                // 在圆形区域内绘制专辑封面
-                clipPath(clipPath) {
-                    if (coverArt != null) {
-                        val imageBitmap = coverArt.asImageBitmap()
-                        val albumDiameter = albumRadius * 2
-
-                        // 计算缩放比例以填充圆形
-                        val scale = maxOf(
-                            albumDiameter / imageBitmap.width,
-                            albumDiameter / imageBitmap.height
-                        )
-
-                        val scaledWidth = imageBitmap.width * scale
-                        val scaledHeight = imageBitmap.height * scale
-
-                        val imageLeft = center.x - scaledWidth / 2
-                        val imageTop = center.y - scaledHeight / 2
-
-                        drawImage(
-                            image = imageBitmap,
-                            srcOffset = IntOffset.Zero,
-                            srcSize = IntSize(
-                                imageBitmap.width,
-                                imageBitmap.height
-                            ),
-                            dstOffset = IntOffset(
-                                imageLeft.toInt(),
-                                imageTop.toInt()
-                            ),
-                            dstSize = IntSize(
-                                scaledWidth.toInt(),
-                                scaledHeight.toInt()
-                            )
-                        )
-                    } else {
-                        // 默认专辑封面背景 - 青春绿色
-                        drawCircle(
-                            color = Color(0xFF00B894),
-                            radius = albumRadius,
-                            center = center
-                        )
-                    }
-                }
-
-                // CD封面边框 - 亮白色
-                drawCircle(
-                    color = Color.White,
-                    radius = albumRadius,
-                    center = center,
-                    style = Stroke(width = 3.dp.toPx())
-                )
-
-                // CD光泽效果 - 更明亮的反光
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.4f),
-                            Color.White.copy(alpha = 0.15f),
-                            Color.Transparent
-                        ),
-                        center = Offset(cdRadius * 0.25f, cdRadius * 0.25f),
-                        radius = cdRadius * 0.6f
-                    ),
-                    radius = cdRadius
-                )
             }
         }
     }
 }
 
+@Composable
+private fun VinylSurface() {
+    Box(
+        Modifier.fillMaxSize().drawWithCache {
+            val radius = size.width / 2f
+            val shadow = Brush.radialGradient(
+                0.68f to Color.Black.copy(alpha = 0.65f),
+                0.82f to Color.Black.copy(alpha = 0.25f),
+                1f to Color.Transparent,
+                center = Offset(radius, radius * 1.07f),
+                radius = radius * 1.25f
+            )
+            val black = Color(0xFF0A0A0C)
+            val sheen = Brush.sweepGradient(
+                0f to black, 0.065f to Color(0xFF1A191C), 0.118f to Color(0xFF454448),
+                0.14f to Color(0xFF302F33), 0.21f to black, 0.31f to Color(0xFF151417),
+                0.38f to Color(0xFF29282A), 0.46f to black,
+                0.54f to Color(0xFF131316), 0.61f to Color(0xFF403F43),
+                0.64f to Color(0xFF5B595A), 0.685f to Color(0xFF28272B),
+                0.75f to black, 0.84f to Color(0xFF131316),
+                0.9f to Color(0xFF242327), 1f to black
+            )
+            val rim = Brush.linearGradient(
+                listOf(Color(0xFFCAC4B9), Color(0xFF383739), black, Color(0xFF817F7C))
+            )
+            // 两条细纹至少间隔两个像素，低分辨率屏幕上避免出现摩尔纹。
+            val grooves = (radius * 0.36f / 2.1f).toInt().coerceIn(1, 52)
+            val step = radius * 0.36f / grooves
+            val groove = Stroke(step * 0.46f)
+            val separators = listOf(0.18f, 0.45f, 0.69f, 0.86f).map { (it * grooves).toInt() }
+            val separatorStroke = Stroke(step * 1.6f)
+            onDrawBehind {
+                drawCircle(shadow, radius * 1.34f)
+                drawCircle(rim)
+                drawCircle(black, radius * 0.994f)
+                drawCircle(sheen, radius * 0.979f)
+                // 密纹之间留几圈较宽的分轨带。
+                for (i in 0..grooves) {
+                    val r = radius * 0.61f + step * i
+                    val band = i in separators
+                    drawCircle(
+                        Color.Black.copy(alpha = if (band) 0.55f else 0.34f),
+                        r,
+                        style = if (band) separatorStroke else groove
+                    )
+                    drawCircle(Color.White.copy(alpha = 0.09f), r + step * 0.46f, style = groove)
+                }
+                drawCircle(Color.White.copy(alpha = 0.25f), radius * 0.987f, style = groove)
+                drawCircle(Color.White.copy(alpha = 0.22f), radius * 0.59f, style = groove)
+                drawCircle(black, radius * 0.585f)
+            }
+        }
+    )
+}
 
+// 缺封面时用有方向感的落日纸标，播放和暂停仍能看出唱片的转动。
+@Composable
+private fun PaperLabel() {
+    Canvas(Modifier.fillMaxSize()) {
+        val r = size.width * 0.5f
+        drawCircle(Brush.verticalGradient(listOf(Color(0xFFFFE5AB), Color(0xFFD16842))))
+        drawCircle(Color(0xFFFFF2CA), r * 0.32f, center + Offset(0f, -r * 0.36f))
+        for (i in 0..16) {
+            drawCircle(
+                Color(0xFF3B2526),
+                radius = r * (0.68f + 0.053f * i),
+                center = Offset(0.33f * r, 2.4f * r),
+                style = Stroke(r * 0.032f)
+            )
+        }
+        drawCircle(Color(0xFF3B2526), radius = r * 0.96f, style = Stroke(r * 0.008f))
+    }
+}
 
+private fun DrawScope.drawSpindle(at: Offset, radius: Float) {
+    val half = Offset(radius, radius)
+    drawCircle(Color(0xFF111014), radius, at)
+    drawCircle(
+        Brush.linearGradient(
+            listOf(Color.White, Color(0xFFB4AFA8), Color(0xFF454449), Color(0xFFE1DACE)),
+            start = at - half,
+            end = at + half
+        ),
+        radius * 0.8f, at
+    )
+}
+
+private fun DrawScope.drawTonearm(angle: Float) {
+    val pivot = Offset(302f, 34f)
+    val graphite = Color(0xFF242327)
+    val steel = Color(0xFFC8C4BF)
+    drawCircle(Color.Black.copy(alpha = 0.32f), 19f, pivot + Offset(1f, 3f))
+    drawSpindle(pivot, 18f)
+    drawCircle(graphite, 13f, pivot)
+    rotate(angle, pivot) {
+        val shaft = Path().apply {
+            moveTo(302f, 19f)
+            lineTo(302f, 136f)
+            quadraticTo(302f, 145f, 297f, 152f)
+            lineTo(266f, 197f)
+        }
+        drawPath(shaft, Color.Black.copy(alpha = 0.45f), style = Stroke(9f, cap = StrokeCap.Round))
+        drawPath(shaft, steel, style = Stroke(5f))
+        drawPath(shaft, Color.White, style = Stroke(1.5f))
+        drawRoundRect(graphite, Offset(296f, 12f), Size(12f, 50f), CornerRadius(3f))
+        drawSpindle(pivot, 10f)
+        drawCircle(graphite, 3f, pivot)
+        drawLine(VinylAccent, Offset(296f, 58f), Offset(308f, 58f), strokeWidth = 2f)
+        rotate(34.5f, Offset(270f, 191f)) {
+            drawRoundRect(Color.Black, Offset(263f, 174f), Size(15f, 35f), CornerRadius(3f))
+            drawRoundRect(graphite, Offset(264f, 175f), Size(12f, 27f), CornerRadius(2f))
+            drawRoundRect(VinylAccent, Offset(265f, 201f), Size(10f, 6f), CornerRadius(1f))
+            drawCircle(steel, 1.7f, Offset(270f, 181f))
+            drawLine(steel, Offset(276f, 192f), Offset(286f, 192f), strokeWidth = 2f)
+        }
+    }
+}

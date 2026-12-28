@@ -32,11 +32,8 @@ private const val HTTP_LOAD_TIMEOUT_MS = 30_000L
  * HTTP 目录页浏览（第三阶段；第四阶段接入刮削）。
  *
  * 复用电视端的 [HTTPLinkConViewModel]（OkHttp + `FileBrowserLogic.parseHttpDirectoryListing`）。
- * 与电视端的两点差异：
- * 1. 电视端播放地址是「当前目录 + 文件名」直接拼；这里用 [FileBrowserLogic.resolveHttpUrl]
- *    对服务端给的 href 做一次解析，编码过的中文名、以 `/` 结尾的目录链接都能对上；
- * 2. 每次换目录都重新 `connectToHTTPLink(目标目录)`，让 ViewModel 的 `baseUrl` 与页面显示的目录一致
- *    （电视端的 `listFiles` 不会更新 `baseUrl`，容易出现「显示的还是上一级」）。
+ * 与电视端一样，按 [FileBrowserLogic.resolveHttpUrl] 解析服务端给的 href。
+ * 每次换目录都重新 `connectToHTTPLink(目标目录)`，让 ViewModel 的 `baseUrl` 与页面显示的目录一致。
  *
  * 起始目录的拼接口径在 [PhoneFileBrowserLogic.httpInitialDirectory]（文件页列表也用同一个）。
  * 解析出来的绝对地址同时写进条目（刮削与播放共用），保证与 `media_cache` 主键一致。

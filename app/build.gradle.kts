@@ -77,6 +77,13 @@ android {
         }
     }
     packaging {
+        resources {
+            // AGP 的默认服务合并规则优先于 excludes。保留两端现有的服务合并，
+            // 排除 JMAC 为桌面 Java Sound 注册的两个 Android 不支持的 SPI。
+            merges.remove("/META-INF/services/**")
+            merges += "/META-INF/services/{coil3,java,kotlinx,org}.*"
+            excludes += "/META-INF/services/javax.sound.sampled.spi.*"
+        }
         jniLibs {
             // 压缩 .so 文件到 APK 中（不解压安装）
             // 设为 true 则 APK 变小，但安装后占用空间变大

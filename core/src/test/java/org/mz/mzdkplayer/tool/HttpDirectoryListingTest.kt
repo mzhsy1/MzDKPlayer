@@ -92,6 +92,18 @@ class HttpDirectoryListingTest {
         assertEquals("http://192.168.1.4/movies/a.mkv", FileBrowserLogic.resolveHttpUrl(entry.href, baseUrl))
     }
 
+    @Test
+    fun `目录页 - APE 文件名不含参数且播放地址保留签名`() {
+        val href = "track.APE?signature=x.y%2Fz+123#part"
+        val entry = FileBrowserLogic.parseHttpDirectoryListing(
+            nginxPage(fileRow(href, 100L)), baseUrl
+        ).single()
+
+        assertEquals("track.APE", entry.name)
+        assertTrue(Tools.containsAudioFormat(Tools.extractFileExtension(entry.name)))
+        assertEquals(baseUrl + href, FileBrowserLogic.resolveHttpUrl(entry.href, baseUrl))
+    }
+
     // ────────────────────────────── 过滤规则 ──────────────────────────────
 
     @Test

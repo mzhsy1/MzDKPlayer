@@ -90,6 +90,12 @@ fun VideoBigIcon(focusedIsDir: Boolean, fileName: String?, modifier: Modifier) {
                 contentDescription = null,
             )
 
+            "ape" -> Image(
+                modifier = modifier,
+                painter = painterResource(R.drawable.ape_audio),
+                contentDescription = null,
+            )
+
             else -> Image(
                 modifier = modifier,
                 painter = painterResource(R.drawable.filenew),

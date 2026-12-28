@@ -16,20 +16,18 @@
 
 package org.mz.mzdkplayer.ui.audioplayer.components
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 
 @Composable
-fun AudioPlayerControllerText(text: String) {
+internal fun AudioPlayerControllerText(text: String) {
     Text(
-        modifier = Modifier.padding(horizontal = 1.dp),
         text = text,
-        color = Color.White,
-        fontWeight = FontWeight.SemiBold
+        color = VinylWhite.copy(alpha = 0.78f),
+        style = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium, fontSize = 13.sp),
+        maxLines = 1
     )
 }

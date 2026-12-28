@@ -16,123 +16,50 @@
 
 package org.mz.mzdkplayer.ui.audioplayer.components
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
 import org.mz.mzdkplayer.common.handleDPadKeyEvents
-import org.mz.mzdkplayer.common.ifElse
-
 
 @Composable
-fun AudioPlayerControllerIndicator(
+internal fun AudioPlayerControllerIndicator(
     progress: Float,
-    onSeek: (seekProgress: Float) -> Unit,
-    state: AudioPlayerState
+    onStep: (Int) -> Unit,
+    onTogglePlayback: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isSelected by remember { mutableStateOf(false) }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val color by rememberUpdatedState(
-        newValue = if (isSelected) MaterialTheme.colorScheme.primary
-        else Color.White
-    )
-    val animatedIndicatorHeight by animateDpAsState(
-        targetValue = 5.dp.times((if (isFocused) 2.5f else 1f)), label = ""
-    )
-    var seekProgress by remember { mutableFloatStateOf(0f) }
-
-//    LaunchedEffect(isFocused) {
-//        if (isFocused) {
-//            state.showControls(seconds = Int.MAX_VALUE)
-//        } else {
-//            state.showControls()
-//        }
-//
-//    }
-
-
-    val handleSeekEventModifier = Modifier.handleDPadKeyEvents(
-        onEnter = {
-            onSeek(seekProgress)
-        },
-        onLeft = {
-            seekProgress = (seekProgress - 0.1f).coerceAtLeast(0f)
-            onSeek(seekProgress)
-        },
-        onRight = {
-            seekProgress = (seekProgress + 0.1f).coerceAtMost(1f)
-            onSeek(seekProgress)
-        }
-
-        )
-
-    val handleDpadCenterClickModifier = Modifier.handleDPadKeyEvents(
-        onEnter = {
-            seekProgress = progress
-        },
-        onLeft = {
-            seekProgress = progress
-            seekProgress = (seekProgress - 0.1f).coerceAtLeast(0f)
-            onSeek(seekProgress)
-
-
-        },
-        onRight = {
-            seekProgress = progress
-            seekProgress = (seekProgress + 0.1f).coerceAtMost(1f)
-            onSeek(seekProgress)
-
-        },
-    )
+    var focused by remember { mutableStateOf(false) }
+    val emphasis by animateFloatAsState(if (focused) 1f else 0f, label = "Seek focus")
     Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(animatedIndicatorHeight)
-            .padding(horizontal = 4.dp) .ifElse(
-                condition = isSelected,
-                ifTrueModifier = handleSeekEventModifier,
-                ifFalseModifier = handleDpadCenterClickModifier
-            ).focusable(interactionSource = interactionSource),
-        onDraw = {
-            val yOffset = size.height.div(2)
-            drawLine(
-                color = color.copy(alpha = 0.24f),
-                start = Offset(x = 0f, y = yOffset),
-                end = Offset(x = size.width, y = yOffset),
-                strokeWidth = size.height,
-                cap = StrokeCap.Round
+        modifier = modifier
+            .height(22.dp)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+            .onFocusChanged { focused = it.isFocused }
+            .handleDPadKeyEvents(
+                onLeft = { onStep(-1) },
+                onRight = { onStep(1) },
+                onEnter = onTogglePlayback
             )
-            drawLine(
-                color = color,
-                start = Offset(x = 0f, y = yOffset),
-                end = Offset(
-                    x = size.width.times(if (isSelected) seekProgress else progress),
-                    y = yOffset
-                ),
-                strokeWidth = size.height,
-                cap = StrokeCap.Round
-            )
-        }
-    )
+            .focusable()
+    ) {
+        val inset = 7.dp.toPx()
+        val start = Offset(inset, center.y)
+        val end = Offset(size.width - inset, center.y)
+        val thumb = Offset(inset + (end.x - inset) * progress, center.y)
+        val stroke = (3f + emphasis * 2f).dp.toPx()
+        drawLine(VinylWhite.copy(alpha = 0.23f + emphasis * 0.24f), start, end, stroke, StrokeCap.Round)
+        drawLine(VinylAccent, start, thumb, stroke, StrokeCap.Round)
+        drawCircle(VinylAccent, (3.5f + emphasis * 3f).dp.toPx(), thumb)
+        if (focused) drawCircle(VinylWhite, 3.dp.toPx(), thumb)
+    }
 }

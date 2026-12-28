@@ -16,65 +16,64 @@
 
 package org.mz.mzdkplayer.ui.audioplayer.components
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 
-
 @Composable
-fun AudioPlayerControlsIcon(
+internal fun AudioPlayerControlsIcon(
+    @DrawableRes icon: Int,
+    contentDescription: String,
     modifier: Modifier = Modifier,
-    state: AudioPlayerState,
-    isPlaying: Boolean,
-    icon: Painter,
-    iconSize:Int = 40,
-    contentDescription: String? = null,
-    onClick: () -> Unit = {},
-    tint:Color = LocalContentColor.current
+    primary: Boolean = false,
+    secondary: Boolean = false,
+    onClick: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-
-//    LaunchedEffect(isFocused && isPlaying) {
-//        if (isFocused && isPlaying) {
-//            state.showControls()
-//        }
-//    }
-
+    val ink = Color(0xFF19171A)
     Surface(
-        modifier = modifier.size(iconSize.dp),
+        modifier = modifier.size(if (primary) 52.dp else 42.dp),
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.DarkGray, contentColor = Color.White,
-            focusedContainerColor = Color.White, focusedContentColor = Color.Black
+            containerColor = if (primary) VinylWhite else Color.Transparent,
+            contentColor = when {
+                primary -> ink
+                secondary -> VinylWhite.copy(alpha = 0.76f)
+                else -> VinylWhite
+            },
+            focusedContainerColor = VinylAccent,
+            focusedContentColor = ink,
+            pressedContainerColor = VinylWhite,
+            pressedContentColor = ink
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-        interactionSource = interactionSource
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(
+                border = BorderStroke(1.5.dp, VinylAccent),
+                inset = 3.dp,
+                shape = CircleShape
+            )
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f)
     ) {
-        Icon(
-            icon,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            contentDescription = contentDescription,
-            //tint = tint
-        )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(if (secondary) 23.dp else 32.dp)
+            )
+        }
     }
 }

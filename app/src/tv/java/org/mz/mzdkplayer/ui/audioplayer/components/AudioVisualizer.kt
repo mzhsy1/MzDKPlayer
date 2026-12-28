@@ -82,12 +82,8 @@ fun AudioVisualizer(
             // i 越往右（高频），补偿系数越大。Math.pow 让右侧补偿呈指数上升
             val multiplier = 1.0f + fraction.toDouble().pow(2.0).toFloat() * 15f
 
-            // 3. 计算目标高度，并加入一个微小的随机基础高度，防止死掉
-            var targetHeight = (magnitude * multiplier * (size.height / 100f))
-
-            // 如果是在播放中，给个灵动的最小高度
-            val minHeight = if (isPlaying) 8f else 0f
-            targetHeight = targetHeight.coerceIn(minHeight, size.height)
+            // 静音时回落到底边，避免在控制区下沿留下一排固定圆点。
+            val targetHeight = (magnitude * multiplier * (size.height / 100f)).coerceAtMost(size.height)
 
             // 4. 平滑算法：上升快，下降慢
             val currentHeight = if (targetHeight >= lastHeights[i]) {
@@ -98,6 +94,7 @@ fun AudioVisualizer(
                 lastHeights[i] * 0.82f
             }
             lastHeights[i] = currentHeight
+            if (currentHeight < 1f) continue
 
             drawRoundRect(
                 color = color,

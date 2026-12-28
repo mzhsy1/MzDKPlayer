@@ -76,6 +76,7 @@ import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.AudioInfo
 import org.mz.mzdkplayer.data.model.AudioItem
+import org.mz.mzdkplayer.player.exo.ape.MusicExtractorsFactory
 import org.mz.mzdkplayer.data.model.MediaHistoryRecord
 import org.mz.mzdkplayer.data.repository.AudioPlaylistRepository
 import org.mz.mzdkplayer.player.exo.selectedDataSourceFactory
@@ -85,6 +86,8 @@ import org.mz.mzdkplayer.data.datasource.SmbUtils
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.metadata.createArtworkBitmap
 import org.mz.mzdkplayer.tool.metadata.extractAudioInfoAndLyricsFromStream
+import org.mz.mzdkplayer.tool.metadata.isApeAudio
+import org.mz.mzdkplayer.tool.metadata.readApeAudioInfo
 import org.mz.mzdkplayer.tool.metadata.lyricIndexAt
 import org.mz.mzdkplayer.tool.metadata.parseLrc
 import org.mz.mzdkplayer.ui.phone.PhoneIcons
@@ -304,6 +307,9 @@ fun PhoneAudioPlayerScreen(
         val mimeType = audioMimeTypeOf(currentUri)
         val parsed = withContext(Dispatchers.IO) {
             runCatching {
+                if (isApeAudio(fileName, currentUri)) {
+                    return@runCatching readApeAudioInfo(context, currentUri, dataSourceType, fileName)
+                }
                 // 文件名要一并传进去：没有标签的文件（裸 WAV）靠它兜底标题与歌手
                 openMediaStream(context, currentUri, dataSourceType, mimeType)?.use { stream ->
                     extractAudioInfoAndLyricsFromStream(context, stream, mimeType, fileName)
@@ -328,7 +334,7 @@ fun PhoneAudioPlayerScreen(
             }
             if (coverPath != null) audioInfo = merged.copy(localCoverPath = coverPath)
             // 时长直接读播放器（此刻 durationMs 那份快照可能还没轮询到）
-            val playerDuration = if (player.duration == C.TIME_UNSET) 0L else player.duration
+            val playerDuration = player.duration.takeIf { it > 0 } ?: (merged.durationSeconds ?: 0L) * 1000
             audioViewModel.updateAudioInfo(
                 uri = currentUri,
                 info = merged,
@@ -790,7 +796,7 @@ private fun createAudioPlayer(
         context = context,
     )
     return ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, MusicExtractorsFactory()))
         .build()
         .apply {
             playWhenReady = true

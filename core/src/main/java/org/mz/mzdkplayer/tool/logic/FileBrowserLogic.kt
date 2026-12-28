@@ -269,7 +269,7 @@ object FileBrowserLogic {
      * - 跳过 `.`、`..` 和空名条目；
      * - 同名条目只保留第一个。
      *
-     * href 会先做一次百分号解码，解码失败（例如文件名里带裸 `%`）时按原样使用。
+     * 只解码路径，保留查询参数的原始编码，避免签名失效。
      * `</a>` 之后那段文本只有在文件（非目录）时才解析为字节数。
      */
     fun parseHttpDirectoryListing(html: String, baseUrl: String): List<HttpDirEntry> {
@@ -278,7 +278,9 @@ object FileBrowserLogic {
 
         while (matcher.find()) {
             val rawHref = matcher.group(1) ?: continue
-            val href = decodeUrlComponent(rawHref)
+            val rawPath = rawHref.substringBefore('?').substringBefore('#')
+            val path = decodeUrlComponent(rawPath)
+            val href = path + rawHref.substring(rawPath.length)
             val afterAnchorText = matcher.group(3) ?: ""
 
             if (href.startsWith("#") || href.startsWith("javascript:")) continue
@@ -287,8 +289,8 @@ object FileBrowserLogic {
             val resolved = runCatching { resolveHttpUrl(href, baseUrl) }.getOrNull() ?: continue
             if (!isHttpSubPath(resolved, baseUrl)) continue
 
-            val isDirectory = href.endsWith("/")
-            val cleanHref = href.trimEnd('/')
+            val isDirectory = path.endsWith("/")
+            val cleanHref = path.trimEnd('/')
             val name = cleanHref.substringAfterLast("/", cleanHref)
             if (isHiddenDirEntry(name)) continue
 

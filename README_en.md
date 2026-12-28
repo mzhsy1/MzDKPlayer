@@ -91,7 +91,8 @@ MzDKPlayer supports audio passthrough, allowing raw audio signals (source) to be
 
 ### 🎵 Audio Formats
 
-* **Lossless/Hi-Fi**: **FLAC**, WAV, ALAC (Apple Lossless)
+* **Lossless/Hi-Fi**: **FLAC**, WAV, ALAC (Apple Lossless), APE (Monkey’s Audio)
+  * The TV and phone music players use [JMAC](https://central.sonatype.com/artifact/com.tianscar.javasound/jmac/1.7.6) for mono and stereo APE 3.93–3.99 playback, with seeking and APEv2 tags.
 * **General Formats**: MP3, AAC, OGG, Opus, WMA
 * **Cinema-grade Tracks**: **DTS**, **DTS-HD**, **TrueHD**, AC3 (Dolby Digital), E-AC3
 

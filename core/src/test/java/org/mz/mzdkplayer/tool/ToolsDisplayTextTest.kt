@@ -170,6 +170,8 @@ class ToolsDisplayTextTest {
         assertEquals("Opus", Tools.inferAudioFormatType("audio/opus"))
         assertEquals("Vorbis", Tools.inferAudioFormatType("audio/vorbis"))
         assertEquals("FLAC (Free Lossless Audio Codec)", Tools.inferAudioFormatType("audio/flac"))
+        assertEquals("APE (Monkey's Audio)", Tools.inferAudioFormatType("audio/ape"))
+        assertEquals("APE (Monkey's Audio)", Tools.inferAudioFormatType("audio/x-ape"))
         assertEquals("PCM (Uncompressed)", Tools.inferAudioFormatType("audio/raw"))
         assertEquals("WAV (PCM)", Tools.inferAudioFormatType("audio/x-wav"))
         assertEquals("MP3 (MPEG-1 Audio Layer III)", Tools.inferAudioFormatType("audio/mpeg"))

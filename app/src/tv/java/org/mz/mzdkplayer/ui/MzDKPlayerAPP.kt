@@ -74,6 +74,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import org.mz.mzdkplayer.MzDkPlayerApplication
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.FTPConnection
 import org.mz.mzdkplayer.data.model.NFSConnection
 import org.mz.mzdkplayer.data.model.WebDavConnection
@@ -84,6 +85,7 @@ import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.tool.Tools.toSafeInt
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.audioplayer.AudioPlayerScreen
+import org.mz.mzdkplayer.ui.audioplayer.resolveAudioQueue
 
 import org.mz.mzdkplayer.ui.picviewer.PicViewerScreen
 import org.mz.mzdkplayer.ui.screen.common.EditTMDBInfoScreen
@@ -343,8 +345,9 @@ fun MzDKPlayerAPP(
             LaunchedEffect(windowFocused) {
                 if (!windowFocused) return@LaunchedEffect
                 delay(150)
-                // 首页的弹窗关闭后会恢复卡片焦点，内容区已有焦点时保留当前位置。
-                if (currentHomeRoute == "HomePage" && contentHasFocus) return@LaunchedEffect
+                // 保留首页恢复的卡片焦点和播放页返回后历史页恢复的音频标签。
+                val route = homeNavController.currentDestination?.route
+                if (contentHasFocus && (route == "HomePage" || route == "HistoryPage")) return@LaunchedEffect
                 runCatching { contentFocusRequest.requestFocus() }
             }
 
@@ -443,33 +446,35 @@ fun MzDKPlayerAPP(
                 }
             }
         }
-        composable("AudioPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}/{currentIndex}") { backStackEntry ->
-
-            //页面路由对应的页面组件
-            val sourceUri = backStackEntry.arguments?.getString("sourceUri")
-            val dataSourceType = backStackEntry.arguments?.getString("dataSourceType")
-            val fileName = backStackEntry.arguments?.getString("fileName")
-            val currentIndex = backStackEntry.arguments?.getString("currentIndex") ?: "1"
-            val connectionNameEncoded = backStackEntry.arguments?.getString("connectionName")
-            val connectionName = connectionNameEncoded?.fromBase64() ?: context.getString(R.string.ui_label_unknown)
-            // 从 Repository 获取播放列表
-            val extraList by AudioPlaylistRepository.playlist.collectAsState()
-            // 检查参数是否不为空，并渲染屏幕
-            if (sourceUri != null && dataSourceType != null) {
-                Log.d("sourceUri", sourceUri)
-                Log.d("dataSourceType", dataSourceType)
-                AudioPlayerScreen(
-                    sourceUri.fromBase64(),
-                    dataSourceType,
-                    fileName?.fromBase64() ?: context.getString(R.string.ui_label_unknown_filename),
-                    extraList,
-                    currentIndex = currentIndex,
-                    connectionName,
-                    mediaHistoryViewModel,
-                    audioViewModel = audioViewModel
-
+        composable(
+            route = "AudioPlayer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}/{currentIndex}?startMs={startMs}",
+            arguments = listOf(navArgument("startMs") {
+                type = NavType.LongType
+                defaultValue = 0L
+            })
+        ) { backStackEntry ->
+            val args = backStackEntry.arguments ?: return@composable
+            val uri = args.getString("sourceUri")?.fromBase64() ?: return@composable
+            val protocol = args.getString("dataSourceType") ?: return@composable
+            val name = args.getString("fileName")?.fromBase64() ?: stringResource(R.string.ui_label_unknown_filename)
+            val queue = remember(backStackEntry) {
+                resolveAudioQueue(
+                    AudioItem(uri, name, protocol),
+                    args.getString("currentIndex")?.toIntOrNull(),
+                    AudioPlaylistRepository.getPlaylist()
                 )
             }
+            AudioPlayerScreen(
+                mediaUri = uri,
+                dataSourceType = protocol,
+                fileName = name,
+                extraList = queue.tracks,
+                currentIndex = queue.index,
+                startMs = args.getLong("startMs"),
+                connectionName = args.getString("connectionName")?.fromBase64() ?: stringResource(R.string.ui_label_unknown),
+                mediaHistoryViewModel = mediaHistoryViewModel,
+                audioViewModel = audioViewModel
+            )
         }
         composable("PicViewer/{sourceUri}/{dataSourceType}/{fileName}/{connectionName}") { backStackEntry ->
 

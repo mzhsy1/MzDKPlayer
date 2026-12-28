@@ -8,6 +8,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.PhoneThemeMode
 import org.mz.mzdkplayer.data.repository.AudioPlaylistRepository
 import org.mz.mzdkplayer.tool.Tools.fromBase64
@@ -95,6 +96,16 @@ internal fun PhoneNavGraph(
                 showRecentlyWatched = settingsState.phoneHomeRecentlyWatched,
                 showRecentlyAdded = settingsState.phoneHomeRecentlyAdded,
                 showRecentlyVisited = settingsState.phoneHomeRecentlyVisited,
+                onPlayAudio = { file ->
+                    val track = AudioItem(file.mediaUri, file.fileName, file.protocolName)
+                    val index = AudioPlaylistRepository.getPlaylist().indexOfFirst {
+                        it.uri == track.uri && it.dataSourceType == track.dataSourceType
+                    }
+                    if (index < 0) AudioPlaylistRepository.setPlaylist(listOf(track))
+                    navController.navigate(
+                        PhoneRoutes.audio(index.coerceAtLeast(0), file.protocolName, file.connectionName)
+                    )
+                },
                 onPlay = { sourceUri, dataSourceType, fileName, connectionName ->
                     navController.navigate(
                         PhoneRoutes.player(sourceUri, dataSourceType, fileName, connectionName)

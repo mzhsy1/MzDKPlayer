@@ -1,110 +1,47 @@
 package org.mz.mzdkplayer.ui.audioplayer.components
 
-import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.common.Tracks
-import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import org.mz.mzdkplayer.data.datasource.SmbDataSourceFactory
-import androidx.core.net.toUri
-import androidx.media3.common.AudioAttributes
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-import androidx.media3.extractor.DefaultExtractorsFactory
-import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.datasource.FtpDataSourceFactory
 import org.mz.mzdkplayer.data.datasource.NFSDataSourceFactory
 import org.mz.mzdkplayer.data.datasource.SmbDataSourceConfig
+import org.mz.mzdkplayer.data.datasource.SmbDataSourceFactory
 import org.mz.mzdkplayer.data.datasource.WebDavDataSourceFactory
+import org.mz.mzdkplayer.data.model.AudioItem
+import org.mz.mzdkplayer.player.exo.ape.MusicExtractorsFactory
 import org.mz.mzdkplayer.viewmodel.AudioPlayerViewModel
 
-@OptIn(UnstableApi::class)
-@SuppressLint("SuspiciousIndentation")
 @Composable
-fun BuilderMzAudioPlayer(
-    context: Context,
-    mediaUri: String,
+internal fun BuilderMzAudioPlayer(
     exoPlayer: ExoPlayer,
-    dataSourceType: String,
     extraList: List<AudioItem>,
-    currentIndex: String,
+    currentIndex: Int,
+    startMs: Long,
     audioPlayerViewModel: AudioPlayerViewModel
 ) {
-
-
-    LaunchedEffect(Unit) {
-        Log.d("播放器uri", mediaUri)
-
-//        // 创建媒体项列表
-        val mediaItems = mutableListOf<MediaItem>()
-
-        // 添加当前播放的媒体项
-//        val currentMediaItem = if (mediaUri.startsWith("smb://") || mediaUri.startsWith("http://") || mediaUri.startsWith(
-//                "https://"
-//            ) || mediaUri.startsWith("ftp://") || mediaUri.startsWith("nfs://")
-//        ) {
-//            MediaItem.fromUri(mediaUri)
-//        } else {
-//            // 处理本地文件路径
-//            val uri = if (mediaUri.startsWith("file://")) {
-//                mediaUri.toUri()
-//            } else {
-//                // 假设是文件路径，添加 file:// 前缀
-//                "file://$mediaUri".toUri()
-//            }
-//            Log.d("MediaItemUri", uri.toString())
-//            MediaItem.fromUri(uri)
-//        }
-//        mediaItems.add(currentMediaItem)
-
-        // 添加额外的媒体项到播放列表
-        for (audioItem in extraList) {
-            val extraMediaItem = if (audioItem.uri.startsWith("smb://") || audioItem.uri.startsWith("http://") || audioItem.uri.startsWith(
-                    "https://"
-                ) || audioItem.uri.startsWith("ftp://") || audioItem.uri.startsWith("nfs://")
-            ) {
-                MediaItem.fromUri(audioItem.uri)
-            } else {
-                val uri = if (audioItem.uri.startsWith("file://")) {
-                    audioItem.uri.toUri()
-                } else {
-                    "file://${audioItem.uri}".toUri()
-                }
-                Log.d("ExtraMediaItemUri", uri.toString())
-                MediaItem.fromUri(uri)
-            }
-            mediaItems.add(extraMediaItem)
-        }
-
-        // 清除现有的播放列表并添加新的媒体项
-        exoPlayer.clearMediaItems()
-        exoPlayer.addMediaItems(mediaItems)
-        exoPlayer.seekTo(currentIndex.toInt(), 0) // ⭐ 关键：跳到指定位置
-        audioPlayerViewModel.selectedAtIndex = currentIndex.toInt()
-        exoPlayer.prepare()
-        exoPlayer.addListener(object : Player.Listener {
-            override fun onTracksChanged(tracks: Tracks) {
-
-
-            }
-
-        })
-    }
-
     LaunchedEffect(exoPlayer) {
-        Log.d("exoPlayerInit", "开始初始化exoPlayer")
+        val mediaItems = extraList.map { track ->
+            val uri = if (track.uri.startsWith("/")) "file://${track.uri}" else track.uri
+            MediaItem.fromUri(uri)
+        }
+        // 一次指定起始曲目和断点，避免先加载第 0 首的封面和歌词。
+        exoPlayer.setMediaItems(mediaItems, currentIndex, startMs)
+        audioPlayerViewModel.selectedAtIndex = currentIndex
+        exoPlayer.prepare()
     }
 }
 
@@ -157,7 +94,7 @@ fun rememberAudioPlayer(context: Context, mediaUri: String, dataSourceType: Stri
             .setSeekForwardIncrementMs(30000)
             .setSeekBackIncrementMs(30000)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(dataSourceFactory)
+                DefaultMediaSourceFactory(dataSourceFactory, MusicExtractorsFactory())
             )
             .setRenderersFactory(renderersFactory)
             .build()

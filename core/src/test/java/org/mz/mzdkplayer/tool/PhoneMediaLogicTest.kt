@@ -64,6 +64,20 @@ class PhoneMediaLogicTest {
     }
 
     @Test
+    fun `点击 APE 按文件名识别并保留混合队列中的原始播放地址`() {
+        val url = "https://example.org/stream?id=2"
+        val track = item("第二首.APE", uri = url)
+        val siblings = listOf(item("第一首.flac"), item("目录.ape", dir = true), track, item("第三首.mp3"))
+
+        val open = PhoneMediaLogic.openFor(track, siblings, "HTTP", "音乐")
+
+        assertEquals(PhoneMediaLogic.Kind.AUDIO, open?.kind)
+        assertEquals(1, open?.currentIndex)
+        assertEquals(url, open?.audioItems?.get(1)?.uri)
+        assertEquals(listOf("第一首.flac", "第二首.APE", "第三首.mp3"), open?.audioItems?.map { it.fileName })
+    }
+
+    @Test
     fun `音频播放地址就是条目里算好的那一个`() {
         val siblings = listOf(
             item("第一首.mp3", uri = "ftp://user:pwd@host:21/music/a.mp3"),

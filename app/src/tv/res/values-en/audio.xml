@@ -1,0 +1,6 @@
+<resources>
+    <string name="audio_mode_order">Play in order</string>
+    <string name="audio_mode_repeat_one">Repeat one</string>
+    <string name="audio_mode_repeat_all">Repeat all</string>
+    <string name="audio_mode_shuffle">Shuffle</string>
+</resources>

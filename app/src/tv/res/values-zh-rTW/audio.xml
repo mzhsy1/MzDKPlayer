@@ -1,0 +1,6 @@
+<resources>
+    <string name="audio_mode_order">依序播放</string>
+    <string name="audio_mode_repeat_one">單曲循環</string>
+    <string name="audio_mode_repeat_all">列表循環</string>
+    <string name="audio_mode_shuffle">隨機播放</string>
+</resources>

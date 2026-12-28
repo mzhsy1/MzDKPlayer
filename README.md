@@ -91,7 +91,8 @@ MzDKPlayer 支持音频直通功能，可以将原始音频信号（源码）直
 
 ### 🎵 音频格式 (Audio)
 
-* **无损/高保真**：**FLAC**, WAV, ALAC (Apple Lossless)
+* **无损/高保真**：**FLAC**, WAV, ALAC (Apple Lossless), APE (Monkey’s Audio)
+  * 电视和手机音乐播放器通过 [JMAC](https://central.sonatype.com/artifact/com.tianscar.javasound/jmac/1.7.6) 解码 APE 3.93–3.99 的单声道和双声道文件，支持进度定位和 APEv2 标签。
 * **通用格式**：MP3, AAC, OGG, Opus, WMA
 * **影院级音轨**：**DTS**, **DTS-HD**, **TrueHD**, AC3 (Dolby Digital), E-AC3
 

@@ -313,7 +313,7 @@ fun SMBFileListScreen(
                                                             // 处理音频文件点击
                                                             val audioFiles =
                                                                 files.filter { smbFile ->
-                                                                    Tools.containsAudioFormat(
+                                                                    !smbFile.isDirectory && Tools.containsAudioFormat(
                                                                         Tools.extractFileExtension(
                                                                             smbFile.name
                                                                         )

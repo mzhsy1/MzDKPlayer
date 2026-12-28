@@ -5,88 +5,54 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
-import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.palette.graphics.Palette
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
-import androidx.compose.ui.res.stringResource
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import java.io.InputStream
+import java.net.URL
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.data.datasource.FtpDataSource
+import org.mz.mzdkplayer.data.datasource.SmbUtils
+import org.mz.mzdkplayer.data.datasource.WebDavDataSource
 import org.mz.mzdkplayer.data.model.AudioInfo
 import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.MediaHistoryRecord
-
-import org.mz.mzdkplayer.data.datasource.SmbUtils
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.tool.Tools.saveCoverImageToInternalStorage
-import org.mz.mzdkplayer.data.datasource.FtpDataSource
-import org.mz.mzdkplayer.data.datasource.WebDavDataSource
 import org.mz.mzdkplayer.tool.metadata.createArtworkBitmap
 import org.mz.mzdkplayer.tool.metadata.extractAudioInfoAndLyricsFromStream
-import org.mz.mzdkplayer.common.handleDPadKeyEvents
-
+import org.mz.mzdkplayer.tool.metadata.isApeAudio
+import org.mz.mzdkplayer.tool.metadata.readApeAudioInfo
 import org.mz.mzdkplayer.ui.audioplayer.components.*
-
 import org.mz.mzdkplayer.ui.screen.common.showToast
+import org.mz.mzdkplayer.ui.videoplayer.BackPress
 import org.mz.mzdkplayer.viewmodel.AudioPlayerViewModel
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.MediaHistoryViewModel
-import org.mz.mzdkplayer.ui.videoplayer.BackPress
-
-
-import java.io.InputStream
-import java.net.URL
-import java.util.Locale
-import kotlin.math.abs
-
-import kotlin.time.Duration.Companion.milliseconds
 
 // --- 主要 Composable ---
 
@@ -103,43 +69,29 @@ fun AudioPlayerScreen(
     dataSourceType: String,
     fileName: String,
     extraList: List<AudioItem>,
-    currentIndex: String,
+    currentIndex: Int,
+    startMs: Long,
     connectionName: String,
     mediaHistoryViewModel: MediaHistoryViewModel,
     audioViewModel: AudioViewModel
 ) {
     val context = LocalContext.current
     val exoPlayer = rememberAudioPlayer(context, mediaUri, dataSourceType)
-    val audioPlayerState = rememberAudioPlayerState(hideSeconds = 6)
     val audioPlayerViewModel: AudioPlayerViewModel = viewModel()
     var backPressState by remember { mutableStateOf<BackPress>(BackPress.Idle) }
-    var contentCurrentPosition by remember { mutableLongStateOf(0L) }
+    var contentCurrentPosition by remember { mutableLongStateOf(startMs) }
     var isPlaying: Boolean by remember { mutableStateOf(exoPlayer.isPlaying) }
-    var sampleMimeType: String by remember { mutableStateOf("") }
+    var durationMs by remember(exoPlayer) { mutableLongStateOf(0L) }
 
     var audioInfo: AudioInfo? by remember { mutableStateOf(null) } // 存储 audioInfo，包含所有音频信息
     var currentMediaUri by remember { mutableStateOf(mediaUri) }
     var currentFileName by remember { mutableStateOf(fileName) } // 替换原来的 fileName 状态
-    var isAudioInfoLoading by remember { mutableStateOf(false) } // 添加加载状态
+    var isAudioInfoLoading by remember { mutableStateOf(true) } // 添加加载状态
 
     // 添加缓存状态，用于在单曲循环时恢复音频信息
     var cachedAudioInfo by remember { mutableStateOf<AudioInfo?>(null) }
-// 获取 audioSessionId
-    val audioSessionId = remember(exoPlayer) { exoPlayer.audioSessionId }
-    // 添加Seek状态，用于跟踪快速Seek操作
-    var isSeeking by remember { mutableStateOf(false) }
-    var lastSeekTime by remember { mutableLongStateOf(0L) }
-// 1. 定义一个状态来存储动态变化的 AudioSessionId
     var currentAudioSessionId by remember { mutableIntStateOf(exoPlayer.audioSessionId) }
-    BuilderMzAudioPlayer(
-        context,
-        currentMediaUri,
-        exoPlayer,
-        dataSourceType,
-        extraList,
-        currentIndex,
-        audioPlayerViewModel
-    )
+    BuilderMzAudioPlayer(exoPlayer, extraList, currentIndex, startMs, audioPlayerViewModel)
 
     // ==================== 播放进度持久化 ====================
     // 上一次写入数据库的播放位置，用于给「定时保存」去重，避免同一进度反复写库
@@ -233,13 +185,13 @@ fun AudioPlayerScreen(
         )
     }
 
-    // 2. 权限启动器
+    val spectrumPermissionMessage = stringResource(R.string.ui_label_no_recording_permission_spectrum)
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         hasAudioPermission = isGranted
         if (!isGranted) {
-            showToast(context, context.getString(R.string.ui_label_no_recording_permission_spectrum))
+            showToast(context, spectrumPermissionMessage)
         }
     }
 
@@ -276,173 +228,99 @@ fun AudioPlayerScreen(
             // 如果已经加载好了，直接跳过后面的流解析逻辑
             return@LaunchedEffect
         }
-        // --- 缓存判断结束 --
-        // 获取当前媒体项的 MIME 类型 - 改进逻辑
-        var mimeType: String? = null
-
-        // 首先尝试从文件扩展名推断
-        val fileExtension = currentMediaUri.substringAfterLast(".", "").lowercase()
-        val mimeTypeFromExtension = when (fileExtension) {
-            "flac" -> "audio/flac"
-            "mp3" -> "audio/mpeg"
-            "wav" -> "audio/wav"
-            "aac" -> "audio/aac"
-            "m4a" -> "audio/mp4"
-            else -> null
-        }
-
-        Log.e("sampleMimeType1", currentMediaUri + (mimeTypeFromExtension ?: "null"))
-
-        // 尝试从播放器获取实际 MIME 类型
-        var retryCount = 0
-        val maxRetries = 10 // 最多重试10次，每次等待100ms，总共1秒
-        while (retryCount < maxRetries) {
-            delay(100.milliseconds) // 等待100ms让播放器准备好
-            val playerMimeType = exoPlayer.audioFormat?.sampleMimeType
-            if (playerMimeType != null) {
-                mimeType = playerMimeType
-                break
-            }
-            retryCount++
-        }
-
-        Log.e("sampleMimeType2", currentMediaUri + (mimeType ?: "null"))
-
-        // 如果播放器获取失败，使用从扩展名推断的 MIME 类型
-        if (mimeType == null) {
-            mimeType = mimeTypeFromExtension ?: "audio/mpeg" // 默认为 mp3
-        }
-
-        Log.e("sampleMimeType3", currentMediaUri + mimeType)
-
-        withContext(Dispatchers.IO) {
-            try {
+        val uri = currentMediaUri
+        val name = currentFileName
+        try {
+            val info = withContext(Dispatchers.IO) {
+                // APE 提取器给播放器输出的是 PCM，元数据需要从原文件的 APEv2 标签读取。
+                if (isApeAudio(name, uri)) {
+                    return@withContext readApeAudioInfo(context, uri, dataSourceType, name)
+                }
+                val mimeType = when (uri.toUri().lastPathSegment?.substringAfterLast('.')?.lowercase()) {
+                    "flac" -> "audio/flac"
+                    "wav" -> "audio/wav"
+                    "aac" -> "audio/aac"
+                    "m4a" -> "audio/mp4"
+                    "mp3" -> "audio/mpeg"
+                    else -> withContext(Dispatchers.Main) {
+                        exoPlayer.audioFormat?.sampleMimeType ?: "audio/mpeg"
+                    }
+                }
                 val inputStream: InputStream? =
-                    when (currentMediaUri.toUri().scheme?.lowercase()) {
+                    when (uri.toUri().scheme?.lowercase()) {
                         "smb" -> SmbUtils.openSmbFileInputStream(
-                            currentMediaUri.toUri(),
+                            uri.toUri(),
                             mimeType
                         )
 
                         "http", "https" -> {
                             when (dataSourceType) {
                                 "WEBDAV" -> SmbUtils.openWebDavFileInputStream(
-                                    currentMediaUri.toUri(),
+                                    uri.toUri(),
                                     mimeType
                                 )
 
                                 "HTTP" -> SmbUtils.openHTTPLinkXmlInputStream(
-                                    currentMediaUri,
+                                    uri,
                                     mimeType
                                 )
 
-                                else -> URL(currentMediaUri).openStream()
+                                else -> URL(uri).openStream()
                             }
                         }
 
-                        "file" -> context.contentResolver.openInputStream(currentMediaUri.toUri())
-                            ?: throw java.io.IOException("Could not open file input stream for $currentMediaUri")
+                        "file" -> context.contentResolver.openInputStream(uri.toUri())
+                            ?: throw java.io.IOException("Could not open file input stream for $uri")
 
                         "ftp" -> SmbUtils.openFtpFileInputStream(
-                            currentMediaUri.toUri(),
+                            uri.toUri(),
                             mimeType
                         )
 
                         "nfs" -> SmbUtils.openNfsFileInputStream(
-                            currentMediaUri.toUri(),
+                            uri.toUri(),
                             mimeType
                         )
 
                         else -> {
                             Log.w(
                                 "AudioPlayerScreen",
-                                "Unsupported scheme for URI: $currentMediaUri"
+                                "Unsupported scheme for URI: $uri"
                             )
                             null
                         }
                     }
-
-                Log.d(
-                    "AudioPlayerScreen",
-                    "Opened input stream for $currentMediaUri with MIME: $mimeType"
-                )
-
-                inputStream?.use { stream ->
-                    // 关键：调用工具函数获取 audioInfo，其中包含 lyrics
-                    // 1. 【IO线程】耗时操作：解析流
-                    val info = extractAudioInfoAndLyricsFromStream(context, stream, mimeType)
-
-                    // 注意：虽然 Compose 允许在后台线程更新 State，但为了安全最好也在 Main 更新
-                    withContext(Dispatchers.Main) {
-                        audioInfo = info
-                        cachedAudioInfo = info
-                    }
-                    // 2. 拿到 info 后，保存封面并回写数据库
-                    if (info != null) {
-                        Log.i("AudioPlayerScreen", "开始回写元数据")
-                        // 3. 【切换回 Main 线程】获取播放器信息并提交
-                        // 2. 【IO线程】耗时操作：保存图片到本地 (这是文件操作，必须在 IO 线程)
-                        val savedCoverPath = saveCoverImageToInternalStorage(
-                            context,
-                            currentMediaUri,
-                            info.artworkData
-                        )
-                        withContext(Dispatchers.Main) {
-                            Log.i("AudioPlayerScreen", "切回主线程准备回写")
-
-                            // 只有在主线程才能安全访问 exoPlayer
-                            val currentDuration =
-                                if (exoPlayer.duration != C.TIME_UNSET) exoPlayer.duration else 0L
-
-                            // ViewModel 的调用可以在主线程，因为它内部自己会 launch(Dispatchers.IO)
-                            audioViewModel.updateAudioInfo(
-                                uri = currentMediaUri,
-                                info = info,
-                                localCoverPath = savedCoverPath,
-                                duration = currentDuration,
-                                isDetailsLoaded = true
-                            )
-                            Log.i("AudioPlayerScreen", "已触发 ViewModel 回写")
-                        }
-                        //Log.i("AudioPlayerScreen", "已回写元数据到数据库")
-                    }
-                    Log.i("AudioPlayerScreen", "Loaded audio info and lyrics for $currentMediaUri")
-                } ?: Log.e("AudioPlayerScreen", "Failed to open input stream for $currentMediaUri")
-            } catch (e: Exception) {
-                Log.e(
-                    "AudioPlayerScreen",
-                    "Failed to load audio info or lyrics from $currentMediaUri",
-                    e
-                )
-            } finally {
-                isAudioInfoLoading = false
+                inputStream?.use { extractAudioInfoAndLyricsFromStream(context, it, mimeType, name) }
             }
+            audioInfo = info
+            cachedAudioInfo = info
+            if (info != null) {
+                val savedCoverPath = withContext(Dispatchers.IO) {
+                    saveCoverImageToInternalStorage(context, uri, info.artworkData)
+                }
+                audioViewModel.updateAudioInfo(
+                    uri = uri,
+                    info = info,
+                    localCoverPath = savedCoverPath,
+                    duration = exoPlayer.duration.takeIf { it > 0 } ?: (info.durationSeconds ?: 0L) * 1000,
+                    isDetailsLoaded = true
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("AudioPlayerScreen", "Failed to load audio info or lyrics from $uri", e)
+        } finally {
+            isAudioInfoLoading = false
         }
+
     }
 
-
-    LaunchedEffect(exoPlayer) {
-        exoPlayer.addListener(object : Player.Listener {
-
+    DisposableEffect(exoPlayer) {
+        val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                when (playbackState) {
-                    Player.STATE_READY -> {
-                        sampleMimeType = exoPlayer.audioFormat?.sampleMimeType.toString()
-                        Log.d("AudioPlayerScreen", "Player ready, MIME type: $sampleMimeType")
-                    }
-
-                    Player.STATE_BUFFERING -> {}
-                    Player.STATE_ENDED -> {
-                        // 播放结束时，如果是单曲循环模式，恢复音频信息
-                        if (exoPlayer.repeatMode == Player.REPEAT_MODE_ONE) {
-                            if (cachedAudioInfo != null) {
-                                audioInfo = cachedAudioInfo
-                            }
-                        }
-                    }
-
-                    Player.STATE_IDLE -> {}
-
+                if (playbackState == Player.STATE_ENDED && exoPlayer.repeatMode == Player.REPEAT_MODE_ONE) {
+                    cachedAudioInfo?.let { audioInfo = it }
                 }
             }
 
@@ -454,17 +332,13 @@ fun AudioPlayerScreen(
                     val newUri = mediaItem?.localConfiguration?.uri?.toString() ?: return
                     Log.d("onMediaItemTransition", "Transitioning to new URI: $newUri")
                     currentMediaUri = newUri
-                    audioInfo = null // 重置音频信息，触发重新加载
-                    isAudioInfoLoading = true // 设置加载状态
-                    currentFileName = Tools.extractFileNameFromUri(newUri)
-
-                    // ✅ 查找当前 URI 在 extraList 中的索引
-                    val newIndex = extraList.indexOfFirst { it.uri == newUri }
-                    if (newIndex != -1) {
-                        audioPlayerViewModel.selectedAtIndex = newIndex
-                    } else {
-                        Log.w("AudioPlayerScreen", "Could not find index for URI: $newUri")
-                    }
+                    contentCurrentPosition = exoPlayer.currentPosition
+                    audioInfo = null
+                    isAudioInfoLoading = true
+                    val index = exoPlayer.currentMediaItemIndex
+                    audioPlayerViewModel.selectedAtIndex = index
+                    currentFileName = extraList.getOrNull(index)?.fileName
+                        ?: Tools.extractFileNameFromUri(newUri.substringBefore('?'))
                 } else {
                     Log.d("onMediaItemTransition", "Repeat transition - keeping current audio info")
                 }
@@ -491,20 +365,13 @@ fun AudioPlayerScreen(
                 reason: Int
             ) {
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                // 当发生位置跳跃时，标记正在Seek
-                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
-                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
-                ) {
-                    isSeeking = true
-                    lastSeekTime = System.currentTimeMillis()
-                }
+                contentCurrentPosition = newPosition.positionMs
             }
 
-        })
-    }
-// 2. 注册监听器，专门监听 SessionId 的变化
-    DisposableEffect(exoPlayer) {
-        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                durationMs = player.duration.coerceAtLeast(0L)
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 super.onAudioSessionIdChanged(audioSessionId)
                 Log.d("audioSessionIdC", "Got new ID: $audioSessionId")
@@ -526,39 +393,12 @@ fun AudioPlayerScreen(
             exoPlayer.removeListener(listener)
         }
     }
-    // 处理播放进度更新，使用防抖机制避免快速Seek时的问题
-    LaunchedEffect(exoPlayer) {
-        var lastUpdateTime = System.currentTimeMillis()
-        val debounceDelay = 300L // 300ms防抖延迟
-
-        while (true) {
-
-            delay(100) // 检查间隔改为100ms
-
-            val currentTime = System.currentTimeMillis()
-            val currentPosition = exoPlayer.currentPosition
-
-            // 检查是否仍在Seek状态中
-            val isCurrentlySeeking = isSeeking && (currentTime - lastSeekTime < 600) // 1秒内认为仍在Seek
-
-            // 只有当时间间隔超过防抖延迟且不在Seek状态时才更新位置
-            if (!isCurrentlySeeking && currentTime - lastUpdateTime > debounceDelay) {
-                contentCurrentPosition = currentPosition
-                lastUpdateTime = currentTime
-            }
-
-            // 如果Seek状态持续超过1秒，重置Seek状态
-            if (isSeeking && currentTime - lastSeekTime > 600) {
-                isSeeking = false
-            }
-        }
-    }
-
-    // 处理Seek结束状态
-    LaunchedEffect(contentCurrentPosition) {
-        // 当位置更新时，重置Seek状态
-        if (isSeeking) {
-            isSeeking = false
+    // 跳转时由 onPositionDiscontinuity 立即同步，正常播放时定时更新。
+    LaunchedEffect(exoPlayer, isPlaying) {
+        contentCurrentPosition = exoPlayer.currentPosition
+        while (isPlaying) {
+            delay(200)
+            contentCurrentPosition = exoPlayer.currentPosition
         }
     }
 
@@ -569,50 +409,43 @@ fun AudioPlayerScreen(
             backPressState = BackPress.Idle // 重置状态
         }
     }
+    val exitMessage = stringResource(R.string.ui_label_press_again_to_exit)
     BackHandler(backPressState == BackPress.Idle) {
         backPressState = BackPress.InitialTouch
         // 提示必须在按键回调里发：原来写在组合里的 if (showToast) 属于组合期副作用，
         // 播放页每次重组都会重新 show 一遍、把 3 秒的自动消失计时重置，
         // 于是提示有时正常消失、有时一直挂在屏幕上（与视频播放页同一处问题）
-        showToast(context, context.getString(R.string.ui_label_press_again_to_exit))
+        showToast(context, exitMessage)
     }
 
-    LaunchedEffect(audioSessionId) {
-        Log.d("audioSessionId", audioSessionId.toString())
+    val playFocus = remember { FocusRequester() }
+    val queueVisible = audioPlayerViewModel.atpVisibility
+    LaunchedEffect(queueVisible) {
+        if (!queueVisible) playFocus.requestFocus()
     }
-    val pulseState = rememberAudioPlayerPulseState()
-    val focusRequester = remember { FocusRequester() }
 
-    // 1. 处理封面图（前景小图）：使用 remember 缓存 bitmap
-    val coverBitmap: Bitmap? = remember(audioInfo, currentMediaUri) {
-        val data = audioInfo?.artworkData
-        val path = audioInfo?.localCoverPath
-        Log.d("AudioPlayerScreen",path.toString())
-        if (data != null && data.isNotEmpty()) {
-            createArtworkBitmap(data)
-        } else if (!path.isNullOrEmpty()) {
-            BitmapFactory.decodeFile(path)
-        } else {
-            null
+    // 封面只解码一次，唱片和背景取色共用，切歌时取消上一张的解码结果。
+    val coverBitmap by produceState<Bitmap?>(null, audioInfo, currentMediaUri) {
+        val info = audioInfo
+        value = withContext(Dispatchers.IO) {
+            info?.artworkData?.takeIf { it.isNotEmpty() }?.let(::createArtworkBitmap)
+                ?: info?.localCoverPath?.takeIf { it.isNotBlank() }?.let(BitmapFactory::decodeFile)
         }
     }
 
-    // 4. 根布局 Box
     Box(
-        Modifier
-            // 处理遥控器按键事件 (保留你原有的逻辑)
-            .dPadEvents(
-                exoPlayer,
-                audioPlayerState,
-                pulseState,
-                audioPlayerViewModel,
-                focusRequester
-            )
-            .fillMaxSize()
+        Modifier.fillMaxSize().onKeyEvent { event ->
+            when (event.key) {
+                Key.Menu, Key.ButtonY -> {
+                    audioPlayerViewModel.atpVisibility = true
+                    true
+                }
+                else -> false
+            }
+        }
     ) {
         // --- 背景层 ---
         AudioPlayerBackground(
-            audioInfo = audioInfo,
             coverBitmap = coverBitmap,
             isPlaying = isPlaying,
             currentAudioSessionId = currentAudioSessionId,
@@ -620,7 +453,6 @@ fun AudioPlayerScreen(
         )
 
         // --- 内容层 ---
-        val safeDurationMs = if (exoPlayer.duration != C.TIME_UNSET) exoPlayer.duration else 0L
         AudioPlayerMainContent(
             audioInfo = audioInfo,
             isAudioInfoLoading = isAudioInfoLoading,
@@ -628,76 +460,24 @@ fun AudioPlayerScreen(
             coverBitmap = coverBitmap,
             isPlaying = isPlaying,
             currentPositionProvider = { contentCurrentPosition },
-            exoPlayer = exoPlayer,
-            audioPlayerState = audioPlayerState,
-            audioPlayerViewModel = audioPlayerViewModel,
-            safeDurationMs = safeDurationMs
+            player = exoPlayer,
+            durationMs = durationMs,
+            playFocus = playFocus,
+            queueVisible = queueVisible,
+            onShowQueue = { audioPlayerViewModel.atpVisibility = true }
         )
 
         // --- 浮层：侧边播放列表 ---
         AudioPlaylistSidePanel(
-            isVisible = audioPlayerViewModel.atpVisibility,
-            onVisibilityChange = { 
+            isVisible = queueVisible,
+            onVisibilityChange = {
                 audioPlayerViewModel.atpVisibility = it
                 if (!it) audioPlayerViewModel.atpFocus = false
             },
             audioPlayerViewModel = audioPlayerViewModel,
             extraList = extraList,
             exoPlayer = exoPlayer,
-            focusRequester = focusRequester,
             modifier = Modifier.align(AbsoluteAlignment.CenterRight)
         )
     }
 }
-
-
-// --- D-Pad 事件修饰符 ---
-private fun Modifier.dPadEvents(
-    exoPlayer: ExoPlayer,
-    audioPlayerState: AudioPlayerState,
-    pulseState: AudioPlayerPulseState,
-    audioPlayerViewModel: AudioPlayerViewModel,
-    focusRequester: FocusRequester
-): Modifier = handleDPadKeyEvents(
-    onLeft = {
-    },
-    onRight = {
-    },
-    onUp = {
-    },
-    onDown = {
-
-    },
-    onEnter = {
-        focusRequester.requestFocus()
-        exoPlayer.pause()
-        true
-    },
-).onKeyEvent { keyEvent ->
-    when (keyEvent.key) {
-        Key.Menu -> {
-            // 菜单键处理逻辑
-            audioPlayerViewModel.atpVisibility = true
-            true // 消费事件
-        }
-
-        Key.ButtonY -> {
-            audioPlayerViewModel.atpVisibility = true
-            true // 消费事件
-        }
-
-        else -> {
-            // 检查原生键码
-            when (keyEvent.nativeKeyEvent.keyCode) {
-                KeyEvent.KEYCODE_MENU -> {
-                    audioPlayerViewModel.atpVisibility = true
-                    true // 消费事件
-                }
-
-                else -> false
-            }
-        }
-    }
-}
-
-// 格式化时长的工具函数

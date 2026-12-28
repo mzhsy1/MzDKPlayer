@@ -292,7 +292,7 @@ fun WebDavFileListScreen(
                                                             Tools.containsAudioFormat(fileExtension) -> {
                                                                 val audioFiles =
                                                                     fileList.filter { webdavFile ->
-                                                                        Tools.containsAudioFormat(
+                                                                        !webdavFile.isDirectory && Tools.containsAudioFormat(
                                                                             Tools.extractFileExtension(
                                                                                 webdavFile.name
                                                                             )

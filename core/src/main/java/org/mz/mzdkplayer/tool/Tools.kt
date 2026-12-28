@@ -56,6 +56,8 @@ object Tools {
     }
 
     fun containsAudioFormat(input: String): Boolean {
+        // APE 只匹配完整后缀，避免将 .tape 等扩展名当成音频。
+        if (input.substringAfterLast('.').equals("ape", ignoreCase = true)) return true
         val audioFormats = listOf("MP3", "FLAC","WAV","AAC")
         return audioFormats.any { format ->
             input.contains(format, ignoreCase = true)
@@ -108,6 +110,7 @@ object Tools {
 
             // FLAC 格式
             "audio/flac" -> "FLAC (Free Lossless Audio Codec)"
+            "audio/ape", "audio/x-ape" -> "APE (Monkey's Audio)"
 
             // PCM 格式
             "audio/raw" -> "PCM (Uncompressed)"
