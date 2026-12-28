@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -17,14 +18,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.tv.material3.Border
@@ -67,12 +74,7 @@ enum class MediaLibraryTab(
 /**
  * 电视端「媒体库」：把电影 / 剧集 / 音乐三个库收进一个页面，顶部一排标签切换。
  *
- * 三个库原来的实现（`MovieLibraryScreen` / `TvLibraryScreen` / `AudioLibraryScreen`）
- * 一字未改，仍是整屏的沉浸式布局 —— 所以标签栏是**浮在它们上方**的一层，而不是插进去的
- * 一行：插进布局会动到它们各自的海报/背景尺寸，而这三个页面都是照着整屏调的。
- *
- * 与三块内容的几何关系：影剧库的信息区自带 150~160dp 的顶部留白，音乐库的封面垂直居中，
- * 标签栏只占顶部约 60dp，都不会压到内容。
+ * 标签栏和三个分页只给前景留出侧栏宽度，背景铺满整个窗口。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -82,43 +84,66 @@ fun MediaLibraryScreen(
     navController: NavHostController,
     homeNavController: NavHostController,
     settingsViewModel: SettingsViewModel,
-    initialTab: String = MediaLibraryTab.DEFAULT.key
+    initialTab: String = MediaLibraryTab.DEFAULT.key,
+    sideBarWidth: Dp = 0.dp,
+    sideBarFocus: FocusRequester? = null,
+    pageFocus: FocusRequester = remember { FocusRequester() }
 ) {
-    var selectedTab by remember { mutableStateOf(MediaLibraryTab.fromKey(initialTab)) }
+    var selectedTab by rememberSaveable(initialTab) { mutableStateOf(MediaLibraryTab.fromKey(initialTab)) }
+    val contentInset = Modifier.padding(start = sideBarWidth)
+    val selectedTabFocus = remember { FocusRequester() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        when (selectedTab) {
-            MediaLibraryTab.MOVIE -> MovieLibraryScreen(
-                viewModel = libraryViewModel,
-                navController = navController,
-                homeNavController = homeNavController,
-                settingsViewModel = settingsViewModel
-            )
-
-            MediaLibraryTab.TV -> TvLibraryScreen(
-                viewModel = libraryViewModel,
-                navController = navController,
-                homeNavController = homeNavController,
-                settingsViewModel = settingsViewModel
-            )
-
-            MediaLibraryTab.MUSIC -> AudioLibraryScreen(
-                viewModel = audioViewModel,
-                homeNavController = homeNavController,
-                mainNavController = navController
-            )
+        // 右侧列表与左上角标签错开，不能依靠几何位置寻找当前分页。
+        Box(
+            Modifier.fillMaxSize()
+                .focusRequester(pageFocus)
+                .focusProperties {
+                    onExit = {
+                        when (requestedFocusDirection) {
+                            FocusDirection.Up -> selectedTabFocus.requestFocus()
+                            FocusDirection.Left -> sideBarFocus?.requestFocus(FocusDirection.Left)
+                        }
+                    }
+                }
+                .focusGroup()
+        ) {
+            when (selectedTab) {
+                MediaLibraryTab.MOVIE -> MovieLibraryScreen(
+                    viewModel = libraryViewModel,
+                    navController = navController,
+                    homeNavController = homeNavController,
+                    settingsViewModel = settingsViewModel,
+                    contentModifier = contentInset
+                )
+                MediaLibraryTab.TV -> TvLibraryScreen(
+                    viewModel = libraryViewModel,
+                    navController = navController,
+                    homeNavController = homeNavController,
+                    settingsViewModel = settingsViewModel,
+                    contentModifier = contentInset
+                )
+                MediaLibraryTab.MUSIC -> AudioLibraryScreen(
+                    viewModel = audioViewModel,
+                    homeNavController = homeNavController,
+                    mainNavController = navController,
+                    contentModifier = contentInset
+                )
+            }
         }
 
         MediaLibraryTabBar(
             selected = selectedTab,
+            selectedTabFocus = selectedTabFocus,
+            pageFocus = pageFocus,
             onSelect = { selectedTab = it },
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 32.dp, top = 18.dp)
+                .padding(start = sideBarWidth + 32.dp, top = 18.dp)
         )
     }
 }
@@ -128,6 +153,8 @@ fun MediaLibraryScreen(
 @Composable
 private fun MediaLibraryTabBar(
     selected: MediaLibraryTab,
+    selectedTabFocus: FocusRequester,
+    pageFocus: FocusRequester,
     onSelect: (MediaLibraryTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -140,7 +167,9 @@ private fun MediaLibraryTabBar(
             val isSelected = tab == selected
             val pillShape = RoundedCornerShape(percent = 50)
             Surface(
-                onClick = { onSelect(tab) },
+                onClick = { if (isSelected) pageFocus.requestFocus() else onSelect(tab) },
+                modifier = Modifier.focusProperties { down = pageFocus }
+                    .then(if (isSelected) Modifier.focusRequester(selectedTabFocus) else Modifier),
                 shape = ClickableSurfaceDefaults.shape(shape = pillShape),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isSelected) {

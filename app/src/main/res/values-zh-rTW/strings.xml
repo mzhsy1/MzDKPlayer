@@ -312,12 +312,13 @@
     <string name="ui_label_unknown_artist">未知藝術家</string>
     <string name="ui_label_multiple_versions_detected">檢測到多個版本，請先點擊進入版本選擇介面，再長按對應檔案進行修改</string>
     <string name="ui_label_movie_library">電影庫</string>
-    <string name="ui_label_remote_control_tip">長按遙控器 OK 鍵可以調出更多操作，向右滾動以查看更多內容 →</string>
+    <string name="ui_label_remote_control_tip">長按遙控器 OK 鍵查看更多操作</string>
     <string name="ui_label_select_version_for_title">%s - 選擇版本</string>
     <string name="ui_label_tip_modify_tmdb_info">提示：長按下方版本可修改該檔案的 TMDB 資訊</string>
     <string name="ui_label_tv_show_library">電視劇庫</string>
-    <string name="ui_label_season_count">共 %1$d 季</string>
-    <string name="ui_label_scroll_right_for_more">向右滾動以查看更多內容 →</string>
+    <plurals name="ui_label_season_count">
+        <item quantity="other">共 %1$d 季</item>
+    </plurals>
     <string name="ui_label_select_episode_for_title">%s - 選擇劇集</string>
     <string name="ui_label_tip_long_press_edit_tmdb_info">提示：長按下方劇集條目可修改該檔案的 TMDB 資訊</string>
     <string name="ui_label_episode_format">第 %1$d 季 第 %2$d 集 %3$s</string>

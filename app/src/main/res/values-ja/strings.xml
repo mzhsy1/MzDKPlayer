@@ -291,14 +291,13 @@
     <string name="ui_label_unknown_artist">不明なアーティスト</string>
     <string name="ui_label_multiple_versions_detected">複数のバージョンが検出されました。まずバージョン選択画面に进入してから、対応するファイルを長押しして修正してください。</string>
     <string name="ui_label_movie_library">映画ライブラリ</string>
-    <string name="ui_label_remote_control_tip">リモコンのOKボタンを長押しすると、更多の操作が表示されます。右にスクロールして更多のコンテンツを表示 →</string>
+    <string name="ui_label_remote_control_tip">OK ボタンの長押しでその他の操作を表示</string>
     <string name="ui_label_select_version_for_title">%s - バージョンを選択</string>
     <string name="ui_label_tip_modify_tmdb_info">ヒント: 下記のバージョンを長押しすると、ファイルのTMDB情報を修正できます</string>
     <string name="ui_label_tv_show_library">TVドラマライブラリ</string>
-    <string name="ui_label_season_count">全 %1$d シーズン</string>
-
-
-    <string name="ui_label_scroll_right_for_more">右にスクロールして詳細を表示 →</string>
+    <plurals name="ui_label_season_count">
+        <item quantity="other">全 %1$d シーズン</item>
+    </plurals>
     <string name="ui_label_select_episode_for_title">%s - エピソードを選択</string>
     <string name="ui_label_tip_long_press_edit_tmdb_info">ヒント：下のエピソード項目を長押しすると、このファイルのTMDB情報を編集できます</string>
     <string name="ui_label_episode_format">第 %1$d シーズン 第 %2$d 話%3$s</string>

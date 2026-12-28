@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -222,6 +224,9 @@ fun MzDKPlayerAPP(
             val selectedIndex = itemRoutes
                 .indexOfFirst { currentHomeRoute == it || currentHomeRoute.startsWith("$it?") }
             val contentFocusRequest = remember { FocusRequester() }
+            // 侧栏按右直接回媒体列表，避免几何搜索跳到最左侧的电影标签。
+            val libraryPageFocus = remember { FocusRequester() }
+            val inLibrary = currentHomeRoute.startsWith("MediaLibraryPage?")
             var contentHasFocus by remember { mutableStateOf(false) }
             // 内容区按左键时焦点落进侧边栏，落在这一项上（见 FloatingSideBar 的 focusRequester 参数）
             val sideBarFocusRequest = remember { FocusRequester() }
@@ -234,28 +239,25 @@ fun MzDKPlayerAPP(
                         modifier = Modifier
                             .background(Color.Black)
                             .fillMaxSize()
-                            // 左侧让出悬浮侧边栏的宽度：背景仍是全屏黑，看不出内容被让位，
-                            // 只是列表第一项不会被按钮压住
-                            .padding(start = FloatingSideBarReservedWidth)
                             .focusRequester(contentFocusRequest)
                             .onFocusChanged { contentHasFocus = it.hasFocus }
                             // 把内容区圈成一个 focus group，并接管「焦点离开内容区」这件事。
                             // 侧边栏和内容本来在同一个焦点树里，内容区在某个方向上没有可聚焦项时，
-                            // 2D 搜索会兜底到侧边栏 —— 最典型的就是媒体库页从海报按「上」跳到侧边栏，
+                            // 2D 搜索会兜底到侧边栏 —— 最典型的就是媒体库页从列表按「上」跳到侧边栏，
                             // 顶部的 电影/剧集/音乐 分页标签反而按不到。
                             // 现在只有「左」允许离开内容区（落到侧边栏的当前项），其它方向一律取消、焦点停在原地。
-                            .focusGroup()
                             .focusProperties {
                                 onExit = {
                                     if (requestedFocusDirection == FocusDirection.Left) {
-                                        sideBarFocusRequest
+                                        sideBarFocusRequest.requestFocus()
                                     } else {
-                                        FocusRequester.Cancel
+                                        cancelFocusChange()
                                     }
                                 }
                             }
+                            .focusGroup()
                     ) {
-                        composable("HomePage") {
+                        sideBarPage("HomePage") {
                             HomeScreen(
                                 libraryViewModel,
                                 mainNavController,
@@ -264,17 +266,13 @@ fun MzDKPlayerAPP(
                                 onDeleteMediaHistory = mediaHistoryViewModel::deleteHistory
                             )
                         }
-                        //声明名为MainPage的页面路由
-                        composable("FileHomePage") {
-                            //页面路由对应的页面组件
+                        sideBarPage("FileHomePage") {
                             FileHomeScreen(mainNavController)
                         }
-                        composable("SettingsPage") {
-                            //页面路由对应的页面组件
+                        sideBarPage("SettingsPage") {
                             SettingsScreen(mainNavController,settingsVM,audioViewModel)
                         }
-                        composable("HistoryPage") {
-                            //页面路由对应的页面组件
+                        sideBarPage("HistoryPage") {
                             MediaHistoryScreen(mainNavController,mediaHistoryViewModel)
                         }
                         // 媒体库：电影 / 剧集 / 音乐 三个库收在一个页面里，用顶部标签切换。
@@ -292,17 +290,19 @@ fun MzDKPlayerAPP(
                                 navController = mainNavController,
                                 homeNavController = homeNavController,
                                 settingsViewModel = settingsVM,
+                                sideBarWidth = FloatingSideBarReservedWidth,
+                                sideBarFocus = sideBarFocusRequest,
+                                pageFocus = libraryPageFocus,
                                 initialTab = backStackEntry.arguments?.getString("tab")
                                     ?: MediaLibraryTab.DEFAULT.key
                             )
                         }
-                        composable("SearchPage") {
-                            //页面路由对应的页面组件
+                        sideBarPage("SearchPage") {
                             SearchScreen(mainNavController)
                         }
                         // 主页搜索框带着关键词进来：词是 base64（与其它路由参数同一套编码口径），
                         // 单独一条路由而不是给 SearchPage 加可选参数 —— 空词时路由段会变成空串，匹配不上
-                        composable("SearchPage/{query}") { backStackEntry ->
+                        sideBarPage("SearchPage/{query}") { backStackEntry ->
                             val encodedQuery = backStackEntry.arguments?.getString("query").orEmpty()
                             SearchScreen(
                                 navController = mainNavController,
@@ -317,6 +317,7 @@ fun MzDKPlayerAPP(
                         items = items,
                         selectedIndex = selectedIndex,
                         focusRequester = sideBarFocusRequest,
+                        contentFocusRequester = if (inLibrary) libraryPageFocus else contentFocusRequest,
                         onSelect = { index ->
                             val target = itemRoutes[index]
                             homeNavController.navigate(
@@ -345,10 +346,12 @@ fun MzDKPlayerAPP(
             LaunchedEffect(windowFocused) {
                 if (!windowFocused) return@LaunchedEffect
                 delay(150)
-                // 保留首页恢复的卡片焦点和播放页返回后历史页恢复的音频标签。
-                val route = homeNavController.currentDestination?.route
-                if (contentHasFocus && (route == "HomePage" || route == "HistoryPage")) return@LaunchedEffect
-                runCatching { contentFocusRequest.requestFocus() }
+                // 保留页面自行恢复的焦点，尤其是媒体库关闭选集或版本弹窗后的原列表项。
+                val route = homeNavController.currentDestination?.route?.substringBefore('?')
+                if (contentHasFocus && route in listOf("HomePage", "HistoryPage", "MediaLibraryPage")) {
+                    return@LaunchedEffect
+                }
+                contentFocusRequest.requestFocus()
             }
 
             // 退出确认：电视端返回键一点就退出太容易误触（遥控器松手、小孩乱按），
@@ -763,6 +766,18 @@ private val FloatingSideBarEdgePadding = 14.dp
 private val FloatingSideBarReservedWidth =
     FloatingSideBarItemSize + FloatingSideBarEdgePadding + 6.dp
 
+/** 按页面给侧栏留位，保持导航容器全屏。媒体库单独处理，让背景延伸到侧栏下方。 */
+private fun NavGraphBuilder.sideBarPage(
+    route: String,
+    content: @Composable (NavBackStackEntry) -> Unit
+) {
+    composable(route) { entry ->
+        Box(Modifier.fillMaxSize().padding(start = FloatingSideBarReservedWidth)) {
+            content(entry)
+        }
+    }
+}
+
 /** 选中项底色：与媒体库分页标签、主页快捷入口用的是同一块暖白 */
 private val FloatingSideBarSelectedColor = Color(0xFFFFF6E5)
 
@@ -781,6 +796,7 @@ private fun FloatingSideBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     focusRequester: FocusRequester,
+    contentFocusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
     // 内容区按左键时把焦点交给「当前页对应的那一项」；当前页不在侧边栏里（搜索页等）就交给第一项。
@@ -797,11 +813,10 @@ private fun FloatingSideBar(
                 icon = item.second,
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
-                modifier = if (index == entryIndex) {
-                    Modifier.focusRequester(focusRequester)
-                } else {
-                    Modifier
-                }
+                // 内容区与侧栏现在重叠，向右时显式进入内容区，避免空间搜索把它跳过。
+                modifier = Modifier
+                    .focusProperties { right = contentFocusRequester }
+                    .then(if (index == entryIndex) Modifier.focusRequester(focusRequester) else Modifier)
             )
         }
     }

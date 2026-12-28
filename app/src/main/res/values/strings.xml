@@ -325,13 +325,13 @@
     <string name="ui_label_unknown_artist">未知艺术家</string>
     <string name="ui_label_multiple_versions_detected">检测到多个版本，请先点击进入版本选择界面，再长按对应文件进行修改</string>
     <string name="ui_label_movie_library">电影库</string>
-    <string name="ui_label_remote_control_tip">长按遥控器OK键可以调出更多操作 向右滚动以查看更多内容 →</string>
+    <string name="ui_label_remote_control_tip">长按遥控器 OK 键查看更多操作</string>
     <string name="ui_label_select_version_for_title">%s - 选择版本</string>
     <string name="ui_label_tip_modify_tmdb_info">提示：长按下方版本可修改该文件的 TMDB 信息</string>
     <string name="ui_label_tv_show_library">电视剧库</string>
-    <string name="ui_label_season_count">共 %1$d 季</string>
-
-    <string name="ui_label_scroll_right_for_more">向右滚动以查看更多内容 →</string>
+    <plurals name="ui_label_season_count">
+        <item quantity="other">共 %1$d 季</item>
+    </plurals>
     <string name="ui_label_select_episode_for_title">%s - 选择剧集</string>
     <string name="ui_label_tip_long_press_edit_tmdb_info">提示：长按下方剧集条目可修改该文件的 TMDB 信息</string>
     <string name="ui_label_episode_format">第 %1$d 季 第 %2$d 集%3$s</string>

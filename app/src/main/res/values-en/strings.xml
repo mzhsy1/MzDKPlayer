@@ -320,14 +320,14 @@
     <string name="ui_label_unknown_artist">Unknown Artist</string>
     <string name="ui_label_multiple_versions_detected">Multiple versions detected. Please click to enter the version selection interface first, then long-press the corresponding file to modify it.</string>
     <string name="ui_label_movie_library">Movie Library</string>
-    <string name="ui_label_remote_control_tip">Long-press the OK button on the remote control to bring up more operations. Scroll right to view more content →</string>
+    <string name="ui_label_remote_control_tip">Hold OK for more options</string>
     <string name="ui_label_select_version_for_title">%s - Select Version</string>
     <string name="ui_label_tip_modify_tmdb_info">Tip: Long-press the version below to modify the TMDB information of the file</string>
     <string name="ui_label_tv_show_library">TV Show Library</string>
-    <string name="ui_label_season_count">%1$d Seasons</string>
-
-
-    <string name="ui_label_scroll_right_for_more">Scroll right to see more content →</string>
+    <plurals name="ui_label_season_count">
+        <item quantity="one">%1$d Season</item>
+        <item quantity="other">%1$d Seasons</item>
+    </plurals>
     <string name="ui_label_select_episode_for_title">%s - Select Episode</string>
     <string name="ui_label_tip_long_press_edit_tmdb_info">Tip: Long press the episode item below to modify the TMDB information of this file</string>
     <string name="ui_label_episode_format">Season %1$d Episode %2$d%3$s</string>
