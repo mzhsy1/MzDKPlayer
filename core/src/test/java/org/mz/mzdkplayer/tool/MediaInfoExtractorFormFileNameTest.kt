@@ -121,6 +121,12 @@ class MediaInfoExtractorFormFileNameTest {
     }
 
     @Test
+    fun `电影 - 数字片名和上映日期不是集号`() {
+        assertParsed("300.2006.mkv", title = "300", year = "2006")
+        assertParsed("流浪地球.2019-02-05.mkv", title = "流浪地球", year = "2019")
+    }
+
+    @Test
     fun `电影 - WEB-DL 之类的连字符标记不会污染片名`() {
         assertParsed(
             "Oppenheimer.2023.1080p.WEB-DL.x264.mkv",
@@ -196,6 +202,26 @@ class MediaInfoExtractorFormFileNameTest {
         assertParsed("流浪地球.2019.1920x1080.mkv", title = "流浪地球", year = "2019")
         assertParsed("某剧.S01E01.1280x720.mkv", title = "某剧", season = "01", episode = "01", mediaType = "tv")
         assertParsed("某剧.S01E01.3840x2160.mkv", title = "某剧", season = "01", episode = "01", mediaType = "tv")
+        assertParsed("电影.720x480.mkv", title = "电影")
+        assertParsed("电影.2024.1920X1080.mkv", title = "电影", year = "2024")
+    }
+
+    @Test
+    fun `剧集 - 明确的季集号优先于片名开头的数字`() {
+        assertParsed("24.S01E12.mkv", title = "24", season = "01", episode = "12", mediaType = "tv")
+        assertParsed("12.Monkeys.S02E03.mkv", title = "12 Monkeys", season = "02", episode = "03", mediaType = "tv")
+    }
+
+    @Test
+    fun `剧集 - 季号和集号混用不同写法时都保留`() {
+        for (marker in listOf("S02.第03集", "第二季.E03", "S02EP03", "Season.02.EP03", "第二季.03")) {
+            assertParsed("某剧.$marker.mkv", title = "某剧", season = "02", episode = "03", mediaType = "tv")
+        }
+    }
+
+    @Test
+    fun `剧集 - 四位集号不覆盖首播年份`() {
+        assertParsed("某剧.1999.S01E2020.mkv", title = "某剧", year = "1999", season = "01", episode = "2020", mediaType = "tv")
     }
 
     @Test
@@ -240,6 +266,7 @@ class MediaInfoExtractorFormFileNameTest {
         assertParsed("某剧.第一季第五集.mkv", title = "某剧", season = "01", episode = "05", mediaType = "tv")
         assertParsed("某剧.第十二集.mkv", title = "某剧", season = "01", episode = "12", mediaType = "tv")
         assertParsed("某剧.第二十集.mkv", title = "某剧", season = "01", episode = "20", mediaType = "tv")
+        assertParsed("某剧.第一百零一集.mkv", title = "某剧", season = "01", episode = "101", mediaType = "tv")
     }
 
     @Test
@@ -339,6 +366,8 @@ class MediaInfoExtractorFormFileNameTest {
     @Test
     fun `输入 - 没有扩展名`() {
         assertParsed("流浪地球", title = "流浪地球")
+        assertParsed("流浪地球.2019", title = "流浪地球", year = "2019")
+        assertParsed("某剧.S02.E03", title = "某剧", season = "02", episode = "03", mediaType = "tv")
     }
 
     @Test
@@ -367,7 +396,7 @@ class MediaInfoExtractorFormFileNameTest {
     fun `契约 - 标题永远不为空白`() {
         val samples = listOf(
             "流浪地球.2019.1080p.mkv", "S01E01.mkv", "01.mp4", "第03集.mkv",
-            "01 4K.国&粤.mp4", "某剧.01-04.mkv", "007.mkv", "【发布组】.mkv"
+            "01 4K.国&粤.mp4", "某剧.01-04.mkv", "007.mkv", "【发布组】.mkv", "HD.mkv"
         )
         for (sample in samples) {
             val info = MediaInfoExtractorFormFileName.extract(sample)

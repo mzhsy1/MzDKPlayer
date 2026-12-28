@@ -47,7 +47,6 @@ import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.di.RepositoryProvider
-import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.screen.common.CirCleIconButton
@@ -60,6 +59,7 @@ import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
 import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
+import org.mz.mzdkplayer.ui.screen.common.browserVideoRoute
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
 import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
@@ -112,6 +112,9 @@ fun WebDavFileListScreen(
     val authenticatedUrl = remember(path, username, password, viewModel) {
         viewModel.buildAuthenticatedUrl(path.orEmpty(), username, password).trimEnd('/')
     }
+    // 焦点预览、扫描和播放共用同一个缓存键，中文或空格也只做一次路径编码。
+    fun playbackUri(name: String) = Tools.encodeWebDavUri(FileBrowserLogic.joinUrlPath(authenticatedUrl, name))
+
     val sortedFiles = rememberSortedBrowserFiles(
         files = fileList,
         option = sortOption,
@@ -121,9 +124,7 @@ fun WebDavFileListScreen(
         modifiedOf = { it.modified },
         sizeOf = { it.size },
     )
-    val isScanning by movieViewModel.isScanning.collectAsState()
-    val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
-    val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
+    val (isScanning, currentScanIndex, totalScanCount) = movieViewModel.scan.collectAsState().value
     val audioViewModel: AudioViewModel = viewModelWithFactory {
         RepositoryProvider.createAudioViewModel() // 不需要 context 了
     }
@@ -245,8 +246,8 @@ fun WebDavFileListScreen(
                                                         )
                                                         navController.navigate("WebDavFileListScreen/$encodedNewPath/$encodedUsername/$encodedPassword/$encodedName")
                                                     } else {
-                                                        val rawFileUrl = FileBrowserLogic.joinUrlPath(authenticatedUrl, fileName)
-                                                        val encodedFileUrl = Tools.encodeWebDavUri(rawFileUrl).toBase64()
+                                                        val fileUrl = playbackUri(fileName)
+                                                        val encodedFileUrl = fileUrl.toBase64()
                                                         val encodedFileName = fileName.toBase64()
                                                         val encodedConnectionName = webDavConnection.name.orEmpty().toBase64()
                                                         when {
@@ -257,10 +258,8 @@ fun WebDavFileListScreen(
                                                                     !webdavFile.isDirectory && Tools.containsVideoFormat(Tools.extractFileExtension(webdavFile.name))
                                                                 }
                                                                 val videoItems = videoFiles.map { webdavFile ->
-                                                                    val rawVideoUrl = FileBrowserLogic.joinUrlPath(authenticatedUrl, webdavFile.name)
-                                                                    val videoUrl = Tools.encodeWebDavUri(rawVideoUrl)
                                                                     VideoItem(
-                                                                        uri = videoUrl,
+                                                                        uri = playbackUri(webdavFile.name),
                                                                         fileName = webdavFile.name,
                                                                         dataSourceType = "WEBDAV",
                                                                         connectionName = webDavConnection.name ?: ""
@@ -268,26 +267,13 @@ fun WebDavFileListScreen(
                                                                 }
                                                                 VideoPlaylistRepository.setPlaylist(videoItems)
 
-                                                                Log.d(
-                                                                    "WebDavFileListScreen",
-                                                                    file.path
-                                                                )
-                                                                val mediaId = movieViewModel.focusedMediaFor(rawFileUrl)?.id ?: -1
-                                                                if (mediaId > 0 && !settingsState.hideDetails) {
-                                                                    val mediaInfoFN =
-                                                                        MediaInfoExtractorFormFileName.extract(
-                                                                            file.name
-                                                                        )
-                                                                    if (mediaInfoFN.mediaType == "movie") {
-                                                                        navController.navigate("MovieDetails/$encodedFileUrl/WEBDAV/$encodedFileName/$encodedConnectionName/$mediaId")
-                                                                    } else {
-                                                                        navController.navigate("TVSeriesDetails/$encodedFileUrl/WEBDAV/$encodedFileName/$encodedConnectionName/$mediaId/${mediaInfoFN.season.toInt()}/${mediaInfoFN.episode.toInt()}")
-                                                                    }
-                                                                } else {
-                                                                    navController.navigate(
-                                                                        "VideoPlayer/$encodedFileUrl/WEBDAV/$encodedFileName/$encodedConnectionName"
+                                                                navController.navigate(
+                                                                    browserVideoRoute(
+                                                                        playbackPath = "$encodedFileUrl/WEBDAV/$encodedFileName/$encodedConnectionName",
+                                                                        media = movieViewModel.focusedMediaFor(fileUrl),
+                                                                        hideDetails = settingsState.hideDetails,
                                                                     )
-                                                                }
+                                                                )
                                                             }
                                                             Tools.containsAudioFormat(fileExtension) -> {
                                                                 val audioFiles =
@@ -356,7 +342,7 @@ fun WebDavFileListScreen(
                                                 .height(52.dp)
                                                 .onFocusChanged {
                                                     if (it.isFocused) {
-                                                        focusedFile.value = BrowserFileFocus(fileName, FileBrowserLogic.joinUrlPath(authenticatedUrl, fileName), isDirectory)
+                                                        focusedFile.value = BrowserFileFocus(fileName, playbackUri(fileName), isDirectory)
                                                     }
                                                 },
                                             scale = ListItemDefaults.scale(
@@ -439,10 +425,6 @@ fun WebDavFileListScreen(
                                 ) {
                                     // 按钮行
                                     // --- 视频扫描按钮 ---
-                                    val fullFileUrl = path ?: "" // 直接使用文件的完整路径
-                                    val authenticatedUrl =viewModel.buildAuthenticatedUrl(fullFileUrl,
-                                        username = webDavConnection.username?:""
-                                        , password = webDavConnection.password?:"").trimEnd('/')
                                     CirCleIconButton(
                                         icon = painterResource(R.drawable.videoadd24dp),
                                         // 动态显示 tooltip 内容
@@ -474,11 +456,7 @@ fun WebDavFileListScreen(
                                                                         )
                                                                     )
                                                         }.map { file ->
-                                                            val rawUri = FileBrowserLogic.joinUrlPath(
-                                                                authenticatedUrl,
-                                                                file.name
-                                                            )
-                                                            file.name to Tools.encodeWebDavUri(rawUri)
+                                                            file.name to playbackUri(file.name)
                                                         }
                                                     }
 

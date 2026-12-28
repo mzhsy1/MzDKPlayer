@@ -48,7 +48,6 @@ import org.mz.mzdkplayer.data.model.AudioItem
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.di.RepositoryProvider
-import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.di.viewModelWithFactory
@@ -60,6 +59,7 @@ import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
 import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
+import org.mz.mzdkplayer.ui.screen.common.browserVideoRoute
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
 import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
@@ -113,9 +113,7 @@ fun HTTPLinkFileListScreen(
     }// 新增：获取MovieViewModel
     // 新增：电影信息状态
     val settingsState by settingsViewModel.uiState.collectAsState()
-    val isScanning by movieViewModel.isScanning.collectAsState()
-    val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
-    val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
+    val (isScanning, currentScanIndex, totalScanCount) = movieViewModel.scan.collectAsState().value
     // 获取 AudioViewModel
     val audioViewModel: AudioViewModel = viewModelWithFactory {
         RepositoryProvider.createAudioViewModel() // 不需要 context 了
@@ -289,27 +287,13 @@ fun HTTPLinkFileListScreen(
                                                                 }
                                                                 VideoPlaylistRepository.setPlaylist(videoItems)
 
-                                                                // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                                val mediaId = movieViewModel.focusedMediaFor(fullFileUrl)?.id ?: -1
-                                                                if (mediaId > 0 && !settingsState.hideDetails) {
-                                                                    val mediaInfoFN =
-                                                                        MediaInfoExtractorFormFileName.extract(
-                                                                            resourceName
-                                                                        )
-                                                                    val route =
-                                                                        if (mediaInfoFN.mediaType == "movie") {
-                                                                            "MovieDetails/$encodedFileUrl/HTTP/$encodedResourceName/${encodedConnectionName}/$mediaId"
-                                                                        } else {
-                                                                            // 注意：这里假设 season/episode 可以安全地转换为 Int
-                                                                            "TVSeriesDetails/$encodedFileUrl/HTTP/$encodedResourceName/${encodedConnectionName}/$mediaId/${mediaInfoFN.season.toInt()}/${mediaInfoFN.episode.toInt()}"
-                                                                        }
-                                                                    navController.navigate(route)
-                                                                } else {
-                                                                    // 导航到视频播放器
-                                                                    navController.navigate(
-                                                                        "VideoPlayer/$encodedFileUrl/HTTP/$encodedResourceName/$encodedConnectionName"
+                                                                navController.navigate(
+                                                                    browserVideoRoute(
+                                                                        playbackPath = "$encodedFileUrl/HTTP/$encodedResourceName/$encodedConnectionName",
+                                                                        media = movieViewModel.focusedMediaFor(fullFileUrl),
+                                                                        hideDetails = settingsState.hideDetails,
                                                                     )
-                                                                }
+                                                                )
                                                             }
 
                                                             Tools.containsAudioFormat(fileExtension) -> {

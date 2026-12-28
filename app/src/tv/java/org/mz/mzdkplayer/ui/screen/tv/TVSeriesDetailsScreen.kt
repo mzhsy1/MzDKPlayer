@@ -76,18 +76,8 @@ fun TVSeriesDetailsScreen(
     val decodedFileName = remember(fileName) { fileName.fromBase64() }
     val decodedConnectionName = remember(connectionName) { connectionName.fromBase64() }
 
-    LaunchedEffect(seriesId, currentSeason, currentEpisode) {
-        if (seriesId > 0 && currentSeason > 0 && currentEpisode > 0) {
-            movieViewModel.getTVDetailsWithCache(
-                seriesId = seriesId,
-                season = currentSeason,
-                episode = currentEpisode,
-                videoUri = decodedUri,
-                dataSourceType,
-                decodedFileName,
-                decodedConnectionName
-            )
-        }
+    LaunchedEffect(decodedUri, seriesId) {
+        movieViewModel.getTVDetailsWithCache(seriesId, decodedUri)
     }
 
     val play = {
@@ -109,7 +99,7 @@ fun TVSeriesDetailsScreen(
                 ?: decodedFileName
             val episode = tvEpisodeDetails
             val still = (episode as? Resource.Success)?.data?.stillPath
-            val hasEpisode = currentSeason > 0 && currentEpisode > 0
+            val hasEpisode = currentSeason >= 0 && currentEpisode > 0
             MediaDetails(
                 backdropPath = still?.takeIf { it.isNotEmpty() } ?: series.backdropPath,
                 title = if (hasEpisode) "$name S$currentSeason·E$currentEpisode" else name,

@@ -89,6 +89,7 @@ import org.mz.mzdkplayer.ui.phone.component.PhonePlayerSurface
 import org.mz.mzdkplayer.ui.phone.component.PhoneSeekPulse
 import org.mz.mzdkplayer.ui.phone.component.PhoneSeekPulseOverlay
 import org.mz.mzdkplayer.viewmodel.MediaHistoryViewModel
+import org.mz.mzdkplayer.ui.common.rememberMedia
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
@@ -202,9 +203,8 @@ fun PhonePlayerScreen(
     val currentAspectRatio by player.aspectRatio.collectAsState()
 
     // 刮削信息（只读 media_cache）+ 文件时间：展示标题与日期用
-    val mediaMeta by mediaMetaViewModel.mediaMeta.collectAsState()
+    val mediaMeta = mediaMetaViewModel.rememberMedia(mediaUri)
     LaunchedEffect(mediaUri, dataSourceType) {
-        mediaMetaViewModel.load(mediaUri)
         fileTimeMillis = FileTimeResolver.resolve(mediaUri, dataSourceType) ?: 0L
     }
     val displayTitle = remember(fileName, mediaMeta) {

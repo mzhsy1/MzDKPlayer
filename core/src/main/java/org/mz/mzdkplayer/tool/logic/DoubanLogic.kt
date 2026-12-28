@@ -107,19 +107,16 @@ object DoubanLogic {
      * 上映日期归一化：豆瓣给的是 `["2019-02-05(中国大陆)"]`，去掉括号里的地区说明，
      * 拿不到日期时退回年份字符串（TMDB 的 releaseDate 也是字符串，UI 只做展示）。
      */
-    fun releaseDate(pubdate: List<String>?, year: Int?): String? {
-        val first = pubdate?.firstOrNull { it.isNotBlank() }?.trim()
-        if (!first.isNullOrEmpty()) {
-            val date = first.substringBefore('(').substringBefore('（').trim()
-            if (date.isNotEmpty()) return date
-        }
-        return year?.toString()
-    }
+    fun releaseDate(pubdate: List<String>?, year: Int?): String? =
+        firstWithoutAnnotation(pubdate) ?: year?.toString()
 
     /** `durations` 形如 `["125分钟", "137分钟(重映版)"]`，取第一条并去掉括号说明 */
-    fun firstDuration(durations: List<String>?): String? =
-        durations?.firstOrNull { it.isNotBlank() }?.substringBefore('(')?.substringBefore('（')?.trim()
-            ?.takeIf { it.isNotEmpty() }
+    fun firstDuration(durations: List<String>?): String? = firstWithoutAnnotation(durations)
+
+    private fun firstWithoutAnnotation(values: List<String?>?): String? =
+        values?.firstNotNullOfOrNull { value ->
+            value?.substringBefore('(')?.substringBefore('（')?.trim()?.takeIf { it.isNotEmpty() }
+        }
 
     /** 演职员列表：豆瓣返回的顺序已按番位排好，这里只做去空、去重、限长 */
     fun creditNames(names: List<String?>?, limit: Int): List<String> =

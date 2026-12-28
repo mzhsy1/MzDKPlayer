@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
@@ -30,14 +30,6 @@ import org.mz.mzdkplayer.ui.phone.PhoneIcons
 import org.mz.mzdkplayer.ui.phone.model.PhoneBrowserEntry
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
-
-/**
- * 协议浏览页的刮削会话：读缓存、自动发起、扫描期间回读，以及顶栏那个入口按钮。
- * 通用海报组件（`PhonePosterImage` / `PosterThumb`）已移到 `ui/phone/component/PhonePoster.kt`。
- */
-
-/** 扫描中定期回读数据库的间隔：刮到一条就能在列表里立刻看到海报 */
-private const val SCRAPE_REFRESH_INTERVAL_MS = 1_500L
 
 /** 刮削结果 → 列表展示形态（只取列表要用的字段，方便纯逻辑单测） */
 internal fun MediaCacheEntity.toScrapeMeta(): PhoneScrapeLogic.Meta = PhoneScrapeLogic.Meta(
@@ -75,18 +67,7 @@ internal class PhoneBrowserScrapeUi(
         get() = PhoneScrapeLogic.progressPercent(scannedCount, scanTotal) / 100f
 }
 
-/**
- * 组装刮削会话。
- *
- * 三件事：
- * 1. 目录变化时批量读一次库里已有的刮削记录（[MediaMetaViewModel.loadMany]）；
- * 2. 开了自动刮削（手机端设置里的开关，默认关）、且本目录还有没刮过的视频时，
- *    交给 [MovieViewModel.batchScrapeVideoInfo] 串行去刮（它自带 1.5 秒间隔，别把请求打得太密：
- *    豆瓣的公开接口会被限流，TMDB 也有速率限制）；
- * 3. 扫描期间每 1.5 秒回读一次数据库，刮到一条列表里就出现一条。
- *
- * [dataSourceType] / [connectionName] 会写进 `media_cache`，口径与播放页一致。
- */
+/** 目录订阅 Room，拿到首批缓存后再判断是否要自动刮削。 */
 @Composable
 internal fun rememberPhoneScrapeUi(
     movieViewModel: MovieViewModel,
@@ -97,40 +78,28 @@ internal fun rememberPhoneScrapeUi(
     entries: List<PhoneBrowserEntry>,
     snackbarHostState: SnackbarHostState,
 ): PhoneBrowserScrapeUi {
-    val cache by mediaMetaViewModel.mediaMetaMap.collectAsState()
-    val scanning by movieViewModel.isScanning.collectAsState()
-    val scannedCount by movieViewModel.currentScanIndex.collectAsState()
-    val scanTotal by movieViewModel.totalScanCount.collectAsState()
-
+    val scan by movieViewModel.scan.collectAsState()
     val items = remember(entries) {
         entries.map { PhoneScrapeLogic.Item(name = it.name, playbackUri = it.playbackUri) }
     }
     val allTargets = remember(items) { PhoneScrapeLogic.scrapeTargets(items) }
     val videoUris = remember(allTargets) { allTargets.map { it.second } }
-    val pending = remember(items, cache) { PhoneScrapeLogic.pendingTargets(items, cache.keys) }
-
-    val metaByUri = remember(cache) { cache.mapValues { it.value.toScrapeMeta() } }
-
-    // 目录换了先读一次库里已有的结果，别让新目录顶着上一个目录的海报
-    LaunchedEffect(videoUris) { mediaMetaViewModel.loadMany(videoUris) }
-
-    // 自动刮削：同一个目录只自动发起一次（刮不到的条目不要反复重试）
-    var autoRequested by remember(videoUris) { mutableStateOf(false) }
-    LaunchedEffect(pending, autoScrape, autoRequested) {
-        if (autoScrape && !autoRequested && pending.isNotEmpty() && !movieViewModel.isScanning.value) {
-            autoRequested = true
-            movieViewModel.batchScrapeVideoInfo(pending, dataSourceType, connectionName)
-        }
+    val cache by key(videoUris) {
+        remember(mediaMetaViewModel, videoUris) {
+            mediaMetaViewModel.observeMany(videoUris)
+        }.collectAsState(initial = null)
     }
+    val pending = remember(items, cache) {
+        cache?.let { PhoneScrapeLogic.pendingTargets(items, it.keys) }.orEmpty()
+    }
+    val metaByUri = remember(cache) { cache.orEmpty().mapValues { it.value.toScrapeMeta() } }
 
-    // 扫描中滚动回读：扫描状态是 ViewModel 的 StateFlow，循环里直接读最新值
-    LaunchedEffect(scanning, videoUris) {
-        if (!scanning) return@LaunchedEffect
-        while (movieViewModel.isScanning.value) {
-            delay(SCRAPE_REFRESH_INTERVAL_MS)
-            mediaMetaViewModel.loadMany(videoUris)
+    // 前一个目录还在扫描时等待，扫描结束后再尝试当前目录。未命中的条目不会反复重试。
+    var autoRequested by remember(videoUris) { mutableStateOf(false) }
+    LaunchedEffect(videoUris, pending, autoScrape, scan.scanning) {
+        if (autoScrape && !autoRequested && pending.isNotEmpty() && !scan.scanning) {
+            autoRequested = movieViewModel.batchScrapeVideoInfo(pending, dataSourceType, connectionName)
         }
-        mediaMetaViewModel.loadMany(videoUris)
     }
 
     val scope = rememberCoroutineScope()
@@ -140,17 +109,16 @@ internal fun rememberPhoneScrapeUi(
     // 每次都新建：它只是一份「当前状态 + 一个动作」，不持有需要跨重组保留的东西
     return PhoneBrowserScrapeUi(
         metaByUri = metaByUri,
-        scanning = scanning,
-        scannedCount = scannedCount,
-        scanTotal = scanTotal,
+        scanning = scan.scanning,
+        scannedCount = scan.completed,
+        scanTotal = scan.total,
         pendingCount = pending.size,
         onScrapeAll = {
             if (allTargets.isEmpty()) {
                 scope.launch { snackbarHostState.showSnackbar(nothingToScrapeText) }
-            } else {
-                // 手动点的时候不跳过已有的，`batchScrapeVideoInfo` 自己会跳过「详情已加载」的条目
+            } else if (movieViewModel.batchScrapeVideoInfo(allTargets, dataSourceType, connectionName)) {
+                autoRequested = true
                 scope.launch { snackbarHostState.showSnackbar(startedText.format(allTargets.size)) }
-                movieViewModel.batchScrapeVideoInfo(allTargets, dataSourceType, connectionName)
             }
         },
     )

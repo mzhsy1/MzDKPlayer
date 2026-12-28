@@ -12,7 +12,7 @@ package org.mz.mzdkplayer.tool.logic
  *    批量刮削会慢到不可用；
  * 3. 用户要的是「选的哪个源，就是哪个源」这种可预期的行为。
  *
- * 「用哪个源」只在 [resolve] 里定义一次，业务侧（`MovieViewModel.searchAndFetchFullDetails`）
+ * 「用哪个源」只在 [resolve] 里定义一次，业务侧（`MediaScraper.identify`）
  * 拿到返回值直接走对应抓取分支，不要再自己拼兜底顺序。
  */
 object ScrapeSourcePolicy {

@@ -52,7 +52,6 @@ import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.data.model.NFSConnection
 import org.mz.mzdkplayer.di.RepositoryProvider
-import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.di.viewModelWithFactory
@@ -65,6 +64,7 @@ import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
 import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
+import org.mz.mzdkplayer.ui.screen.common.browserVideoRoute
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
 import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
@@ -151,9 +151,7 @@ fun NFSFileListScreen(
         modifiedOf = { it.modified },
         sizeOf = { it.size },
     )
-    val isScanning by movieViewModel.isScanning.collectAsState()
-    val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
-    val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
+    val (isScanning, currentScanIndex, totalScanCount) = movieViewModel.scan.collectAsState().value
 // 是否正在加载
     var isLoading by remember { mutableStateOf(true) }
     // 当传入的 subPath 参数变化时，或者首次进入时，尝试加载文件列表
@@ -318,26 +316,13 @@ fun NFSFileListScreen(
                                                         }
                                                         VideoPlaylistRepository.setPlaylist(videoItems)
 
-                                                        // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                        val mediaId = movieViewModel.focusedMediaFor(fullFileUrl)?.id ?: -1
-                                                        if (mediaId > 0 && !settingsState.hideDetails) {
-                                                            // 导航到视频播放器
-                                                            val mediaInfoFN =
-                                                                MediaInfoExtractorFormFileName.extract(
-                                                                    file.name
-                                                                )
-                                                            val route =
-                                                                if (mediaInfoFN.mediaType == "movie") {
-                                                                    "MovieDetails/$encodedFileUrl/NFS/$encodedFileName/$encodedConnectionName/$mediaId"
-                                                                } else {
-                                                                    // 注意：这里假设 season/episode 可以安全地转换为 Int
-                                                                    "TVSeriesDetails/$encodedFileUrl/NFS/$encodedFileName/$encodedConnectionName/$mediaId/${mediaInfoFN.season.toInt()}/${mediaInfoFN.episode.toInt()}"
-                                                                }
-                                                            navController.navigate(route)
-                                                        } else {
-                                                        // 没有电影信息，直接播放
-                                                        navController.navigate("VideoPlayer/$encodedFileUrl/NFS/$encodedFileName/$encodedConnectionName")
-                                                    }
+                                                        navController.navigate(
+                                                            browserVideoRoute(
+                                                                playbackPath = "$encodedFileUrl/NFS/$encodedFileName/$encodedConnectionName",
+                                                                media = movieViewModel.focusedMediaFor(fullFileUrl),
+                                                                hideDetails = settingsState.hideDetails,
+                                                            )
+                                                        )
                                                     } else if (Tools.containsAudioFormat(
                                                             Tools.extractFileExtension(
                                                                 file.name

@@ -39,7 +39,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +58,7 @@ import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
 import org.mz.mzdkplayer.tool.logic.PlayerMediaText
+import org.mz.mzdkplayer.ui.common.rememberMedia
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import java.util.Locale
@@ -79,7 +79,7 @@ private fun String?.yearOrNull(): String? = this?.take(4)?.takeIf { it.length ==
  *
  * 信息全部来自本地 `media_cache`（[MediaMetaViewModel]），页面本身不联网；
  * 只有「刮削这部影片」这一个按钮会调 [MovieViewModel.batchScrapeVideoInfo] 刮当前这一个文件。
- * 刮削完成后 [MovieViewModel.isScanning] 落下，页面自动回读一次，不用手动刷新。
+ * 刮削或重新匹配写入后由 Room 通知页面刷新。
  */
 @Composable
 fun PhoneDetailScreen(
@@ -99,25 +99,11 @@ fun PhoneDetailScreen(
     ) -> Unit,
     onRematch: (sourceUri: String, fileName: String, connectionName: String) -> Unit,
 ) {
-    val meta by mediaMetaViewModel.mediaMeta.collectAsState()
-    val scanning by movieViewModel.isScanning.collectAsState()
+    val meta = mediaMetaViewModel.rememberMedia(videoUri)
+    val scan by movieViewModel.scan.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var overviewExpanded by remember { mutableStateOf(false) }
-
-    // media_cache 的主键就是播放地址；换文件、从匹配页回来都会重新读一次
-    LaunchedEffect(videoUri) { mediaMetaViewModel.load(videoUri) }
-
-    // 扫描结束回读一次：详情页自己刮的那个文件（或别的页面刮完再进来）会自动刷新
-    var wasScanning by remember { mutableStateOf(false) }
-    LaunchedEffect(scanning) {
-        if (scanning) {
-            wasScanning = true
-        } else if (wasScanning) {
-            wasScanning = false
-            mediaMetaViewModel.load(videoUri)
-        }
-    }
 
     val title = PlayerMediaText.buildTitle(meta, fileName)
     val scrapeStartedText = stringResource(R.string.phone_detail_scrape_started)
@@ -144,13 +130,14 @@ fun PhoneDetailScreen(
 
                 if (meta == null) {
                     UnscrapedCard(
+                        enabled = !scan.scanning,
                         onScrape = {
-                            scope.launch { snackbarHostState.showSnackbar(scrapeStartedText) }
-                            movieViewModel.batchScrapeVideoInfo(
+                            val started = movieViewModel.batchScrapeVideoInfo(
                                 videoList = listOf(fileName to videoUri),
                                 dataSourceType = dataSourceType,
                                 connectionName = connectionName,
                             )
+                            if (started) scope.launch { snackbarHostState.showSnackbar(scrapeStartedText) }
                         },
                     )
                 }
@@ -311,7 +298,7 @@ private fun Pill(text: String, withStar: Boolean = false) {
 
 /** 没刮削过：说清「为什么只有文件名」，并给一条就地刮削的路 */
 @Composable
-private fun UnscrapedCard(onScrape: () -> Unit) {
+private fun UnscrapedCard(enabled: Boolean, onScrape: () -> Unit) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -327,7 +314,7 @@ private fun UnscrapedCard(onScrape: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FilledTonalButton(onClick = onScrape) {
+            FilledTonalButton(onClick = onScrape, enabled = enabled) {
                 Text(stringResource(R.string.phone_detail_scrape_this))
             }
         }

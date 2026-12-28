@@ -1,123 +1,62 @@
 package org.mz.mzdkplayer.tool.metadata
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.InputStream
-import java.net.URL
-import org.mz.mzdkplayer.tool.logic.SidecarPathLogic
+import org.mz.mzdkplayer.data.datasource.LimitedInputStream
 import org.mz.mzdkplayer.data.datasource.SmbUtils
+import org.mz.mzdkplayer.tool.logic.SidecarPathLogic
+import org.mz.mzdkplayer.tool.logic.StreamSizePolicy
+import java.io.InputStream
 
 object NfoReader {
-    private const val TAG = "NfoReader"
+    // 与字幕、弹幕一样按元数据读取，使用 StreamSizePolicy 的上限。
+    private const val MIME = "application/xml"
 
-    /**
-     * 获取 NFO 文件的输入流，逻辑参考 VideoPlayerScreen 中的弹幕加载
-     */
-    @SuppressLint("Recycle")
+    /** 打开同名 NFO，调用方负责关闭流。 */
     suspend fun getNfoStream(
         context: Context,
         videoUri: String,
         dataSourceType: String
     ): InputStream? = withContext(Dispatchers.IO) {
-        val uri = videoUri.toUri()
-        val scheme = uri.scheme?.lowercase() ?: return@withContext null
-
-        // 构造 NFO URI (将后缀改为 .nfo)
-        val nfoUri = constructNfoUri(uri, dataSourceType) ?: return@withContext null
-
         try {
-            when (scheme) {
-                "smb" -> {
-                    // 使用 SMB 工具打开输入流
-                    SmbUtils.openSmbFileInputStream(nfoUri, "video")
+            val uri = videoUri.toUri()
+            val nfo = constructNfoUri(uri) ?: return@withContext null
+            when (uri.scheme?.lowercase()) {
+                "smb" -> SmbUtils.openSmbFileInputStream(nfo, MIME)
+                "http", "https" -> if (dataSourceType == "WEBDAV") {
+                    SmbUtils.openWebDavFileInputStream(nfo, MIME)
+                } else {
+                    SmbUtils.openHTTPLinkXmlInputStream(nfo.toString(), MIME)
                 }
-
-                "http", "https" -> {
-                    // 打开 HTTP/WebDAV 输入流
-                    when (dataSourceType) {
-                        "WEBDAV" -> {
-                            SmbUtils.openWebDavFileInputStream(nfoUri, "video")
-                        }
-
-                        "HTTP" -> {
-                            SmbUtils.openHTTPLinkXmlInputStream(nfoUri.toString(), "video")
-                        }
-
-                        else -> {
-                            URL(nfoUri.toString()).openStream()
-                        }
-                    }
+                "file" -> context.contentResolver.openInputStream(nfo)?.let {
+                    LimitedInputStream(it, StreamSizePolicy.MAX_BYTES)
                 }
-
-                "file" -> {
-                    // 打开本地文件输入流
-                    context.contentResolver.openInputStream(nfoUri)
-                }
-
-                "ftp" -> {
-                    // 使用 FTP 工具打开输入流
-                    SmbUtils.openFtpFileInputStream(nfoUri, "video")
-                }
-
-                "nfs" -> {
-                    // 使用 NFS 工具打开输入流
-                    SmbUtils.openNfsFileInputStream(nfoUri, "video")
-                }
-
-                else -> {
-                    Log.w(TAG, "Unsupported scheme for NFO URI: $nfoUri")
-                    null
-                }
+                "ftp" -> SmbUtils.openFtpFileInputStream(nfo, MIME)
+                "nfs" -> SmbUtils.openNfsFileInputStream(nfo, MIME)
+                else -> null
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load NFO from $nfoUri (DataSource: $dataSourceType)", e)
+            // 异常消息也可能含带账号密码的完整 URI。
+            Log.d("NfoReader", "未读取到 NFO ($dataSourceType, ${e.javaClass.simpleName})")
             null
         }
     }
 
-    /**
-     * 根据视频 URI 构造对应的 NFO URI
-     */
-    private fun constructNfoUri(videoUri: Uri, dataSourceType: String): Uri? {
-        return try {
-            if (dataSourceType == "NFS") {
-                // NFS 协议对路径解析有特殊要求（包含导出路径和内部路径，中间有冒号）
-                getNfoNfsUri(videoUri)
-            } else {
-                val path = videoUri.path ?: return null
-                // 没有扩展名时按统一口径在末尾追加 .nfo（此前是直接放弃查询）
-                val nfoPath = SidecarPathLogic.withExtension(path, ".nfo")
-                videoUri.buildUpon().path(nfoPath).build()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error constructing NFO URI for $videoUri", e)
-            null
+    private fun constructNfoUri(uri: Uri): Uri? {
+        if (uri.scheme.equals("nfs", ignoreCase = true)) {
+            val (export, path) = SidecarPathLogic.splitNfsRaw(uri.path ?: return null) ?: return null
+            val sidecar = SidecarPathLogic.joinNfsPath(export, SidecarPathLogic.withExtension(path, ".nfo"))
+            // 保留导出目录和文件路径之间的冒号。
+            return uri.buildUpon().encodedPath(Uri.encode(sidecar, "/:")).build()
         }
-    }
-
-    /**
-     * 特殊处理 NFS 协议的 NFO URI 构造
-     * 参考 SmbUtils.getDanmakuNfsUri
-     */
-    private fun getNfoNfsUri(videoNfsUri: Uri): Uri {
-        val originalPath = videoNfsUri.path ?: throw IllegalArgumentException("Invalid NFS path")
-
-        // 分离导出路径和内部路径 (e.g., /exported_path:path/within)
-        val nfsParts = SidecarPathLogic.splitNfsRaw(originalPath)
-            ?: throw IllegalArgumentException("Malformed NFS path")
-
-        val exportedPath = nfsParts.first
-        val pathWithinExport = nfsParts.second
-
-        val nfoPathWithinExport = SidecarPathLogic.withExtension(pathWithinExport, ".nfo")
-        val nfoNfsPath = SidecarPathLogic.joinNfsPath(exportedPath, nfoPathWithinExport)
-        val host = videoNfsUri.host ?: throw IllegalArgumentException("Missing host")
-
-        return "nfs://$host:$nfoNfsPath".toUri()
+        val path = uri.encodedPath ?: return null
+        return uri.buildUpon().encodedPath(SidecarPathLogic.withExtension(path, ".nfo")).build()
     }
 }

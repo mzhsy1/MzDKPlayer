@@ -16,15 +16,13 @@ object TmdbServiceCreator {
      *
      * 这里**不做熔断**（曾经做过一轮：连续网络失败就把这个源短路一段时间）。去掉的原因是它会误伤 ——
      * 一次网络抖动就能让随后几分钟内本来能成功的请求直接失败；而刮削本来就是「一个文件一两次请求」
-     * 的低频操作，靠超时值（[TIMEOUT_SECONDS]）兜住体感就够了。
+     * 的低频操作，靠超时值兜住体感就够了。
      */
     private val apiKeyInterceptor = Interceptor { chain ->
         val originalUrl = chain.request().url
         val url = originalUrl.newBuilder()
             .addQueryParameter("api_key", BuildConfig.TMDB_API_KEY)
             .build()
-
-        android.util.Log.d("TmdbService", "Requesting URL: $url")
 
         val request = chain.request().newBuilder()
             .url(url)
@@ -44,7 +42,7 @@ object TmdbServiceCreator {
         } catch (e: IOException) {
             android.util.Log.w(
                 "TmdbService",
-                "[SCRAPE] TMDB 请求失败（${System.currentTimeMillis() - start}ms）: ${e.message}"
+                "[SCRAPE] TMDB 请求失败（${System.currentTimeMillis() - start}ms）: ${e.javaClass.simpleName}"
             )
             throw e
         }
@@ -53,7 +51,7 @@ object TmdbServiceCreator {
     /**
      * 基础 client：只挂 API Key 拦截器。
      *
-     * 超时**不在这里定**：它按设置动态取值（`ScrapeTimeoutPolicy`，默认 5 秒），由 [getRetrofit]
+     * 超时**不在这里定**：它按设置动态取值（`ScrapeTimeoutPolicy`，默认 5 秒），由 [service]
      * 用 [OkHttpClient.newBuilder] 克隆一份带上当前超时 —— 这样用户在设置里改完超时不必重启应用。
      * 克隆共享连接池与线程池，开销可以忽略。
      */
@@ -63,44 +61,29 @@ object TmdbServiceCreator {
             .build()
     }
 
-    /**
-     * 因为 BASE_URL 可能在设置中改变，所以我们不能使用 lazy retrofit。
-     * 每次请求时获取当前的 BASE_URL。
-     * 虽然频繁创建 Retrofit 实例有一定开销，但对于刮削这种非高频操作是可以接受的。
-     * 或者我们可以缓存实例，当 URL 改变时清除。
-     *
-     * **超时同理**：设置里的「刮削超时时间」改了以后也要立刻生效，所以把它一起纳入缓存 key
-     * （变化时重建 Retrofit，并用当前超时克隆一份 client）。
-     */
-    private var currentRetrofit: Retrofit? = null
-    private var currentBaseUrl: String? = null
-    private var currentTimeoutSeconds: Int = -1
+    private data class Config(val baseUrl: String, val timeoutSeconds: Int)
 
+    private var cached: Pair<Config, TmdbApiService>? = null
+
+    /** 每次请求都检查配置。只有成功创建服务才替换缓存，避免新地址构建失败后误用旧地址。 */
     @Synchronized
-    private fun getRetrofit(): Retrofit {
-        val baseUrl = SettingsRepository.tmdbBaseUrl
-        val timeoutSeconds = SettingsRepository.scrapeTimeoutSeconds
-        if (baseUrl != currentBaseUrl ||
-            timeoutSeconds != currentTimeoutSeconds ||
-            currentRetrofit == null
-        ) {
-            currentBaseUrl = baseUrl
-            currentTimeoutSeconds = timeoutSeconds
-            currentRetrofit = Retrofit.Builder()
-                .baseUrl(baseUrl)
-                .client(
-                    baseClient.newBuilder()
-                        .connectTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                        .readTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                        .writeTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                        .build()
-                )
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-        }
-        return currentRetrofit!!
-    }
+    fun service(): TmdbApiService {
+        val config = Config(SettingsRepository.tmdbBaseUrl, SettingsRepository.scrapeTimeoutSeconds)
+        cached?.let { (previous, service) -> if (previous == config) return service }
 
-    fun <T> create(serviceClass: Class<T>): T = getRetrofit().create(serviceClass)
-    inline fun <reified T> create(): T = create(T::class.java)
+        val seconds = config.timeoutSeconds.toLong()
+        val client = baseClient.newBuilder()
+            .connectTimeout(seconds, TimeUnit.SECONDS)
+            .readTimeout(seconds, TimeUnit.SECONDS)
+            .writeTimeout(seconds, TimeUnit.SECONDS)
+            .build()
+        val service = Retrofit.Builder()
+            .baseUrl(config.baseUrl)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(TmdbApiService::class.java)
+        cached = config to service
+        return service
+    }
 }

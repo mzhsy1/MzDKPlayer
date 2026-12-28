@@ -70,14 +70,14 @@ data class MediaCacheEntity(
     val source: String = SOURCE_TMDB,
 ) {
     // 转换为 UI 使用的 MediaItem
-    // 假设你的 MediaItem 还没更新，这里暂时只传已有字段
-    // 如果你也想在 MediaItem 里携带这些信息，请同步更新 MediaItem 数据类
     fun toMediaItem(): MediaItem {
         return MediaItem(
             id = tmdbId,
-            title = if (mediaType == "tv" && episodeName != null) "$title S${seasonNumber}E${episodeNumber}" else title,
+            title = if (mediaType == "tv" && episodeNumber > 0) "$title S${seasonNumber}E${episodeNumber}" else title,
             overview = overview,
             posterPath = posterPath,
+            backdropPath = backdropPath,
+            voteAverage = voteAverage,
             releaseDate = releaseDate,
             isMovie = mediaType == "movie",
             seasonNumber = seasonNumber,

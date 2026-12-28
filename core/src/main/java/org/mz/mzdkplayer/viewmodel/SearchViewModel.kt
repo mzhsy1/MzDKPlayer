@@ -60,10 +60,10 @@ class SearchViewModel (
     val selectedSeriesEpisodes = _selectedSeriesEpisodes.asStateFlow()
 
     // 点击搜索结果中的 TV 时调用（带上 source：库里可能有豆瓣刮出来的同号剧集）
-    fun loadEpisodes(tmdbId: Int, source: String = MediaCacheEntity.SOURCE_TMDB) {
+    fun loadEpisodes(media: MediaCacheEntity) {
         viewModelScope.launch {
             // 从数据库获取该剧的所有集数
-            val episodes = mediaDao.getEpisodesForSeries(tmdbId, source)
+            val episodes = mediaDao.getEpisodesForSeries(media.tmdbId, media.source, media.videoUri)
             _selectedSeriesEpisodes.value = episodes
         }
     }

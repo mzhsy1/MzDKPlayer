@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.navigation.NavHostController
+import kotlinx.coroutines.launch
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
@@ -43,7 +46,6 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 
-// 假设 MediaInfoExtractorFormFileName 已经在同一个包或正确导入
 import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +71,7 @@ fun EditTMDBInfoScreen(
     val decodedUri = mediaUri
     // 从 URI 中提取纯文件名 (假设 URI 结构是 smb://.../filename.ext)
     val fileName = remember(decodedUri) {
-        decodedUri.substringAfterLast("/")
+        decodedUri.toUri().lastPathSegment ?: decodedUri.substringAfterLast("/")
     }
 
     // 使用提取器获取初始信息
@@ -89,12 +91,11 @@ fun EditTMDBInfoScreen(
     var seasonText by remember { mutableStateOf(initialInfo.season.ifEmpty { "1" }) }
     var episodeText by remember { mutableStateOf(initialInfo.episode.ifEmpty { "1" }) }
 
-    // 自动触发一次搜索（可选，如果不想一进来就搜索可以注释掉）
-    // 换搜索源也重搜一次：结果列表必须对应当前选中的源，否则点选会用错 id 空间
-    LaunchedEffect(searchSource) {
-        if (searchKeyword.isNotEmpty()) {
-            movieViewModel.searchMediaManual(searchKeyword, isSearchMovie, searchSource)
-        }
+    val scope = rememberCoroutineScope()
+    var saving by remember(decodedUri) { mutableStateOf(false) }
+
+    LaunchedEffect(decodedUri, searchSource, isSearchMovie) {
+        movieViewModel.searchMediaManual(searchKeyword, isSearchMovie, searchSource)
     }
 
     Row(
@@ -155,7 +156,7 @@ fun EditTMDBInfoScreen(
                 }
             }
 
-            // 2.1 搜索源 (TMDB / 豆瓣)：豆瓣的候选不分电影剧集，类型由上面的芯片决定
+            // 豆瓣候选不区分电影和剧集，保存时由条目详情确定类型。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.ui_label_search_source),
@@ -255,7 +256,7 @@ fun EditTMDBInfoScreen(
                         }
                     } else {
                         Text(
-                            stringResource(R.string.ui_label_search_results_confirm),
+                            stringResource(if (saving) R.string.ui_label_loading else R.string.ui_label_search_results_confirm),
                             color = Color.LightGray,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
@@ -267,20 +268,24 @@ fun EditTMDBInfoScreen(
                                 ListItem(
                                     selected = false,
                                     onClick = {
-                                        // 核心保存逻辑
-                                        val sNum = seasonText.toIntOrNull() ?: 1
-                                        val eNum = episodeText.toIntOrNull() ?: 1
-
-                                        movieViewModel.updateMediaMapping(
-                                            videoUri = decodedUri,
-                                            selectedMedia = item,
-                                            seasonNumber = sNum,
-                                            episodeNumber = eNum,
-                                            originalFileName = fileName
-                                        )
-
-                                        showToast(context, context.getString(R.string.ui_label_corrected_to,item.title))
-                                        //navController.popBackStack() // 返回上一页
+                                        if (saving) return@ListItem
+                                        saving = true
+                                        scope.launch {
+                                            val saved = movieViewModel.updateMediaMapping(
+                                                videoUri = decodedUri,
+                                                selectedMedia = item,
+                                                seasonNumber = seasonText.toIntOrNull() ?: 1,
+                                                episodeNumber = episodeText.toIntOrNull() ?: 1,
+                                                originalFileName = fileName,
+                                            )
+                                            saving = false
+                                            val message = if (saved) {
+                                                context.getString(R.string.ui_label_corrected_to, item.title)
+                                            } else {
+                                                context.getString(R.string.ui_label_match_failed)
+                                            }
+                                            showToast(context, message)
+                                        }
                                     },
                                     colors = myListItemCoverColor(),
                                     scale = ListItemDefaults.scale(focusedScale = 1.02f),

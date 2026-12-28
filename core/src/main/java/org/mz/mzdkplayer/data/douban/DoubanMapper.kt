@@ -13,11 +13,13 @@ private const val MAX_ACTORS = 15
 private const val MAX_DIRECTORS = 3
 
 internal fun DoubanSuggestDto.toCandidate(): DoubanLogic.Candidate? {
-    val subjectId = id?.trim().orEmpty()
-    if (subjectId.isEmpty()) return null
+    // 手动匹配和入库都只能接受 Int ID，先过滤，避免无效候选抢走自动匹配的第一名。
+    val subjectId = id?.trim()?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+    val displayTitle = DoubanLogic.cleanTitle(title).ifEmpty { DoubanLogic.cleanTitle(subTitle) }
+    if (displayTitle.isEmpty()) return null
     return DoubanLogic.Candidate(
-        id = subjectId,
-        title = DoubanLogic.cleanTitle(title),
+        id = subjectId.toString(),
+        title = displayTitle,
         year = DoubanLogic.toYear(year),
         // `episode` 非空 = 有集数，是搜索结果里唯一能暗示“剧集”的信号（`type` 字段不可信）
         hasEpisode = !episode.isNullOrBlank(),
@@ -54,14 +56,16 @@ internal fun DoubanSubjectDto.toSubject(): DoubanSubject? {
     val displayTitle = DoubanLogic.cleanTitle(title).ifEmpty { DoubanLogic.cleanTitle(originalTitle) }
     if (displayTitle.isEmpty()) return null
 
-    val displayYear = DoubanLogic.toYear(year) ?: DoubanLogic.toYear(releaseDate)
+    // pubdate、release_date 都可能是完整日期，只有两者都缺失时才用年份兜底。
+    val yearNumber = DoubanLogic.toYear(year)
+    val date = DoubanLogic.releaseDate(pubdate.orEmpty() + listOfNotNull(releaseDate), yearNumber)
     val isSeries = isTv == true || subtype.equals("tv", ignoreCase = true)
 
     return DoubanSubject(
         id = subjectId,
         title = displayTitle,
         originalTitle = DoubanLogic.cleanTitle(originalTitle).takeIf { it.isNotEmpty() && it != displayTitle },
-        year = displayYear,
+        year = yearNumber ?: DoubanLogic.toYear(date),
         isTv = isSeries,
         overview = intro?.trim().orEmpty(),
         // 优先 pic.large（m 档，升到 l 档更清晰），没有再用 cover_url
@@ -72,7 +76,7 @@ internal fun DoubanSubjectDto.toSubject(): DoubanSubject? {
         genres = genres.orEmpty().map { it.trim() }.filter { it.isNotEmpty() },
         countries = countries.orEmpty().map { it.trim() }.filter { it.isNotEmpty() },
         languages = languages.orEmpty().map { it.trim() }.filter { it.isNotEmpty() },
-        releaseDate = DoubanLogic.releaseDate(pubdate, displayYear) ?: releaseDate?.trim()?.takeIf { it.isNotEmpty() },
+        releaseDate = date,
         duration = DoubanLogic.firstDuration(durations),
         episodesCount = episodesCount?.takeIf { it > 0 } ?: lastEpisodeNumber?.takeIf { it > 0 },
         directors = DoubanLogic.creditNames(directors?.map { it.name }, MAX_DIRECTORS),

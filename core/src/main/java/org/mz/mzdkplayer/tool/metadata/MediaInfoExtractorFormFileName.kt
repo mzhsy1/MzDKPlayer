@@ -35,32 +35,16 @@ object MediaInfoExtractorFormFileName {
 
     // ────────────────────────────── 内部类型 ──────────────────────────────
 
-    /** 带位置信息的匹配结果 */
-    private data class MatchWithPos<T>(
-        val value: T,
-        /** 整段匹配的起始位置 */
-        val start: Int,
-        /** 整段匹配的结束位置（不含）；[titleAfterMatch] 时用于截取标题后缀 */
-        val endExclusive: Int = -1,
-        /** 仅「行首 01. 标题」这类写法：标题位于整段匹配之后 */
-        val titleAfterMatch: Boolean = false
-    )
+    private data class Token<T>(val value: T, val range: IntRange)
 
-    /** 剧集识别规则 */
-    private data class EpisodeRule(
-        val regex: Regex,
-        /** 标题在匹配之后，如「01.师徒」的标题是「师徒」 */
-        val titleAfterMatch: Boolean = false,
-        /** 该规则只捕获季号，不捕获集号 */
-        val seasonOnly: Boolean = false
-    )
+    private data class SeasonEpisode(val season: Int = 1, val episode: Int = 1)
 
     // ────────────────────────────── 常量 ──────────────────────────────
 
     /** 常见视频扩展名 */
     private val VIDEO_EXTENSIONS = setOf(
         "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts",
-        "mpg", "mpeg", "rmvb", "rm", "3gp", "vob", "asf", "ogv", "f4v", "divx"
+        "mpg", "mpeg", "rmvb", "rm", "3gp", "vob", "asf", "ogv", "f4v", "divx", "iso", "mts", "m2t", "m3u8"
     )
 
     /** 【xxx发布】这类整段噪音，先整段摘掉，避免「高清影视」混进片名 */
@@ -78,7 +62,7 @@ object MediaInfoExtractorFormFileName {
      */
     private val FILTER_WORDS = listOf(
         // 分辨率 / 画质
-        "2160p", "1080p", "720p", "480p", "360p", "4k", "8k", "2k", "uhd", "fhd", "hq", "hd",
+        "2160p", "1080p", "1080i", "720p", "576p", "480p", "360p", "4k", "8k", "2k", "uhd", "fhd", "hq", "hd",
         // 中文画质词
         "高清", "超清", "标清", "蓝光",
         // 片源
@@ -121,12 +105,11 @@ object MediaInfoExtractorFormFileName {
             }
         }
 
-    /**
-     * 年份（1900-2099），前后不能紧贴其它数字。
-     *
-     * 末尾的 `(?![x×]\d)` 用来排除 `1920x1080` / `3840x2160` 这类分辨率数值。
-     */
-    private val YEAR_PATTERN = Regex("""(?<![0-9])(19\d{2}|20\d{2})(?!\d)(?![x×]\d)""")
+    // 先去掉宽高和完整日期中的月日，避免把 720x480、2019-02-05 中的 02-05 当作季集。
+    private val DIMENSIONS = Regex("""(?<!\d)[1-9]\d{2,3}[xX×][1-9]\d{2,3}(?!\d)""")
+    private const val YEAR = """(?:19|20)\d{2}"""
+    private val DATE = Regex("""(?<!\d)($YEAR)([-_.])(?:0[1-9]|1[0-2])\2(?:0[1-9]|[12]\d|3[01])(?!\d)""")
+    private val YEAR_PATTERN = Regex("""(?<!\d)$YEAR(?!\d)""")
 
     /** 分辨率 */
     private val RESOLUTION_PATTERN = Regex(
@@ -139,63 +122,36 @@ object MediaInfoExtractorFormFileName {
         """(?:(?:2160p|1080p|720p|480p|360p|4k|8k|2k|hd|x264|x265|h264|h265)\b|""" +
             """国语|粤语|国粤|国&粤|中字|中英|简中|繁中|高清|超清)"""
 
-    /**
-     * 剧集识别规则，**按顺序尝试，先命中者胜**。
-     * 前两条必须在 `SxxExx` 之前，否则「01. 师徒」这类行首集号会被其它规则抢走。
-     */
-    private val EPISODE_RULES: List<EpisodeRule> = listOf(
-        // 1) 行首「01. 师徒」「12．标题」「05、标题」
-        EpisodeRule(
-            Regex("""^\s*(0[1-9]|[1-9]\d{0,2})\s*[.．、]\s*"""),
-            titleAfterMatch = true
-        ),
-        // 2) 行首「01 出身：xxx」；后面紧跟画质/音轨词时不算（那是「01 4K.国粤」）
-        EpisodeRule(
-            Regex("""^\s*(0[1-9]|[1-9]\d{0,2})\s+(?!\s*$QUALITY_AFTER_NUMBER)(?=\S)""", RegexOption.IGNORE_CASE),
-            titleAfterMatch = true
-        ),
-        // 3) S01E01 / S1E1
-        EpisodeRule(Regex("""[.\s_-]*[Ss](\d{1,3})[Ee](\d{1,4})(?!\d)""")),
-        // 4) S01.E01 / S01 E01 / S01_E01
-        EpisodeRule(Regex("""[.\s_-]*[Ss](\d{1,3})[.\s_-]*[Ee](\d{1,4})(?!\d)""")),
-        // 5) Season 01 Episode 01
-        EpisodeRule(
-            Regex("""[.\s_-]*[Ss]eason[.\s_-]*(\d{1,3})[.\s_-]*[Ee]pisode[.\s_-]*(\d{1,4})(?!\d)""", RegexOption.IGNORE_CASE)
-        ),
-        // 6) 第1季第2集 / 第一季第二集
-        EpisodeRule(
-            Regex("""[.\s_-]*第?([0-9一二三四五六七八九十百]+)季[^0-9一二三四五六七八九十]*第?([0-9一二三四五六七八九十百]+)[集话期]""")
-        ),
-        // 7) 1x01
-        EpisodeRule(Regex("""(?<!\d)(\d{1,3})x(\d{1,4})(?!\d)""", RegexOption.IGNORE_CASE)),
-        // 8) Season 02（只有季）
-        EpisodeRule(
-            Regex("""[.\s_-]*[Ss]eason[.\s_-]*(\d{1,3})(?!\d)""", RegexOption.IGNORE_CASE),
-            seasonOnly = true
-        ),
-        // 9) 第2季 / 第二季（只有季）
-        EpisodeRule(Regex("""[.\s_-]*第([0-9一二三四五六七八九十百]+)季"""), seasonOnly = true),
-        // 10) EP01 / EP.01 / E01（前面必须是分隔符或行首，避免 Se7en 被当成 E7）
-        EpisodeRule(Regex("""(?<![A-Za-z0-9])[Ee][Pp]?[.\s_-]?(\d{1,4})(?!\d)""")),
-        // 11) 第01集 / 第01话 / 第01期
-        EpisodeRule(Regex("""[.\s_-]*第([0-9一二三四五六七八九十百]+)[集话期]""")),
-        // 12) 夹在分隔符中间、带前导零的集号：「某剧.01.国语中字」「某剧 03 1080p」
-        EpisodeRule(Regex("""[.\s_-](0\d{1,2})(?!\d)""")),
-        // 13) 整串就是一个编号，如「01」「007」（1900-2099 除外，那更可能是片名本身）
-        //     用 \z 而不是 $ 作结尾锚点，避免和 Kotlin 字符串模板的 `$` 打架
-        EpisodeRule(Regex("""^(?!\s*(?:19|20)\d{2}\s*\z)([0-9]{1,4})\z""")),
-        // 14) 夹在分隔符后的裸季号「某剧.S02」「某剧.S2」
-        //     放在最后，否则会把「某剧.S01.第03集」的集号抢掉
-        EpisodeRule(Regex("""[.\s_-][Ss](\d{1,2})(?!\d)"""), seasonOnly = true)
+    private const val SEPARATORS = """[.\s_-]*"""
+    private const val NUMERALS = "0-9零〇一二三四五六七八九十百两"
+    private const val SEASON_EN = """S(?:eason$SEPARATORS)?(\d{1,3})(?!\d)"""
+    private const val EPISODE_EN = """E(?:p(?:isode)?)?$SEPARATORS(\d{1,4})(?!\d)"""
+
+    // 紧凑写法优先匹配，避免 24.S02E03 被当成第 24 集。
+    private val PAIRED_RULES = listOf(
+        Regex("$SEASON_EN$SEPARATORS$EPISODE_EN", RegexOption.IGNORE_CASE),
+        Regex("""第?([$NUMERALS]+)季[^$NUMERALS]*第?([$NUMERALS]+)[集话期]"""),
+        Regex("""(?<!\d)(\d{1,3})x(\d{1,4})(?!\d)""", RegexOption.IGNORE_CASE)
     )
 
-    /** 合集文件名：01-04 / 12~15，只取起始集号（保证可安全 toInt） */
-    private val EPISODE_RANGE_PATTERN = Regex("""(?:^|[.\s_-])(\d{1,3})\s*[-~～]\s*(\d{1,3})(?!\d)""")
+    // 季和集可以分别出现，例如「第二季.E03」「S02.国语.第03集」。
+    private val SEASON_RULES = listOf(
+        Regex("""(?<![A-Za-z0-9])$SEASON_EN""", RegexOption.IGNORE_CASE),
+        Regex("""第([$NUMERALS]+)季""")
+    )
+    private val EPISODE_RULES = listOf(
+        Regex("""(?<![A-Za-z0-9])$EPISODE_EN""", RegexOption.IGNORE_CASE),
+        Regex("""第([$NUMERALS]+)[集话期]"""),
+        Regex("""[.\s_-](0\d{1,2})(?!\d)""")
+    )
 
-    /** 行首「01 4K.国&粤」这类：编号紧跟画质/音轨 */
-    private val PREFIX_EPISODE_PATTERN = Regex(
-        """^\s*([0-9]{1,3})(?=[.\s_-]+$QUALITY_AFTER_NUMBER)""",
-        RegexOption.IGNORE_CASE
+    // 没有季集标记时才猜裸数字。排除「300.2006」「300 (2006)」等数字片名。
+    private val NUMBER_RULES = listOf(
+        Regex("""^(0[1-9]|[1-9]\d{0,2})(?:\s*[.．、]\s*|\s+)(?!\s*[(（\[]?$YEAR(?!\d))(?=\S)"""),
+        Regex("""^(?!$YEAR\z)(\d{1,4})\z"""),
+        // 合集只捕获起始集号，保证可安全转 Int。
+        Regex("""(?:^|[.\s_-])(\d{1,3})\s*[-~～]\s*\d{1,3}(?!\d)"""),
+        Regex("""^(\d{1,3})(?=[.\s_-]+$QUALITY_AFTER_NUMBER)""", RegexOption.IGNORE_CASE)
     )
 
     /** 中文数字 */
@@ -229,54 +185,31 @@ object MediaInfoExtractorFormFileName {
         trace?.add("去目录/扩展名后 stem=<$stem>")
         if (stem.isEmpty()) return MediaInfo(title = "", year = "")
 
-        // 1. 先摘掉「【xxx发布】」整段噪音
-        val name = BRACKET_SEGMENT.replace(stem, " ").trim()
-        trace?.add("去【xxx发布】后=<$name>")
+        val name = BRACKET_SEGMENT.replace(stem, " ")
+            .replace(DIMENSIONS, " ")
+            .replace(DATE, "$1")
+            .trim()
+        trace?.add("去发布组、宽高和日期月日后=<$name>")
 
-        // 2. 年份 / 季集 / 分辨率
-        val yearMatch = extractYearWithPos(name, trace)
-        val episodeMatch = extractSeasonEpisodeWithPos(name, trace)
-        val year = yearMatch?.value
-        val season = episodeMatch?.value?.first
-        val episode = episodeMatch?.value?.second
+        val episodeMatch = extractSeasonEpisodeWithPos(name)
+        val numbers = episodeMatch?.value
+        trace?.add("季集=${numbers ?: "未识别"}")
+        val yearMatch = extractYearWithPos(name, episodeMatch, trace)
 
-        // 3. 划出标题区间
-        val titleSource = when {
-            // 「01. 师徒」：标题在集号之后
-            episodeMatch != null && episodeMatch.titleAfterMatch && episodeMatch.endExclusive > 0 ->
-                name.substring(episodeMatch.endExclusive)
-
-            else -> {
-                // 忽略 0：行首集号（如 S01E01、01.mkv）不该把标题截成空串
-                val cut = listOfNotNull(yearMatch?.start, episodeMatch?.start)
-                    .filter { it > 0 }
-                    .minOrNull()
-                if (cut != null) name.substring(0, cut) else name
-            }
-        }
+        val titleSource = titleCandidate(name, yearMatch?.range, episodeMatch?.range)
         trace?.add("标题候选=<$titleSource>")
+        val title = finalClean(cleanTitle(titleSource))
+            .ifBlank { finalClean(cleanTitle(stem)) }
+            .ifBlank { stem }
+        trace?.add("清洗后片名=<$title>")
 
-        // 4. 清洗标题
-        var title = cleanTitle(titleSource)
-        trace?.add("噪音词/分隔符清洗后=<$title>")
-        year?.let { title = title.replace(it.toString(), " ") }
-        title = finalClean(removeEpisodeInfo(title))
-        trace?.add("去残留季集并收尾后=<$title>")
-        if (title.isEmpty()) {
-            // 兜底：整串都被判成噪音时至少保留原始文件名，避免出现空标题
-            title = finalClean(cleanTitle(stem))
-            trace?.add("整串被判成噪音 → 回退原始文件名=<$title>")
-        }
-
-        // 5. 输出：只要识别出季或集就算剧集，并补齐缺失的一方
-        val isTv = season != null || episode != null
         val info = MediaInfo(
             title = title,
-            year = year?.toString().orEmpty(),
-            season = if (isTv) formatNumber(season ?: 1) else "",
-            episode = if (isTv) formatNumber(episode ?: 1) else "",
-            mediaType = if (isTv) "tv" else "movie",
-            resolution = extractResolution(baseNameOf(movieName))
+            year = yearMatch?.value.orEmpty(),
+            season = numbers?.let { formatNumber(it.season) }.orEmpty(),
+            episode = numbers?.let { formatNumber(it.episode) }.orEmpty(),
+            mediaType = if (numbers != null) "tv" else "movie",
+            resolution = extractResolution(stem)
         )
         trace?.add(
             "结果 title=<$title> year=${info.year} season=${info.season} " +
@@ -295,14 +228,12 @@ object MediaInfoExtractorFormFileName {
         return withoutQuery.substringAfterLast('/').substringAfterLast('\\')
     }
 
-    /** 去掉扩展名；只有「看起来像扩展名」的 ASCII 后缀才会被去掉，`.第一季` 这种会保留 */
+    /** 只摘掉视频扩展名，保留无扩展名输入末尾的 .2019、.S02、.E03 等信息。 */
     private fun removeExtension(fileName: String): String {
         val dot = fileName.lastIndexOf('.')
-        if (dot <= 0) return fileName
-        val ext = fileName.substring(dot + 1)
-        val looksLikeExtension = ext.lowercase() in VIDEO_EXTENSIONS ||
-            (ext.length in 1..5 && ext.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' })
-        return if (looksLikeExtension) fileName.substring(0, dot) else fileName
+        return if (dot > 0 && fileName.substring(dot + 1).lowercase() in VIDEO_EXTENSIONS) {
+            fileName.substring(0, dot)
+        } else fileName
     }
 
     /**
@@ -311,65 +242,59 @@ object MediaInfoExtractorFormFileName {
      * 发布名里的年份一般紧挨画质标记，而片名本身可能带年份感的数字
      * （`Blade.Runner.2049.2017`、`1917.2019`），取第一个会误判。
      */
-    private fun extractYearWithPos(name: String, trace: MutableList<String>? = null): MatchWithPos<Int>? {
-        var result: MatchWithPos<Int>? = null
-        for (match in YEAR_PATTERN.findAll(name)) {
-            val year = match.groupValues[1].toIntOrNull() ?: continue
-            result = MatchWithPos(year, match.range.first)
+    private fun extractYearWithPos(
+        name: String,
+        episode: Token<SeasonEpisode>?,
+        trace: MutableList<String>?
+    ): Token<String>? {
+        val match = YEAR_PATTERN.findAll(name).lastOrNull {
+            // 只排除实际集号，如 S01E2020。季、集之间也可能有正常年份。
+            episode == null || it.range.first !in episode.range || it.value.toInt() != episode.value.episode
         }
-        val found = result
-        if (found != null) {
-            trace?.add("年份命中=${found.value}@${found.start}（取最后一个）")
-        } else {
-            trace?.add("年份=未识别")
-        }
-        return found
+        trace?.add("年份=${match?.value ?: "未识别"}")
+        return match?.let { Token(it.value, it.range) }
     }
 
-    private fun extractSeasonEpisodeWithPos(
-        name: String,
-        trace: MutableList<String>? = null
-    ): MatchWithPos<Pair<Int?, Int?>>? {
-        for ((index, rule) in EPISODE_RULES.withIndex()) {
-            val match = rule.regex.find(name) ?: continue
-            val groups = match.groupValues
-            val start = match.range.first
-            val end = match.range.last + 1
-
-            if (rule.seasonOnly) {
-                val season = parseNumber(groups[1]) ?: continue
-                trace?.add("季集命中规则#${index + 1}（只判季）: 匹配=<${match.value}> season=$season")
-                return MatchWithPos(Pair(season, null), start, end, rule.titleAfterMatch)
-            }
-            if (groups.size >= 3) {
-                val season = parseNumber(groups[1])
-                val episode = parseNumber(groups[2])
-                if (season == null && episode == null) continue
-                trace?.add("季集命中规则#${index + 1}: 匹配=<${match.value}> season=$season episode=$episode")
-                return MatchWithPos(Pair(season, episode), start, end, rule.titleAfterMatch)
-            }
-            val episode = parseNumber(groups.getOrNull(1).orEmpty()) ?: continue
-            trace?.add("季集命中规则#${index + 1}: 匹配=<${match.value}> episode=$episode")
-            return MatchWithPos(Pair(null, episode), start, end, rule.titleAfterMatch)
+    private fun extractSeasonEpisodeWithPos(name: String): Token<SeasonEpisode>? {
+        for (rule in PAIRED_RULES) {
+            val match = rule.find(name) ?: continue
+            val season = parseNumber(match.groupValues[1]) ?: continue
+            val episode = parseNumber(match.groupValues[2]) ?: continue
+            return Token(SeasonEpisode(season, episode), match.range)
         }
 
-        // 合集「01-04」：取起始集号
-        EPISODE_RANGE_PATTERN.find(name)?.let { match ->
-            parseNumber(match.groupValues[1])?.let {
-                trace?.add("合集区间命中: 匹配=<${match.value}> 起始集=$it")
-                return MatchWithPos(Pair(null, it), match.range.first, match.range.last + 1)
-            }
+        val season = firstNumber(name, SEASON_RULES)
+        val episode = firstNumber(name, EPISODE_RULES)
+        if (season == null && episode == null) {
+            val number = firstNumber(name, NUMBER_RULES) ?: return null
+            return Token(SeasonEpisode(episode = number.value), number.range)
         }
 
-        // 行首「01 4K.国&粤」
-        PREFIX_EPISODE_PATTERN.find(name)?.let { match ->
-            parseNumber(match.groupValues[1])?.let {
-                trace?.add("行首编号+画质命中: 匹配=<${match.value}> 集=$it")
-                return MatchWithPos(Pair(null, it), match.range.first, match.range.last + 1)
-            }
+        val ranges = listOfNotNull(season?.range, episode?.range)
+        val span = ranges.minOf { it.first }..ranges.maxOf { it.last }
+        return Token(SeasonEpisode(season?.value ?: 1, episode?.value ?: 1), span)
+    }
+
+    private fun firstNumber(name: String, rules: List<Regex>): Token<Int>? {
+        for (rule in rules) {
+            val match = rule.find(name) ?: continue
+            val number = parseNumber(match.groupValues[1]) ?: continue
+            return Token(number, match.range)
         }
-        trace?.add("季集=未识别（按电影处理）")
         return null
+    }
+
+    // 按实际命中的位置取片名。再对片名套一遍所有集号规则会误删「12 Monkeys」中的 12。
+    private fun titleCandidate(name: String, year: IntRange?, episode: IntRange?): String {
+        var start = 0
+        for (range in listOfNotNull(year, episode).sortedBy { it.first }) {
+            if (range.first < start) continue
+            val prefix = name.substring(start, range.first)
+            if (prefix.any { !it.isWhitespace() && it !in SEPARATOR_CHARS && it != '-' }) return prefix
+            // 「01. 标题」「[S01E02] 标题」等，标题位于标记之后。
+            start = range.last + 1
+        }
+        return name.substring(start)
     }
 
     private fun extractResolution(fileName: String): String =
@@ -391,17 +316,6 @@ object MediaInfoExtractorFormFileName {
             sb.append(if (SEPARATOR_CHARS.indexOf(ch) >= 0) ' ' else ch)
         }
         return sb.toString()
-    }
-
-    /** 把残留的季集信息从标题里去掉 */
-    private fun removeEpisodeInfo(title: String): String {
-        var cleaned = title
-        for (rule in EPISODE_RULES) {
-            cleaned = rule.regex.replace(cleaned, " ")
-        }
-        cleaned = EPISODE_RANGE_PATTERN.replace(cleaned, " ")
-        cleaned = PREFIX_EPISODE_PATTERN.replace(cleaned, " ")
-        return cleaned
     }
 
     /** 收尾：合并空白、去掉首尾空格与悬空标点 */

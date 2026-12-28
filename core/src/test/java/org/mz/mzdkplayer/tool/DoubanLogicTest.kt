@@ -144,8 +144,18 @@ class DoubanLogicTest {
     @Test
     fun `上映日期归一化 - 去掉地区括号，拿不到日期退回年份`() {
         assertEquals("2019-02-05", DoubanLogic.releaseDate(listOf("2019-02-05(中国大陆)"), 2019))
+        assertEquals("2019-02-05", DoubanLogic.releaseDate(listOf("(中国大陆)", "2019-02-05"), 2019))
         assertEquals("2019", DoubanLogic.releaseDate(null, 2019))
         assertNull(DoubanLogic.releaseDate(emptyList(), null))
+    }
+
+    @Test
+    fun `详情日期 - 缺少 pubdate 时保留 release_date 的月日`() {
+        val dto = DoubanSubjectDto(id = "1", title = "流浪地球", releaseDate = "2019-02-05(中国大陆)")
+        assertEquals("2019-02-05", dto.copy(year = "2019").toSubject()?.releaseDate)
+        assertEquals("2019-02-05", dto.toSubject()?.releaseDate)
+        assertEquals(2019, dto.toSubject()?.year)
+        assertEquals("2019-01-28", dto.copy(pubdate = listOf("2019-01-28")).toSubject()?.releaseDate)
     }
 
     @Test

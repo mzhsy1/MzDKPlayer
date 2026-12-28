@@ -73,12 +73,8 @@ fun MovieDetailsScreen(
     val decodedFileName = remember(fileName) { fileName.fromBase64() }
     val decodedConnectionName = remember(connectionName) { connectionName.fromBase64() }
 
-    LaunchedEffect(movieId) {
-        if (movieId > 0) {
-            movieViewModel.getMovieDetailsWithCache(
-                movieId, decodedUri, dataSourceType, decodedFileName, decodedConnectionName
-            )
-        }
+    LaunchedEffect(decodedUri, movieId) {
+        movieViewModel.getMovieDetailsWithCache(movieId, decodedUri)
     }
 
     val play = {

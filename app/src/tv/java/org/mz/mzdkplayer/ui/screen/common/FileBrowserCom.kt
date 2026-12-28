@@ -259,11 +259,9 @@ internal fun MediaPreviewSection(
         }
         // 连按方向键时只查询停留的文件，文件名仍随焦点立即更新。
         delay(120)
-        if (autoScrape) {
-            movieViewModel.searchFocusedMovie(focusedFile.name, false, focusedFile.uri, dataSourceType, connectionName)
-        } else {
-            movieViewModel.getFocusedInfo(focusedFile.name, false, focusedFile.uri, dataSourceType, connectionName)
-        }
+        movieViewModel.observeFocusedMovie(
+            focusedFile.name, focusedFile.uri, dataSourceType, connectionName, autoScrape,
+        )
     }
 
     val name = focusedFile?.name

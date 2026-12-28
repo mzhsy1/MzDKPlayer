@@ -1,6 +1,5 @@
 package org.mz.mzdkplayer.ui.screen.smbfile
 
-import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.ui.screen.common.NoSearchResult
 import android.util.Log
 import org.mz.mzdkplayer.common.MzToastManager
@@ -79,6 +78,7 @@ import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.screen.common.MediaFocusedFileName
 import org.mz.mzdkplayer.ui.screen.common.MediaInfoLoading
 import org.mz.mzdkplayer.ui.screen.common.BrowserFileFocus
+import org.mz.mzdkplayer.ui.screen.common.browserVideoRoute
 import org.mz.mzdkplayer.ui.screen.common.MediaPreviewSection
 import org.mz.mzdkplayer.ui.screen.common.rememberSortedBrowserFiles
 import org.mz.mzdkplayer.ui.screen.common.MediaReleaseDate
@@ -119,9 +119,7 @@ fun SMBFileListScreen(
     // 新增：电影信息状态
     val settingsState by settingsViewModel.uiState.collectAsState()
 
-    val isScanning by movieViewModel.isScanning.collectAsState()
-    val currentScanIndex by movieViewModel.currentScanIndex.collectAsState() // 新增：引入当前进度
-    val totalScanCount by movieViewModel.totalScanCount.collectAsState() // 新增：引入总数
+    val (isScanning, currentScanIndex, totalScanCount) = movieViewModel.scan.collectAsState().value
     // 获取 AudioViewModel
     val audioViewModel: AudioViewModel = viewModelWithFactory {
         RepositoryProvider.createAudioViewModel() // 不需要 context 了
@@ -180,8 +178,6 @@ fun SMBFileListScreen(
         onDispose {
             Log.d("SMBFileListScreen", "界面销毁，释放资源")
             exoPlayer?.release()
-            // 新增：切断可能正在进行后台读取的电影搜索协程
-            movieViewModel.clearFocusedMovie()
             viewModel.disconnectSMB()
         }
     }
@@ -278,35 +274,13 @@ fun SMBFileListScreen(
                                                             }
                                                             VideoPlaylistRepository.setPlaylist(videoItems)
 
-                                                            // 处理视频文件点击
-                                                            Log.d(
-                                                                "SMBFileListScreen",
-                                                                "connectionName:$connectionName"
+                                                            navController.navigate(
+                                                                browserVideoRoute(
+                                                                    playbackPath = "$encodedUri/SMB/$encodedFileName/$safeConnectionName",
+                                                                    media = movieViewModel.focusedMediaFor(fullSmbUri),
+                                                                    hideDetails = settingsState.hideDetails,
+                                                                )
                                                             )
-//                                                            Log.d(
-//                                                                "SMBFileListScreen",
-//                                                                "movieId:$mediaId"
-//                                                            ) // 假设 mediaId 在外部作用域
-
-                                                            // 检查是否有媒体信息（mediaId > 0, 且是焦点文件, 且未隐藏详情）
-                                                            val currentMedia = movieViewModel.focusedMediaFor(fullSmbUri)
-                                                            val mediaId = currentMedia?.id ?: -1
-                                                            if (mediaId > 0 && !settingsState.hideDetails) {
-                                                                if (currentMedia != null) {
-                                                                    val route = if (currentMedia.isMovie) {
-                                                                        "MovieDetails/$encodedUri/SMB/$encodedFileName/$safeConnectionName/$mediaId"
-                                                                    } else {
-                                                                        val s = currentMedia.seasonNumber
-                                                                        val e = currentMedia.episodeNumber
-                                                                        "TVSeriesDetails/$encodedUri/SMB/$encodedFileName/$safeConnectionName/$mediaId/$s/$e"
-                                                                    }
-                                                                    navController.navigate(route)
-                                                                } else {
-                                                                    navController.navigate("VideoPlayer/$encodedUri/SMB/$encodedFileName/$safeConnectionName")
-                                                                }
-                                                            } else {
-                                                                navController.navigate("VideoPlayer/$encodedUri/SMB/$encodedFileName/$safeConnectionName")
-                                                            }
                                                         }
 
                                                         Tools.containsAudioFormat(fileExtension) -> {

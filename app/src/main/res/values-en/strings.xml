@@ -160,6 +160,7 @@
     <string name="ui_label_search_failed">Search Failed: %s</string>
     <string name="ui_label_no_related_results_found">No Related Results Found</string>
     <string name="ui_label_search_results_confirm">Search Results (Click to Confirm)</string>
+    <string name="ui_label_match_failed">Could not save the match. Please try again.</string>
     <string name="ui_label_corrected_to">Corrected to: %s</string>
     <string name="ui_label_unknown_date">Unknown Date</string>
     <string name="ui_label_no_introduction_yet">No Introduction Yet</string>

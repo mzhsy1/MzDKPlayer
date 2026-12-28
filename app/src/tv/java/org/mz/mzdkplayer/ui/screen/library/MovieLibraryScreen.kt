@@ -314,14 +314,14 @@ fun MovieLibraryScreen(
                                 onClick = {
                                     selectedMovieTitle = movie.title
                                     viewModel.clearSelectedMovieVersions()
-                                    viewModel.loadMovieVersions(movie.tmdbId, movie.source)
+                                    viewModel.loadMovieVersions(movie)
                                     checkVersionsAfterLoad = true
                                 },
                                 // 直接在这里使用官方提供的 onLongClick
                                 onLongClick = {
                                     selectedMovieTitle = movie.title
                                     focusedMovie = movie
-                                    viewModel.loadMovieVersions(movie.tmdbId, movie.source)
+                                    viewModel.loadMovieVersions(movie)
                                     isLongClickAction = true
                                     checkVersionsAfterLoad = true
                                 },

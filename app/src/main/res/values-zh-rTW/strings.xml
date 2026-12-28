@@ -154,6 +154,7 @@
     <string name="ui_label_search_failed">搜尋失敗: %s</string>
     <string name="ui_label_no_related_results_found">未找到相關結果</string>
     <string name="ui_label_search_results_confirm">搜尋結果 (點擊確認)</string>
+    <string name="ui_label_match_failed">儲存配對失敗，請重試</string>
     <string name="ui_label_corrected_to">已修正為: %s</string>
     <string name="ui_label_unknown_date">未知日期</string>
     <string name="ui_label_no_introduction_yet">暫無簡介</string>

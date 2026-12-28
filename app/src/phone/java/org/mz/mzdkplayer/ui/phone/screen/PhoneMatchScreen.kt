@@ -1,5 +1,6 @@
 package org.mz.mzdkplayer.ui.phone.screen
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,11 +44,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.MediaItem
@@ -55,13 +56,11 @@ import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.tool.metadata.MediaInfoExtractorFormFileName
 import org.mz.mzdkplayer.tool.logic.PhoneScrapeLogic
 import org.mz.mzdkplayer.tool.logic.ScrapeSourcePolicy
+import org.mz.mzdkplayer.ui.common.rememberMedia
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
 import org.mz.mzdkplayer.ui.common.formatSearchSource
 import org.mz.mzdkplayer.ui.phone.component.PosterThumb
-
-/** 写库是异步的，返回上一页前留一点时间，免得列表还读到旧记录 */
-private const val AFTER_MATCH_DELAY_MS = 800L
 
 /**
  * 手机端「手动匹配」页（第四阶段）。
@@ -84,7 +83,7 @@ fun PhoneMatchScreen(
     onBack: () -> Unit,
 ) {
     val searchResults by movieViewModel.manualSearchResults.collectAsState()
-    val cachedMeta by mediaMetaViewModel.mediaMeta.collectAsState()
+    val cachedMeta = mediaMetaViewModel.rememberMedia(videoUri)
 
     val initialInfo = remember(fileName) { MediaInfoExtractorFormFileName.extract(fileName) }
 
@@ -97,15 +96,11 @@ fun PhoneMatchScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val matchedText = stringResource(R.string.phone_match_saved)
+    val context = LocalContext.current
+    var saving by remember(videoUri) { mutableStateOf(false) }
 
-    // 一进来先查一次当前匹配，再按解析出的关键词自动搜一次
-    LaunchedEffect(videoUri) { mediaMetaViewModel.load(videoUri) }
-    // 换搜索源也重搜一次：结果列表必须对应当前选中的源，否则点选会用错 id 空间
-    LaunchedEffect(searchSource) {
-        if (keyword.isNotBlank()) {
-            movieViewModel.searchMediaManual(keyword, isMovie, searchSource)
-        }
+    LaunchedEffect(videoUri, searchSource, isMovie) {
+        movieViewModel.searchMediaManual(keyword, isMovie, searchSource)
     }
 
     val search: () -> Unit = {
@@ -183,7 +178,7 @@ fun PhoneMatchScreen(
                 )
             }
 
-            // 搜索源：TMDB / 豆瓣（豆瓣的候选不分电影剧集，类型由上面的按钮决定）
+            // 豆瓣候选不区分电影和剧集，保存时由条目详情确定类型。
             Text(
                 text = stringResource(R.string.ui_label_search_source),
                 style = MaterialTheme.typography.labelMedium,
@@ -228,21 +223,27 @@ fun PhoneMatchScreen(
             // 结果列表吃掉剩余高度；Box 是为了能在这里用 ColumnScope 的 weight
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 SearchResults(
-                    results = searchResults,
+                    results = if (saving) Resource.Loading else searchResults,
                     onPick = { item ->
-                        movieViewModel.updateMediaMapping(
-                            videoUri = videoUri,
-                            selectedMedia = item,
-                            seasonNumber = seasonText.toIntOrNull() ?: 0,
-                            episodeNumber = episodeText.toIntOrNull() ?: 0,
-                            originalFileName = fileName,
-                            dataSourceType = dataSourceType,
-                            connectionName = connectionName,
-                        )
+                        if (saving) return@SearchResults
+                        saving = true
                         scope.launch {
-                            snackbarHostState.showSnackbar(matchedText)
-                            delay(AFTER_MATCH_DELAY_MS)
-                            onBack()
+                            val saved = movieViewModel.updateMediaMapping(
+                                videoUri = videoUri,
+                                selectedMedia = item,
+                                seasonNumber = seasonText.toIntOrNull() ?: 1,
+                                episodeNumber = episodeText.toIntOrNull() ?: 1,
+                                originalFileName = fileName,
+                                dataSourceType = dataSourceType,
+                                connectionName = connectionName,
+                            )
+                            if (saved) {
+                                Toast.makeText(context, R.string.phone_match_saved, Toast.LENGTH_SHORT).show()
+                                onBack()
+                            } else {
+                                saving = false
+                                snackbarHostState.showSnackbar(context.getString(R.string.ui_label_match_failed))
+                            }
                         }
                     },
                 )

@@ -43,9 +43,9 @@ class MediaLibraryViewModel(
         mediaDao.getMoviesPaged()
     }.flow.cachedIn(viewModelScope)
     // 加载特定电影的所有版本（同一 id 在不同来源下不是同一部片子，所以必须带上 source）
-    fun loadMovieVersions(tmdbId: Int, source: String = MediaCacheEntity.SOURCE_TMDB) {
+    fun loadMovieVersions(media: MediaCacheEntity) {
         viewModelScope.launch {
-            _selectedMovieVersions.value = mediaDao.getMovieVersions(tmdbId, source)
+            _selectedMovieVersions.value = mediaDao.getMovieVersions(media.tmdbId, media.source, media.videoUri)
         }
     }
 
@@ -72,9 +72,9 @@ class MediaLibraryViewModel(
     val selectedSeriesEpisodes = _selectedSeriesEpisodes.asStateFlow()
 
     // 加载特定剧集的集数列表（同样按来源隔离，避免和同号的 TMDB 剧集串在一起）
-    fun loadEpisodes(tmdbId: Int, source: String = MediaCacheEntity.SOURCE_TMDB) {
+    fun loadEpisodes(media: MediaCacheEntity) {
         viewModelScope.launch {
-            _selectedSeriesEpisodes.value = mediaDao.getEpisodesForSeries(tmdbId, source)
+            _selectedSeriesEpisodes.value = mediaDao.getEpisodesForSeries(media.tmdbId, media.source, media.videoUri)
         }
     }
 

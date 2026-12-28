@@ -165,6 +165,7 @@
     <string name="ui_label_search_failed">搜索失败: %s</string>
     <string name="ui_label_no_related_results_found">未找到相关结果</string>
     <string name="ui_label_search_results_confirm">搜索结果 (点击确认)</string>
+    <string name="ui_label_match_failed">保存匹配失败，请重试</string>
     <string name="ui_label_corrected_to">已修正为: %s</string>
     <string name="ui_label_unknown_date">未知日期</string>
     <string name="ui_label_no_introduction_yet">暂无简介</string>

@@ -110,6 +110,7 @@ import org.mz.mzdkplayer.ui.videoplayer.components.rememberSeekHoldState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerPulseState
 import org.mz.mzdkplayer.ui.videoplayer.components.rememberVideoPlayerState
 import org.mz.mzdkplayer.viewmodel.MediaHistoryViewModel
+import org.mz.mzdkplayer.ui.common.rememberMedia
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.VideoPlayerStatus
@@ -194,13 +195,12 @@ fun VideoPlayerScreen(
     val mediaMetaViewModel: MediaMetaViewModel = viewModelWithFactory {
         RepositoryProvider.createMediaMetaViewModel()
     }
-    val mediaMeta by mediaMetaViewModel.mediaMeta.collectAsState()
+    val mediaMeta = mediaMetaViewModel.rememberMedia(mediaUri)
     // 状态：当前文件的「文件时间」（最后修改时间），0 表示未知
     var fileTimeMillis by remember { mutableLongStateOf(0L) }
 
     // 查询刮削信息 + 文件时间（只读，失败不影响正常播放）
     LaunchedEffect(mediaUri, dataSourceType) {
-        mediaMetaViewModel.load(mediaUri)
         fileTimeMillis = FileTimeResolver.resolve(mediaUri, dataSourceType) ?: 0L
     }
 
