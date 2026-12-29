@@ -87,6 +87,7 @@ fun PhoneDetailScreen(
     dataSourceType: String,
     fileName: String,
     connectionName: String,
+    scrapingEnabled: Boolean,
     movieViewModel: MovieViewModel,
     mediaMetaViewModel: MediaMetaViewModel,
     onBack: () -> Unit,
@@ -128,7 +129,7 @@ fun PhoneDetailScreen(
             ) {
                 MetaPills(meta = meta)
 
-                if (meta == null) {
+                if (meta == null && scrapingEnabled) {
                     UnscrapedCard(
                         enabled = !scan.scanning,
                         onScrape = {
@@ -157,11 +158,13 @@ fun PhoneDetailScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.phone_media_detail_play))
                     }
-                    FilledTonalButton(
-                        onClick = { onRematch(videoUri, fileName, connectionName) },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.phone_media_detail_rematch))
+                    if (scrapingEnabled) {
+                        FilledTonalButton(
+                            onClick = { onRematch(videoUri, fileName, connectionName) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.phone_media_detail_rematch))
+                        }
                     }
                 }
 

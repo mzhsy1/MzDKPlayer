@@ -10,7 +10,7 @@ import org.mz.mzdkplayer.viewmodel.SettingsUiState
  * `SettingsUiState` 的六个开关按协议映射出来，不改任何存储键。
  */
 
-/** 该来源在设置里是否参与刮削（电视端「刮削与媒体库」那六个开关） */
+/** 该来源的自动刮削偏好，不随总开关改变。 */
 internal fun SettingsUiState.sourceEnabled(protocol: PhoneFileProtocol): Boolean = when (protocol) {
     PhoneFileProtocol.LOCAL -> local
     PhoneFileProtocol.SMB -> smb
@@ -20,13 +20,14 @@ internal fun SettingsUiState.sourceEnabled(protocol: PhoneFileProtocol): Boolean
     PhoneFileProtocol.HTTP -> http
 }
 
-/**
- * 进目录时是否自动刮削 = 手机端总开关（默认关）**且** 该来源开关打开。
- *
- * 两个都满足才会联网，避免「我只想看文件名，进目录却开始下载海报」。
- */
-internal fun SettingsUiState.autoScrapeEnabled(protocol: PhoneFileProtocol): Boolean =
-    phoneAutoScrape && sourceEnabled(protocol)
+enum class PhoneScrapeMode { OFF, MANUAL, AUTO }
+
+/** 总开关同时控制手动和自动刮削，来源开关只限制进目录时的自动刮削。 */
+internal fun SettingsUiState.scrapeMode(protocol: PhoneFileProtocol): PhoneScrapeMode = when {
+    !scrapingEnabled -> PhoneScrapeMode.OFF
+    phoneAutoScrape && sourceEnabled(protocol) -> PhoneScrapeMode.AUTO
+    else -> PhoneScrapeMode.MANUAL
+}
 
 /** 与 `SettingsViewModel.toggleSource` 的入参对齐（那几个字符串是电视端的历史口径，不能改） */
 internal val PhoneFileProtocol.scrapeKey: String

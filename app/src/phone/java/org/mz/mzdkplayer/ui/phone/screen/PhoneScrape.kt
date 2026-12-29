@@ -27,6 +27,7 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
 import org.mz.mzdkplayer.tool.logic.PhoneScrapeLogic
 import org.mz.mzdkplayer.ui.phone.PhoneIcons
+import org.mz.mzdkplayer.ui.phone.PhoneScrapeMode
 import org.mz.mzdkplayer.ui.phone.model.PhoneBrowserEntry
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
@@ -53,11 +54,11 @@ internal fun MediaCacheEntity.toScrapeMeta(): PhoneScrapeLogic.Meta = PhoneScrap
  */
 internal class PhoneBrowserScrapeUi(
     private val metaByUri: Map<String, PhoneScrapeLogic.Meta>,
-    val scanning: Boolean,
-    val scannedCount: Int,
-    val scanTotal: Int,
+    val scanning: Boolean = false,
+    val scannedCount: Int = 0,
+    val scanTotal: Int = 0,
     /** 本目录还没刮削过的视频数量（0 表示没得刮） */
-    val pendingCount: Int,
+    val pendingCount: Int = 0,
     val onScrapeAll: () -> Unit = {},
 ) {
     fun metaOf(uri: String?): PhoneScrapeLogic.Meta? = uri?.let { metaByUri[it] }
@@ -74,11 +75,10 @@ internal fun rememberPhoneScrapeUi(
     mediaMetaViewModel: MediaMetaViewModel,
     dataSourceType: String,
     connectionName: String,
-    autoScrape: Boolean,
+    scrapeMode: PhoneScrapeMode,
     entries: List<PhoneBrowserEntry>,
     snackbarHostState: SnackbarHostState,
 ): PhoneBrowserScrapeUi {
-    val scan by movieViewModel.scan.collectAsState()
     val items = remember(entries) {
         entries.map { PhoneScrapeLogic.Item(name = it.name, playbackUri = it.playbackUri) }
     }
@@ -89,15 +89,19 @@ internal fun rememberPhoneScrapeUi(
             mediaMetaViewModel.observeMany(videoUris)
         }.collectAsState(initial = null)
     }
+    val metaByUri = remember(cache) { cache.orEmpty().mapValues { it.value.toScrapeMeta() } }
+    // 关闭时仍展示 Room 缓存，但不提供目录操作或启动自动任务。
+    if (scrapeMode == PhoneScrapeMode.OFF) return PhoneBrowserScrapeUi(metaByUri)
+
+    val scan by movieViewModel.scan.collectAsState()
     val pending = remember(items, cache) {
         cache?.let { PhoneScrapeLogic.pendingTargets(items, it.keys) }.orEmpty()
     }
-    val metaByUri = remember(cache) { cache.orEmpty().mapValues { it.value.toScrapeMeta() } }
 
     // 前一个目录还在扫描时等待，扫描结束后再尝试当前目录。未命中的条目不会反复重试。
     var autoRequested by remember(videoUris) { mutableStateOf(false) }
-    LaunchedEffect(videoUris, pending, autoScrape, scan.scanning) {
-        if (autoScrape && !autoRequested && pending.isNotEmpty() && !scan.scanning) {
+    LaunchedEffect(videoUris, pending, scrapeMode, scan.scanning) {
+        if (scrapeMode == PhoneScrapeMode.AUTO && !autoRequested && pending.isNotEmpty() && !scan.scanning) {
             autoRequested = movieViewModel.batchScrapeVideoInfo(pending, dataSourceType, connectionName)
         }
     }

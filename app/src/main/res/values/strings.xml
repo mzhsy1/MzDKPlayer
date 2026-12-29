@@ -13,17 +13,20 @@
     <string name="cat_tools">工具与权限</string>
     <string name="cat_about">关于软件</string>
 
+    <string name="setting_scraping_enabled">启用影视刮削与匹配</string>
+    <string name="setting_scraping_enabled_sub">关闭后取消扫描、停用手动匹配，不再读取 NFO 或联网获取影视信息。保留已有缓存，可继续浏览和播放。</string>
+    <string name="ui_label_scraping_disabled">已关闭影视刮削与匹配。可在「刮削与媒体库」中重新开启，原有数据源设置已保留。</string>
     <string name="setting_prioritize_nfo">优先加载本地 NFO 文件</string>
-    <string name="setting_prioritize_nfo_sub">如果媒体目录下存在同名 .nfo 文件，将优先从中提取信息而非联网刮削</string>
+    <string name="setting_prioritize_nfo_sub">优先读取视频同目录下的同名 .nfo 文件。网络目录会访问远端，读取失败时会查询刮削数据源。</string>
     <string name="setting_scrape_source">刮削数据源</string>
-    <string name="setting_scrape_source_sub">选哪个源就只刮哪个源，搜不到时不会用另一个源兜底。豆瓣没有分集标题／简介／剧照，且走公开接口、可能被限流；TMDB 信息最全（含分集与上映状态），但需要能访问 api.themoviedb.org</string>
+    <string name="setting_scrape_source_sub">自动刮削只查询所选来源。豆瓣可能限流，不提供分集信息。TMDB 提供分集信息和上映状态，需要能访问 TMDB 服务。</string>
     <string name="setting_scrape_source_douban">豆瓣</string>
     <string name="setting_scrape_source_tmdb">TMDB</string>
     <string name="setting_scrape_timeout">刮削超时时间</string>
     <string name="setting_scrape_timeout_sub">单次请求最长等多久，豆瓣与 TMDB 共用。默认 5 秒：两个源正常时都是亚秒级响应，调小能让断网时的批量刮削快很多；网络慢或走镜像时可以调大</string>
     <string name="setting_scrape_timeout_value">%1$d 秒</string>
 
-    <string name="setting_source_switch_hint">这些开关只决定「把视频批量加入媒体库时是否联网刮削影视信息」：关闭后仍可浏览文件、把音乐批量加入音乐库，也可以随时手动刮削。</string>
+    <string name="setting_source_switch_hint">各来源开关控制选中视频时的自动刮削和批量入库。要同时停用手动匹配和详情补全，请在「刮削与媒体库」中关闭总开关。</string>
     <string name="setting_webdav_remove_first_item">移除 WebDAV 列表首个元素</string>
     <string name="setting_webdav_remove_first_item_sub">部分 WebDAV 服务返回的列表首项为当前目录，开启此项可避免重复显示</string>
     <string name="setting_file_sort">文件浏览排序</string>
@@ -292,7 +295,7 @@
     <string name="ui_label_parsing_music_filename">正在解析音乐文件名…</string>
     <string name="ui_label_getting_info">正在获取信息</string>
     <string name="ui_label_bulk_add_to_video_library">批量添加到视频库</string>
-    <string name="ui_label_scraping_not_enabled">当前数据源未开启自动刮削，批量刮削影视信息需要它（设置 → 数据源）；批量添加音乐不受影响</string>
+    <string name="ui_label_scraping_not_enabled">当前来源已关闭自动和批量刮削，可在「设置 → 数据源」中开启。音乐入库不受影响。</string>
     <string name="ui_label_no_video_files_in_directory">当前目录没有视频文件</string>
     <string name="ui_label_start_background_info_retrieval">开始后台获取信息，请稍候…</string>
     <string name="ui_label_parsing_filename">正在解析文件名…</string>
@@ -584,9 +587,9 @@
     <string name="phone_setting_dynamic_color_sub">使用系统壁纸取色（Android 12 及以上）</string>
     <string name="phone_settings_section_scrape">刮削与媒体库</string>
     <string name="phone_setting_auto_scrape">进入目录时自动刮削</string>
-    <string name="phone_setting_auto_scrape_sub">默认关闭。打开后，进入含视频的目录会自动联网获取海报与简介；也可以随时点目录右上角按钮手动刮削。</string>
+    <string name="phone_setting_auto_scrape_sub">默认关闭。开启后，进入已勾选来源的目录时会自动刮削视频。</string>
     <string name="phone_setting_scrape_sources">刮削来源</string>
-    <string name="phone_setting_scrape_sources_sub">关掉的来源不参与自动刮削（仍可手动刮削）</string>
+    <string name="phone_setting_scrape_sources_sub">这些开关只控制进入目录时的自动刮削。关闭上方总开关可同时停用手动刮削与匹配。</string>
     <string name="phone_setting_version">版本</string>
     <string name="phone_settings_section_more">更多设置</string>
     <string name="phone_settings_cat_interface">界面与首页</string>

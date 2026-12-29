@@ -49,6 +49,7 @@ import org.mz.mzdkplayer.viewmodel.SearchViewModel
 @Composable
 fun SearchScreen(
     navController: NavController, // 需要传入 NavController 进行跳转
+    scrapingEnabled: Boolean,
     // 主页搜索框带过来的初始关键词（已解码）；为空表示直接进入搜索页
     initialQuery: String = "",
     viewModel: SearchViewModel =  viewModelWithFactory {
@@ -180,6 +181,7 @@ fun SearchScreen(
         EpisodeSelectionDialog(
             title = selectedSeriesName,
             episodes = episodes,
+            scrapingEnabled = scrapingEnabled,
             onDismiss = {
                 showEpisodeDialog = false
                 viewModel.clearSelectedEpisodes()

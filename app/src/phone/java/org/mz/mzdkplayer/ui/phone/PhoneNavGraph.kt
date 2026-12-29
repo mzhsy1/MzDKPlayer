@@ -2,6 +2,8 @@ package org.mz.mzdkplayer.ui.phone
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -36,7 +38,6 @@ import org.mz.mzdkplayer.ui.phone.screen.PhoneSmbBrowserScreen
 import org.mz.mzdkplayer.ui.phone.screen.PhoneSubtitleSettingsPage
 import org.mz.mzdkplayer.ui.phone.screen.PhoneToolsSettingsPage
 import org.mz.mzdkplayer.ui.phone.screen.PhoneWebDavBrowserScreen
-import org.mz.mzdkplayer.viewmodel.SettingsUiState
 
 /**
  * 手机端的导航图（原 `PhoneApp.kt` 里 300 多行的 `NavHost`，只挪位置）。
@@ -48,13 +49,15 @@ import org.mz.mzdkplayer.viewmodel.SettingsUiState
 internal fun PhoneNavGraph(
     navController: NavHostController,
     viewModels: PhoneViewModels,
-    settingsState: SettingsUiState,
     themeMode: PhoneThemeMode,
     onThemeModeChange: (PhoneThemeMode) -> Unit,
     dynamicColor: Boolean,
     onDynamicColorChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 导航图会复用目的地的 lambda，在页面组合时读取最新设置。
+    val settingsState by viewModels.settings.uiState.collectAsState()
+
     // 点音频 / 图片时的统一出口：音频先把整张播放列表写进仓库再进播放页
     // （播放页从仓库读回来，路由里只带下标，见 `PhoneRoutes.AUDIO` 的注释）
     val openMedia: (PhoneMediaLogic.MediaOpen) -> Unit = { open ->
@@ -188,6 +191,11 @@ internal fun PhoneNavGraph(
                 navArgument("connectionName") { type = NavType.StringType },
             ),
         ) { entry ->
+            // 恢复返回栈时也可能直接进入匹配页。关闭刮削后不要触发它的首次搜索。
+            if (!settingsState.scrapingEnabled) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+                return@composable
+            }
             PhoneMatchScreen(
                 videoUri = entry.arguments?.getString("videoUri").orEmpty().fromBase64(),
                 dataSourceType = entry.arguments?.getString("dataSourceType").orEmpty(),
@@ -217,7 +225,7 @@ internal fun PhoneNavGraph(
                 smbConViewModel = viewModels.smbCon,
                 movieViewModel = viewModels.movie,
                 mediaMetaViewModel = viewModels.mediaMeta,
-                autoScrape = settingsState.autoScrapeEnabled(PhoneFileProtocol.SMB),
+                scrapeMode = settingsState.scrapeMode(PhoneFileProtocol.SMB),
                 onBack = { navController.popBackStack() },
                 onOpenDirectory = { targetPath ->
                     navController.navigate(PhoneRoutes.smbBrowser(connectionId, targetPath))
@@ -287,7 +295,7 @@ internal fun PhoneNavGraph(
                     path = path,
                     movieViewModel = viewModels.movie,
                     mediaMetaViewModel = viewModels.mediaMeta,
-                    autoScrape = settingsState.autoScrapeEnabled(PhoneFileProtocol.LOCAL),
+                    scrapeMode = settingsState.scrapeMode(PhoneFileProtocol.LOCAL),
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onPlayVideo = onPlayVideo,
@@ -302,7 +310,7 @@ internal fun PhoneNavGraph(
                     ftpConViewModel = viewModels.ftpCon,
                     movieViewModel = viewModels.movie,
                     mediaMetaViewModel = viewModels.mediaMeta,
-                    autoScrape = settingsState.autoScrapeEnabled(PhoneFileProtocol.FTP),
+                    scrapeMode = settingsState.scrapeMode(PhoneFileProtocol.FTP),
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onPlayVideo = onPlayVideo,
@@ -317,7 +325,7 @@ internal fun PhoneNavGraph(
                     nfsConViewModel = viewModels.nfsCon,
                     movieViewModel = viewModels.movie,
                     mediaMetaViewModel = viewModels.mediaMeta,
-                    autoScrape = settingsState.autoScrapeEnabled(PhoneFileProtocol.NFS),
+                    scrapeMode = settingsState.scrapeMode(PhoneFileProtocol.NFS),
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onPlayVideo = onPlayVideo,
@@ -332,7 +340,7 @@ internal fun PhoneNavGraph(
                     webDavConViewModel = viewModels.webDavCon,
                     movieViewModel = viewModels.movie,
                     mediaMetaViewModel = viewModels.mediaMeta,
-                    autoScrape = settingsState.autoScrapeEnabled(PhoneFileProtocol.WEBDAV),
+                    scrapeMode = settingsState.scrapeMode(PhoneFileProtocol.WEBDAV),
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onPlayVideo = onPlayVideo,
@@ -347,7 +355,7 @@ internal fun PhoneNavGraph(
                     httpLinkConViewModel = viewModels.httpCon,
                     movieViewModel = viewModels.movie,
                     mediaMetaViewModel = viewModels.mediaMeta,
-                    autoScrape = settingsState.autoScrapeEnabled(PhoneFileProtocol.HTTP),
+                    scrapeMode = settingsState.scrapeMode(PhoneFileProtocol.HTTP),
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onPlayVideo = onPlayVideo,
@@ -376,6 +384,7 @@ internal fun PhoneNavGraph(
             val dataSourceType = entry.arguments?.getString("dataSourceType").orEmpty()
 
             PhoneDetailScreen(
+                scrapingEnabled = settingsState.scrapingEnabled,
                 videoUri = entry.arguments?.getString("videoUri").orEmpty().fromBase64(),
                 dataSourceType = dataSourceType,
                 fileName = entry.arguments?.getString("fileName").orEmpty().fromBase64(),

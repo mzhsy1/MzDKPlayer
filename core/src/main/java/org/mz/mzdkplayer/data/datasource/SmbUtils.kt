@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
 import okio.IOException
 import org.apache.commons.net.ftp.FTP
@@ -49,7 +51,8 @@ object SmbUtils {
         val resources = SmbResources()
         try {
             return withContext(Dispatchers.IO) {
-                val file = resources.openFile(smbUri)
+                val file = runInterruptible { resources.openFile(smbUri) }
+                ensureActive()
                 val stream = resources.managedStream(file.inputStream)
                 if (StreamSizePolicy.of(sampleMimeType) == StreamSizePolicy.Policy.LIMITED) {
                     LimitedInputStream(stream, StreamSizePolicy.MAX_BYTES)
@@ -73,7 +76,11 @@ object SmbUtils {
      * 调用者负责在使用完毕后关闭返回的 InputStream。
      */
     @Throws(IOException::class)
-    suspend fun openWebDavFileInputStream(webDavUri: Uri, sampleMimeType: String): InputStream {
+    suspend fun openWebDavFileInputStream(
+        webDavUri: Uri,
+        sampleMimeType: String,
+        webDavClient: OkHttpClient = WebDavHttpClient.restrictedTrustOkHttpClient,
+    ): InputStream {
         return withContext(Dispatchers.IO) {
             // 1. 解析 URI
             val scheme = webDavUri.scheme ?: throw IOException("Invalid WebDAV URI: no scheme")
@@ -98,12 +105,6 @@ object SmbUtils {
                 // 如果 URI 中没有用户信息，可能需要从其他地方获取或抛出异常
                 // 这里我们选择抛出异常，因为函数要求 URI 是完整的
                 throw IOException("Invalid WebDAV URI: no userInfo (username:password)")
-            }
-
-            // 3. 构建基础 URL (不包含文件路径)
-            // val baseUrl = "$scheme://$host:$port"
-            val webDavClient by lazy {
-                WebDavHttpClient.restrictedTrustOkHttpClient
             }
 
             // 5. 创建临时 Sardine 实例
@@ -132,6 +133,8 @@ object SmbUtils {
                     else -> inputStream
                 }
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // 捕获 Sardine 相关异常（如网络错误、认证失败、文件不存在等）
                 // 并将其包装为 IOException 抛出
@@ -176,6 +179,7 @@ object SmbUtils {
                 ftpClient.connect(host, port)
 
                 // 登录
+                ensureActive()
                 val loginSuccess = ftpClient.login(username, password)
                 if (!loginSuccess) {
                     throw IOException("FTP 登录失败 for user: $username")
@@ -183,10 +187,12 @@ object SmbUtils {
                 success = true // 标记登录成功
 
                 // 设置传输模式和被动模式
+                ensureActive()
                 ftpClient.setFileType(FTP.BINARY_FILE_TYPE)
                 ftpClient.enterLocalPassiveMode()
 
                 // 打开文件输入流
+                ensureActive()
                 inputStream = ftpClient.retrieveFileStream(path)
                 if (inputStream == null) {
                     throw IOException("无法打开 FTP 文件输入流: $path. 服务器回复: ${ftpClient.replyString}")
@@ -316,6 +322,7 @@ object SmbUtils {
                 } catch (_: Exception) {
                     // 忽略断开异常
                 }
+                if (e is CancellationException) throw e
                 throw IOException("Failed to open FTP file: $ftpUri", e)
             }
         }
@@ -391,11 +398,13 @@ object SmbUtils {
                 }
 
                 // 打开 NFS 文件
+                ensureActive()
                 val file = Nfs3File(nfsClient, nfsFilePath)
                 //file.read()
                 if (!file.exists()) {
                     throw IOException("NFS file does not exist: $nfsFilePath")
                 }
+                ensureActive()
                 if (!file.isFile) {
                     throw IOException("NFS path is not a file: $nfsFilePath")
                 }
@@ -405,6 +414,7 @@ object SmbUtils {
 
 
                 // 创建一个基于 Nfs3File 的简单 InputStream 包装器
+                ensureActive()
                 val inputStream = object : InputStream() {
                     private var filePointer: Long = 0
                     private val fileLength = file.length()
@@ -498,6 +508,7 @@ object SmbUtils {
                         closeException
                     )
                 }
+                if (e is CancellationException) throw e
                 throw IOException("Failed to open NFS file: $nfsUri", e)
             }
         }
@@ -513,15 +524,19 @@ object SmbUtils {
      * @throws IOException 如果连接失败或无法打开流
      */
     @Throws(IOException::class)
-    suspend fun openHTTPLinkXmlInputStream(xmlUrl: String, sampleMimeType: String): InputStream {
+    suspend fun openHTTPLinkXmlInputStream(
+        xmlUrl: String,
+        sampleMimeType: String,
+        okHttpClient: OkHttpClient = OkHttpClient(),
+    ): InputStream {
         return withContext(Dispatchers.IO) {
             val encodedUrl = Tools.encodeWebDavUri(xmlUrl)
-            val okHttpClient = OkHttpClient()
             val request = Request.Builder().url(encodedUrl).build()
             val call = okHttpClient.newCall(request)
             val response: Response = call.execute() // 同步执行，因为我们需要 Response 对象
 
             if (!response.isSuccessful) {
+                response.close()
                 throw IOException("HTTP error code: ${response.code}, message: ${response.message}")
             }
 

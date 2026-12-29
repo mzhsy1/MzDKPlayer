@@ -10,14 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import org.mz.mzdkplayer.tool.Tools
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.phone.PhoneIcons
 
 /**
@@ -39,10 +36,10 @@ internal fun PhonePosterImage(
     size: String = "w200",
 ): Boolean {
     val url = Tools.formatImageUrl(posterPath, size) ?: return false
-    AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build(),
+    MediaArtwork(
+        model = url,
+        crossfade = true,
         contentDescription = null,
-        contentScale = ContentScale.Crop,
         modifier = modifier,
     )
     return true

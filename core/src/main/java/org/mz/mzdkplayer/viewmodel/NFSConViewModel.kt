@@ -8,7 +8,9 @@ import com.emc.ecs.nfsclient.nfs.io.Nfs3File
 import com.emc.ecs.nfsclient.nfs.nfs3.Nfs3
 
 import com.emc.ecs.nfsclient.rpc.CredentialUnix
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -214,13 +216,19 @@ class NFSConViewModel(application: Application) : AndroidViewModel(application) 
         val client = nfsClient ?: return@withContext emptyList()
 
         fun scanRecursive(currentPath: String, currentDepth: Int) {
+            ensureActive()
             if (currentDepth > maxDepth) return
 
             try {
                 val dir = Nfs3File(client, currentPath)
-                if (!dir.exists() || !dir.isDirectory) return
+                if (!dir.exists()) return
+                ensureActive()
+                if (!dir.isDirectory) return
+                ensureActive()
 
-                dir.listFiles()?.filterNotNull()?.forEach { file ->
+                dir.listFiles()?.forEach { file ->
+                    ensureActive()
+                    if (file == null) return@forEach
                     val fileName = file.name
                     if (FileBrowserLogic.isHiddenDirEntry(fileName)) return@forEach
 
@@ -234,7 +242,10 @@ class NFSConViewModel(application: Application) : AndroidViewModel(application) 
                         result.add(fileName to filePath)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                ensureActive()
                 Log.e("NfsConViewModel", "Error scanning $currentPath", e)
             }
         }

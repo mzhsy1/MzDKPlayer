@@ -53,9 +53,8 @@ import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 /**
  * 手机端设置的「刮削与媒体库 / 工具 / 关于」三个分类页（第八阶段）。
  *
- * 刮削与媒体库这一页的存储键与电视端**完全共用**（`SettingsRepository` 里那六个
- * `source_*` 开关与 `phone_auto_scrape` 总开关），只是手机端多了一个「进目录自动刮」的
- * 总开关 —— 电视端是手动点「扫描」，没有「进目录自动开始」这个概念。
+ * 刮削总开关与各来源的偏好均与电视端共用。手机端另有「进入目录时自动刮削」。
+ * 总开关关闭时仅禁用下级设置，保留用户的选择。
  */
 
 @Composable
@@ -70,9 +69,17 @@ internal fun PhoneLibrarySettingsPage(
         SettingsSectionTitle(stringResource(R.string.phone_settings_section_scrape))
         SettingsCard {
             SettingsSwitchRow(
+                title = stringResource(R.string.setting_scraping_enabled),
+                subtitle = stringResource(R.string.setting_scraping_enabled_sub),
+                checked = state.scrapingEnabled,
+                onCheckedChange = settingsViewModel::toggleScrapingEnabled,
+            )
+            SettingsDivider()
+            SettingsSwitchRow(
                 title = stringResource(R.string.phone_setting_auto_scrape),
                 subtitle = stringResource(R.string.phone_setting_auto_scrape_sub),
                 checked = state.phoneAutoScrape,
+                enabled = state.scrapingEnabled,
                 onCheckedChange = settingsViewModel::togglePhoneAutoScrape,
             )
         }
@@ -90,6 +97,7 @@ internal fun PhoneLibrarySettingsPage(
                 SettingsSwitchRow(
                     title = protocol.displayLabel(),
                     checked = state.sourceEnabled(protocol),
+                    enabled = state.scrapingEnabled,
                     onCheckedChange = { enabled ->
                         settingsViewModel.toggleSource(protocol.scrapeKey, enabled)
                     },
@@ -103,6 +111,7 @@ internal fun PhoneLibrarySettingsPage(
                 title = stringResource(R.string.setting_prioritize_nfo),
                 subtitle = stringResource(R.string.setting_prioritize_nfo_sub),
                 checked = state.prioritizeLocalNfo,
+                enabled = state.scrapingEnabled,
                 onCheckedChange = settingsViewModel::togglePrioritizeLocalNfo,
             )
             SettingsDivider()
@@ -112,6 +121,7 @@ internal fun PhoneLibrarySettingsPage(
                 value = formatScrapeSource(state.scrapeSourcePriority),
                 selected = state.scrapeSourcePriority,
                 options = scrapeSourceOptions(),
+                enabled = state.scrapingEnabled,
                 onSelect = settingsViewModel::setScrapeSourcePriority,
             )
             SettingsDivider()
@@ -121,6 +131,7 @@ internal fun PhoneLibrarySettingsPage(
                 value = formatScrapeTimeout(state.scrapeTimeoutSeconds),
                 selected = state.scrapeTimeoutSeconds,
                 options = ScrapeTimeoutPolicy.OPTIONS.map { SettingsOption(it, formatScrapeTimeout(it)) },
+                enabled = state.scrapingEnabled,
                 onSelect = settingsViewModel::setScrapeTimeout,
             )
             SettingsDivider()
@@ -129,6 +140,7 @@ internal fun PhoneLibrarySettingsPage(
                 value = formatTmdbLang(state.tmdbResultLang),
                 selected = state.tmdbResultLang,
                 options = tmdbLangOptions(),
+                enabled = state.scrapingEnabled,
                 onSelect = settingsViewModel::setTmdbResultLang,
             )
             SettingsDivider()
@@ -140,6 +152,7 @@ internal fun PhoneLibrarySettingsPage(
                 } else {
                     state.tmdbBaseUrl
                 },
+                enabled = state.scrapingEnabled,
                 onClick = { showTmdbDialog = true },
             )
             SettingsDivider()
@@ -149,6 +162,7 @@ internal fun PhoneLibrarySettingsPage(
                 value = formatRecursiveScanLevel(state.recursiveScanLevel),
                 selected = state.recursiveScanLevel,
                 options = (0..5).map { SettingsOption(it, formatRecursiveScanLevel(it)) },
+                enabled = state.scrapingEnabled,
                 onSelect = settingsViewModel::setRecursiveScanLevel,
             )
             SettingsDivider()
@@ -161,7 +175,7 @@ internal fun PhoneLibrarySettingsPage(
         }
     }
 
-    if (showTmdbDialog) {
+    if (showTmdbDialog && state.scrapingEnabled) {
         TmdbUrlDialog(
             settingsViewModel = settingsViewModel,
             onDismiss = { showTmdbDialog = false },

@@ -16,6 +16,7 @@ import org.mz.mzdkplayer.data.model.NFSConnection
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.PhoneFileBrowserLogic
 import org.mz.mzdkplayer.tool.logic.PhoneMediaLogic
+import org.mz.mzdkplayer.ui.phone.PhoneScrapeMode
 import org.mz.mzdkplayer.ui.phone.component.PhoneBrowserPage
 import org.mz.mzdkplayer.ui.phone.component.PhoneBrowserSpec
 import org.mz.mzdkplayer.ui.phone.model.PhoneBrowserEntry
@@ -49,7 +50,7 @@ fun PhoneNfsBrowserScreen(
     nfsConViewModel: NFSConViewModel,
     movieViewModel: MovieViewModel,
     mediaMetaViewModel: MediaMetaViewModel,
-    autoScrape: Boolean,
+    scrapeMode: PhoneScrapeMode,
     onBack: () -> Unit,
     onOpenDirectory: (String) -> Unit,
     onPlayVideo: (sourceUri: String, name: String, connectionName: String) -> Unit,
@@ -85,7 +86,7 @@ fun PhoneNfsBrowserScreen(
         requestPath = path,
         movieViewModel = movieViewModel,
         mediaMetaViewModel = mediaMetaViewModel,
-        autoScrape = autoScrape,
+        scrapeMode = scrapeMode,
         onBack = onBack,
         onOpenDirectory = onOpenDirectory,
         onPlayVideo = onPlayVideo,

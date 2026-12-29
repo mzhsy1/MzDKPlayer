@@ -3,7 +3,9 @@ package org.mz.mzdkplayer.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -248,6 +250,7 @@ class FTPConViewModel : ViewModel() {
         val normalizedStartPath = if (path.startsWith("/")) path else "/$path"
 
         fun scanRecursive(currentPath: String, currentDepth: Int) {
+            ensureActive()
             if (currentDepth > maxDepth) return
 
             try {
@@ -255,6 +258,7 @@ class FTPConViewModel : ViewModel() {
                 val files = ftpClient?.listFiles(dirPath) ?: return
 
                 files.forEach { file ->
+                    ensureActive()
                     val fileName = file.name
                     if (FileBrowserLogic.isHiddenDirEntry(fileName)) return@forEach
 
@@ -267,7 +271,10 @@ class FTPConViewModel : ViewModel() {
                         result.add(fileName to fullUri)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                ensureActive()
                 Log.e("FTPConViewModel", "Error scanning $currentPath", e)
             }
         }

@@ -298,7 +298,7 @@ fun MzDKPlayerAPP(
                             )
                         }
                         sideBarPage("SearchPage") {
-                            SearchScreen(mainNavController)
+                            SearchScreen(mainNavController, scrapingEnabled = settingsState.scrapingEnabled)
                         }
                         // 主页搜索框带着关键词进来：词是 base64（与其它路由参数同一套编码口径），
                         // 单独一条路由而不是给 SearchPage 加可选参数 —— 空词时路由段会变成空串，匹配不上
@@ -306,6 +306,7 @@ fun MzDKPlayerAPP(
                             val encodedQuery = backStackEntry.arguments?.getString("query").orEmpty()
                             SearchScreen(
                                 navController = mainNavController,
+                                scrapingEnabled = settingsState.scrapingEnabled,
                                 initialQuery = encodedQuery.fromBase64()
                             )
                         }
@@ -503,7 +504,14 @@ fun MzDKPlayerAPP(
         }
         composable("EditTMDBInfoScreen/{mediaUri}") { backStackEntry ->
             val mediaUri = backStackEntry.arguments?.getString("mediaUri")
-            if (mediaUri != null) {
+            if (!settingsState.scrapingEnabled) {
+                // 恢复导航栈时也不进入会自动发起搜索的匹配页。
+                LaunchedEffect(backStackEntry) {
+                    if (mainNavController.currentBackStackEntry == backStackEntry) {
+                        mainNavController.popBackStack()
+                    }
+                }
+            } else if (mediaUri != null) {
                 EditTMDBInfoScreen(mediaUri.fromBase64(), navController = mainNavController)
             }
         }

@@ -628,39 +628,33 @@ private fun VlcSubtitleSettings(state: SettingsUiState, settingsVM: SettingsView
 fun SourceSection(state: SettingsUiState, settingsVM: SettingsViewModel) {
 
     Column(Modifier.fillMaxWidth()) {
-        // 这组开关只管「视频批量入库时是否自动刮削」，与浏览文件 / 音乐入库无关，先讲清楚免得误导
         Text(
-            text = stringResource(R.string.setting_source_switch_hint),
+            text = stringResource(
+                if (state.scrapingEnabled) R.string.setting_source_switch_hint
+                else R.string.ui_label_scraping_disabled
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = Color.Gray
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val modifier = Modifier.weight(1f)
-            DataSourceSwitch("SMB", state.smb, modifier) { settingsVM.toggleSource("SMB", it) }
-            DataSourceSwitch("WebDav", state.webdav, modifier) {
-                settingsVM.toggleSource(
-                    "WebDav",
-                    it
-                )
+        if (state.scrapingEnabled) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val modifier = Modifier.weight(1f)
+                DataSourceSwitch("SMB", state.smb, modifier) { settingsVM.toggleSource("SMB", it) }
+                DataSourceSwitch("WebDav", state.webdav, modifier) { settingsVM.toggleSource("WebDav", it) }
             }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val modifier = Modifier.weight(1f)
-            DataSourceSwitch("FTP", state.ftp, modifier) { settingsVM.toggleSource("FTP", it) }
-            DataSourceSwitch("NFS", state.nfs, modifier) { settingsVM.toggleSource("NFS", it) }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val modifier = Modifier.weight(1f)
-            DataSourceSwitch("Local", state.local, modifier) {
-                settingsVM.toggleSource(
-                    "Local",
-                    it
-                )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val modifier = Modifier.weight(1f)
+                DataSourceSwitch("FTP", state.ftp, modifier) { settingsVM.toggleSource("FTP", it) }
+                DataSourceSwitch("NFS", state.nfs, modifier) { settingsVM.toggleSource("NFS", it) }
             }
-            DataSourceSwitch("HTTP", state.http, modifier) { settingsVM.toggleSource("HTTP", it) }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val modifier = Modifier.weight(1f)
+                DataSourceSwitch("Local", state.local, modifier) { settingsVM.toggleSource("Local", it) }
+                DataSourceSwitch("HTTP", state.http, modifier) { settingsVM.toggleSource("HTTP", it) }
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         SwitchSettingItem(
@@ -683,9 +677,17 @@ fun SourceSection(state: SettingsUiState, settingsVM: SettingsViewModel) {
 // 刮削与媒体库：TMDB 元数据来源 + 本地 NFO 优先 + 批量扫描深度
 @Composable
 fun MetadataSection(state: SettingsUiState, settingsVM: SettingsViewModel) {
-    var showTmdbConfig by remember { mutableStateOf(false) }
+    var showTmdbConfig by remember(state.scrapingEnabled) { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SwitchSettingItem(
+            title = stringResource(R.string.setting_scraping_enabled),
+            subtitle = stringResource(R.string.setting_scraping_enabled_sub),
+            checked = state.scrapingEnabled,
+            onCheckedChange = settingsVM::toggleScrapingEnabled
+        )
+        if (!state.scrapingEnabled) return@Column
+
         ActionSettingItem(
             title = stringResource(R.string.setting_tmdb_api_mirror),
             subtitle = stringResource(R.string.setting_tmdb_api_mirror_sub),

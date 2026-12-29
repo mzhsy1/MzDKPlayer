@@ -43,10 +43,13 @@ internal class ScrapeRepository(
     }
 
     /** 路由里的数字没有来源，缓存被删除或改配后不能把它当作 TMDB 编号。 */
-    suspend fun details(uri: String, id: Int, type: String): MediaCacheEntity? {
+    suspend fun details(uri: String, id: Int, type: String, session: ScrapeSession?): MediaCacheEntity? {
         val cached = dao.getMediaByUri(uri)?.takeIf { it.tmdbId == id && it.mediaType == type }
             ?: return null
-        return complete(cached)?.takeIf { it.tmdbId == id && it.mediaType == type }
+        if (session == null) return cached
+        // 关闭时即使只存了基本信息也可以打开。若期间被删除或改配，以最新记录为准。
+        val result = session.runIfActive { complete(cached) } ?: dao.getMediaByUri(uri)
+        return result?.takeIf { it.tmdbId == id && it.mediaType == type }
     }
 
     /** 只有明确的手动选择才可以替换已有匹配。TV 编辑页只携带 URI，连接信息从旧记录恢复。 */

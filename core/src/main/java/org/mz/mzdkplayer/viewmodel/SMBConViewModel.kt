@@ -11,6 +11,7 @@ import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -181,10 +182,12 @@ class SMBConViewModel : ViewModel() {
         val cleanPath = FileBrowserLogic.normalizeSmbDirectory(config.path)
 
         fun scanRecursive(currentPath: String, currentDepth: Int) {
+            ensureActive()
             if (currentDepth > maxDepth) return
 
             try {
                 diskShare.list(currentPath).forEach { fileInfo ->
+                    ensureActive()
                     val fileName = fileInfo.fileName
                     if (FileBrowserLogic.isHiddenDirEntry(fileName)) return@forEach
 
@@ -201,7 +204,10 @@ class SMBConViewModel : ViewModel() {
                         result.add(fileName to fullUri)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                ensureActive()
                 Log.e("SMBConViewModel", "Error scanning $currentPath", e)
             }
         }

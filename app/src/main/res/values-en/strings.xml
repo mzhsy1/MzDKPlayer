@@ -13,17 +13,20 @@
     <string name="cat_tools">Tools</string>
     <string name="cat_about">About</string>
 
+    <string name="setting_scraping_enabled">Enable video scraping and matching</string>
+    <string name="setting_scraping_enabled_sub">Turn off to cancel scans and stop NFO reads, online lookups and manual matching. Cached data, browsing and playback remain available.</string>
+    <string name="ui_label_scraping_disabled">Video scraping and matching is off. Turn it back on in Scraping &amp; Library to use your saved source settings.</string>
     <string name="setting_prioritize_nfo">Prioritize Local NFO Files</string>
-    <string name="setting_prioritize_nfo_sub">If a .nfo file with the same name exists in the media directory, information will be extracted from it first instead of scraping online</string>
+    <string name="setting_prioritize_nfo_sub">Try the matching .nfo file next to the video first. This accesses the server for remote folders. If the file cannot be read, the selected online source is queried.</string>
     <string name="setting_scrape_source">Scraping source</string>
-    <string name="setting_scrape_source_sub">Only the selected source is used — there is no fallback to the other one. Douban has no per-episode titles, overviews or stills, and its public endpoints may rate-limit requests; TMDB has the fullest data (episodes and release status) but requires access to api.themoviedb.org</string>
+    <string name="setting_scrape_source_sub">Automatic scraping only uses the selected source. Douban may limit requests and has no episode details. TMDB provides episode details and release status when reachable.</string>
     <string name="setting_scrape_source_douban">Douban</string>
     <string name="setting_scrape_source_tmdb">TMDB</string>
     <string name="setting_scrape_timeout">Scraping timeout</string>
     <string name="setting_scrape_timeout_sub">Longest wait for a single request, shared by Douban and TMDB. Default 5 s: both answer in well under a second when reachable, so a smaller value makes batch scraping much faster while offline; raise it on slow networks or when using a mirror</string>
     <string name="setting_scrape_timeout_value">%1$d s</string>
 
-    <string name="setting_source_switch_hint">These switches only decide whether bulk-adding videos to the library scrapes metadata online. When one is off you can still browse files, bulk-add music, and scrape manually at any time.</string>
+    <string name="setting_source_switch_hint">These switches control scraping when you highlight a video or add videos in bulk. To also stop manual matching and detail lookups, turn off video scraping in Scraping &amp; Library.</string>
     <string name="setting_webdav_remove_first_item">Remove first item from WebDAV list</string>
     <string name="setting_webdav_remove_first_item_sub">Some WebDAV services return the current directory as the first item; enable this to avoid duplicates</string>
     <string name="setting_file_sort">File list sorting</string>
@@ -287,7 +290,7 @@
     <string name="ui_label_parsing_music_filename">Parsing Music Filename...</string>
     <string name="ui_label_getting_info">Retrieving Information</string>
     <string name="ui_label_bulk_add_to_video_library">Bulk Add to Video Library</string>
-    <string name="ui_label_scraping_not_enabled">Auto scraping is off for the current source; bulk scraping video info needs it (Settings → Sources). Bulk adding music is not affected.</string>
+    <string name="ui_label_scraping_not_enabled">Automatic and bulk scraping are off for this source. Enable them in Settings → Sources. You can still add music.</string>
     <string name="ui_label_no_video_files_in_directory">No Video Files in Current Directory</string>
     <string name="ui_label_start_background_info_retrieval">Starting background information retrieval, please wait...</string>
     <string name="ui_label_parsing_filename">Parsing Filename...</string>
@@ -583,9 +586,9 @@
     <string name="phone_setting_dynamic_color_sub">Build the palette from wallpaper colors (Android 12+)</string>
     <string name="phone_settings_section_scrape">Scraping and library</string>
     <string name="phone_setting_auto_scrape">Scrape automatically when opening a folder</string>
-    <string name="phone_setting_auto_scrape_sub">Off by default. When on, opening a folder that contains videos fetches posters and overviews online; you can always scrape manually from the button in the top right.</string>
+    <string name="phone_setting_auto_scrape_sub">Off by default. When on, opening a folder on a selected source automatically scrapes its videos.</string>
     <string name="phone_setting_scrape_sources">Scraping sources</string>
-    <string name="phone_setting_scrape_sources_sub">Disabled sources are skipped by automatic scraping (manual scraping still works)</string>
+    <string name="phone_setting_scrape_sources_sub">These switches only affect automatic scraping when opening folders. Turn off video scraping above to also disable manual scraping and matching.</string>
     <string name="phone_setting_version">Version</string>
     <string name="phone_settings_section_more">More settings</string>
     <string name="phone_settings_cat_interface">Interface and home</string>

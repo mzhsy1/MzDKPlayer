@@ -6,43 +6,72 @@ import android.util.Log
 import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import org.mz.mzdkplayer.data.datasource.LimitedInputStream
 import org.mz.mzdkplayer.data.datasource.SmbUtils
+import org.mz.mzdkplayer.data.datasource.WebDavHttpClient
+import org.mz.mzdkplayer.data.datasource.withCancellableCall
 import org.mz.mzdkplayer.tool.logic.SidecarPathLogic
 import org.mz.mzdkplayer.tool.logic.StreamSizePolicy
+import java.io.FilterInputStream
 import java.io.InputStream
 
 object NfoReader {
     // 与字幕、弹幕一样按元数据读取，使用 StreamSizePolicy 的上限。
     private const val MIME = "application/xml"
+    private val httpClient by lazy { OkHttpClient() }
 
-    /** 打开同名 NFO，调用方负责关闭流。 */
-    suspend fun getNfoStream(
+    /** 在同一任务中打开、读取并关闭同名 NFO，取消后不再向共享盘读取下一块数据。 */
+    suspend fun <T> readNfo(
         context: Context,
         videoUri: String,
-        dataSourceType: String
-    ): InputStream? = withContext(Dispatchers.IO) {
+        dataSourceType: String,
+        parse: (InputStream) -> T,
+    ): T? = withContext(Dispatchers.IO) {
+        suspend fun read(stream: InputStream): T = stream.use {
+            runInterruptible {
+                parse(object : FilterInputStream(stream) {
+                    override fun read(): Int {
+                        ensureActive()
+                        return super.read()
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        ensureActive()
+                        return super.read(b, off, len)
+                    }
+                })
+            }
+        }
+
         try {
             val uri = videoUri.toUri()
             val nfo = constructNfoUri(uri) ?: return@withContext null
             when (uri.scheme?.lowercase()) {
-                "smb" -> SmbUtils.openSmbFileInputStream(nfo, MIME)
+                "smb" -> read(SmbUtils.openSmbFileInputStream(nfo, MIME))
                 "http", "https" -> if (dataSourceType == "WEBDAV") {
-                    SmbUtils.openWebDavFileInputStream(nfo, MIME)
+                    WebDavHttpClient.restrictedTrustOkHttpClient.withCancellableCall {
+                        read(SmbUtils.openWebDavFileInputStream(nfo, MIME, it))
+                    }
                 } else {
-                    SmbUtils.openHTTPLinkXmlInputStream(nfo.toString(), MIME)
+                    httpClient.withCancellableCall {
+                        read(SmbUtils.openHTTPLinkXmlInputStream(nfo.toString(), MIME, it))
+                    }
                 }
                 "file" -> context.contentResolver.openInputStream(nfo)?.let {
-                    LimitedInputStream(it, StreamSizePolicy.MAX_BYTES)
+                    read(LimitedInputStream(it, StreamSizePolicy.MAX_BYTES))
                 }
-                "ftp" -> SmbUtils.openFtpFileInputStream(nfo, MIME)
-                "nfs" -> SmbUtils.openNfsFileInputStream(nfo, MIME)
+                "ftp" -> read(SmbUtils.openFtpFileInputStream(nfo, MIME))
+                "nfs" -> read(SmbUtils.openNfsFileInputStream(nfo, MIME))
                 else -> null
-            }
+            }.also { ensureActive() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            ensureActive()
             // 异常消息也可能含带账号密码的完整 URI。
             Log.d("NfoReader", "未读取到 NFO ($dataSourceType, ${e.javaClass.simpleName})")
             null

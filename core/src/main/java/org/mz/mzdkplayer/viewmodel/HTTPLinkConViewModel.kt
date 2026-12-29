@@ -3,7 +3,9 @@ package org.mz.mzdkplayer.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -12,7 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
+import org.mz.mzdkplayer.data.datasource.withCancellableCall
 import org.mz.mzdkplayer.data.model.FileConnectionStatus
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import java.io.IOException
@@ -132,15 +134,12 @@ class HTTPLinkConViewModel : ViewModel() {
 
     // --- 工具方法 ---
 
-    private fun listDirectoryFromUrl(url: String): List<HTTPLinkResource> {
+    private fun listDirectoryFromUrl(url: String, client: OkHttpClient = okHttpClient): List<HTTPLinkResource> {
         val request = Request.Builder().url(url).build()
-        val response: Response = okHttpClient.newCall(request).execute()
-
-        if (!response.isSuccessful) {
-            throw IOException("HTTP error code: ${response.code}")
+        val responseBody = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP error code: ${response.code}")
+            response.body?.string()
         }
-
-        val responseBody = response.body?.string()
         if (responseBody.isNullOrEmpty()) {
             Log.w("HTTPLinkConViewModel", "Empty response body for URL: $url")
             return emptyList()
@@ -177,14 +176,16 @@ class HTTPLinkConViewModel : ViewModel() {
     suspend fun scanVideosRecursive(fullUrl: String, maxDepth: Int): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val result = mutableListOf<Pair<String, String>>()
 
-        fun scanRecursive(currentUrl: String, currentDepth: Int) {
+        suspend fun scanRecursive(currentUrl: String, currentDepth: Int) {
+            ensureActive()
             if (currentDepth > maxDepth) return
 
             try {
                 val normalizedUrl = if (currentUrl.endsWith("/")) currentUrl else "$currentUrl/"
-                val resources = listDirectoryFromUrl(normalizedUrl)
+                val resources = okHttpClient.withCancellableCall { listDirectoryFromUrl(normalizedUrl, it) }
 
                 resources.forEach { resource ->
+                    ensureActive()
                     if (FileBrowserLogic.isHiddenDirEntry(resource.name)) return@forEach
 
                     val resourceUrl = resolveUrl(resource.path, normalizedUrl)
@@ -195,7 +196,10 @@ class HTTPLinkConViewModel : ViewModel() {
                         result.add(resource.name to resourceUrl)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                ensureActive()
                 Log.e("HTTPLinkConViewModel", "Error scanning $currentUrl", e)
             }
         }

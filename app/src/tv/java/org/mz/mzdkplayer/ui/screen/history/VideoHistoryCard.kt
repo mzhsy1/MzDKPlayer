@@ -31,9 +31,9 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.HistoryWithMetadata
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 
 private val CardBackground = Color(0xFF1A1A21)
 private val CardFocusedBackground = Color(0xFF24242C)
@@ -134,7 +134,7 @@ fun VideoHistoryCard(
                     .background(PosterBackground)
             ) {
                 if (!posterPath.isNullOrEmpty()) {
-                    AsyncImage(
+                    MediaArtwork(
                         model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(posterPath, "w500"),
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),

@@ -60,7 +60,7 @@ fun MovieLibraryScreen(
     val settingsState by settingsViewModel.uiState.collectAsState()
     val context = LocalContext.current
     var selectedMovie by remember { mutableStateOf<MediaCacheEntity?>(null) }
-    var editing by remember { mutableStateOf<MediaCacheEntity?>(null) }
+    var editing by remember(settingsState.scrapingEnabled) { mutableStateOf<MediaCacheEntity?>(null) }
     var isLongClick by remember { mutableStateOf(false) }
 
     fun select(movie: MediaCacheEntity, longClick: Boolean) {
@@ -93,7 +93,9 @@ fun MovieLibraryScreen(
         videos = movies,
         homeNavController = homeNavController,
         contentModifier = contentModifier,
-        onLongClick = { select(it, longClick = true) },
+        onLongClick = if (settingsState.scrapingEnabled) {
+            { select(it, longClick = true) }
+        } else null,
         onClick = { select(it, longClick = false) }
     )
 
@@ -102,9 +104,11 @@ fun MovieLibraryScreen(
     if (movie != null && movieVersions.any { it.videoUri == movie.videoUri }) {
         when {
             isLongClick -> LaunchedEffect(movieVersions) {
-                editing = movieVersions.singleOrNull()
-                if (editing == null) {
-                    showToast(context, context.getString(R.string.ui_label_multiple_versions_detected))
+                if (settingsState.scrapingEnabled) {
+                    editing = movieVersions.singleOrNull()
+                    if (editing == null) {
+                        showToast(context, context.getString(R.string.ui_label_multiple_versions_detected))
+                    }
                 }
                 clearSelection()
             }
@@ -116,7 +120,9 @@ fun MovieLibraryScreen(
                 versions = movieVersions,
                 onDismiss = ::clearSelection,
                 onVersionClick = ::openVersion,
-                onLongClick = { editing = it }
+                onLongClick = if (settingsState.scrapingEnabled) {
+                    { editing = it }
+                } else null
             )
         }
     }
@@ -142,7 +148,7 @@ fun MovieVersionSelectionDialog(
     versions: List<MediaCacheEntity>,
     onDismiss: () -> Unit,
     onVersionClick: (MediaCacheEntity) -> Unit,
-    onLongClick: (MediaCacheEntity) -> Unit,
+    onLongClick: ((MediaCacheEntity) -> Unit)?,
 ) {
     TvDialog(
         onDismissRequest = onDismiss,
@@ -156,12 +162,14 @@ fun MovieVersionSelectionDialog(
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.ui_label_tip_modify_tmdb_info),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = 0.75f)
-            )
+            if (onLongClick != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.ui_label_tip_modify_tmdb_info),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = 0.75f)
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
 
             if (versions.isEmpty()) {
@@ -179,7 +187,7 @@ fun MovieVersionSelectionDialog(
                         ListItem(
                             selected = false,
                             onClick = { onVersionClick(version) },
-                            onLongClick = { onLongClick(version) },
+                            onLongClick = onLongClick?.let { edit -> { edit(version) } },
                             modifier = Modifier.fillMaxWidth(),
                             colors = myListItemCoverColor(),
                             overlineContent = {

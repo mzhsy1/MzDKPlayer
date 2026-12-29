@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.MovieDetails
 import org.mz.mzdkplayer.data.repository.Resource
@@ -40,6 +39,7 @@ import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.tool.Tools.formatImageUrl
 import org.mz.mzdkplayer.tool.Tools.fromBase64
 import org.mz.mzdkplayer.tool.Tools.getCountryName
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.screen.common.DetailChip
 import org.mz.mzdkplayer.ui.screen.common.DetailError
 import org.mz.mzdkplayer.ui.screen.common.DetailInfoLabel
@@ -126,7 +126,7 @@ private fun MoviePosterSection(movie: MovieDetails) {
                     .background(Color.Black)
             ) {
                 if (!movie.posterPath.isNullOrEmpty()) {
-                    AsyncImage(
+                    MediaArtwork(
                         model = formatImageUrl(movie.posterPath, "w500"),
                         contentDescription = movie.title,
                         modifier = Modifier.fillMaxSize(),

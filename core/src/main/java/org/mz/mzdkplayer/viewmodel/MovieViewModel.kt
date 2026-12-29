@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -59,18 +60,22 @@ class MovieViewModel(repository: TmdbRepository, private val mediaDao: MediaDao)
         autoScrape: Boolean,
     ) {
         val file = ScrapeTarget(videoUri, fileName, dataSourceType, connectionName)
-        val options = if (autoScrape) ScrapeOptions() else null
+        val session = if (autoScrape) SettingsRepository.scrapeSession else null
         var attempted = false
         try {
             mediaDao.observeMedia(videoUri).distinctUntilChanged().collectLatest { cached ->
                 _focusedMovie.value = FocusedMoviePreview(videoUri, Resource.Success(cached?.toMediaItem()))
-                if (attempted || options == null || !options.needsScrape(cached)) return@collectLatest
+                if (attempted || session == null) return@collectLatest
+                val options = ScrapeOptions()
+                if (!options.needsScrape(cached)) return@collectLatest
                 attempted = true
-                if (cached == null) {
-                    _focusedMovie.value = FocusedMoviePreview(videoUri, Resource.Loading)
-                    delay(500)
-                }
-                val saved = withContext(Dispatchers.IO) { library.scrape(file, cached, options) }
+                val saved = session.runIfActive {
+                    if (cached == null) {
+                        _focusedMovie.value = FocusedMoviePreview(videoUri, Resource.Loading)
+                        delay(500)
+                    }
+                    withContext(Dispatchers.IO) { library.scrape(file, cached, options) }
+                } ?: cached
                 _focusedMovie.value = FocusedMoviePreview(videoUri, Resource.Success(saved?.toMediaItem()))
             }
         } catch (e: CancellationException) {
@@ -90,7 +95,8 @@ class MovieViewModel(repository: TmdbRepository, private val mediaDao: MediaDao)
 
     suspend fun getMovieDetailsWithCache(movieId: Int, videoUri: String) {
         _movieDeResults.value = Resource.Loading
-        val movie = ioOrNull { library.details(videoUri, movieId, "movie") }
+        val session = SettingsRepository.scrapeSession
+        val movie = ioOrNull { library.details(videoUri, movieId, "movie", session) }
         _movieDeResults.value = if (movie != null) Resource.Success(movie.movieDetails())
         else Resource.Error("无法读取电影信息")
     }
@@ -98,7 +104,8 @@ class MovieViewModel(repository: TmdbRepository, private val mediaDao: MediaDao)
     suspend fun getTVDetailsWithCache(seriesId: Int, videoUri: String) {
         _tvSeriesResults.value = Resource.Loading
         _tvEpisodeResults.value = Resource.Loading
-        val tv = ioOrNull { library.details(videoUri, seriesId, "tv") }
+        val session = SettingsRepository.scrapeSession
+        val tv = ioOrNull { library.details(videoUri, seriesId, "tv", session) }
         _tvSeriesResults.value = if (tv != null) Resource.Success(tv.seriesDetails())
         else Resource.Error("无法读取剧集信息")
         val episode = tv?.episodeDetails()
@@ -112,17 +119,23 @@ class MovieViewModel(repository: TmdbRepository, private val mediaDao: MediaDao)
     val scan = _scan.asStateFlow()
     private var scanJob: Job? = null
 
+    /** 递归枚举目录也属于扫描，在读取第一个目录前就纳入总开关。 */
+    fun launchVideoScan(scope: CoroutineScope, block: suspend CoroutineScope.() -> Unit) {
+        SettingsRepository.scrapeSession?.launchIn(scope, block = block)
+    }
+
     /** 进度以处理完的文件数计，跳过缓存命中项时不额外等待。 */
     fun batchScrapeVideoInfo(
         videoList: List<Pair<String, String>>,
         dataSourceType: String,
         connectionName: String,
     ): Boolean {
+        val session = SettingsRepository.scrapeSession ?: return false
         val targets = videoList.filter { it.second.isNotBlank() }.distinctBy { it.second }
         val start = ScanProgress(scanning = true, total = targets.size)
         if (targets.isEmpty() || !_scan.compareAndSet(ScanProgress(), start)) return false
 
-        scanJob = viewModelScope.launch(Dispatchers.IO) {
+        scanJob = session.launchIn(viewModelScope, Dispatchers.IO) {
             val options = ScrapeOptions()
             var attempted = false
             var failed = 0
@@ -159,11 +172,17 @@ class MovieViewModel(repository: TmdbRepository, private val mediaDao: MediaDao)
 
     fun searchMediaManual(query: String, isMovie: Boolean, source: String) {
         manualSearchJob?.cancel()
+        val session = SettingsRepository.scrapeSession
+        if (session == null) {
+            _manualSearchResults.value = Resource.Success(emptyList())
+            return
+        }
         _manualSearchResults.value = Resource.Loading
         // 在主线程发布结果。切换来源后，旧请求即使晚返回也不能再更新候选列表。
         manualSearchJob = viewModelScope.launch {
-            _manualSearchResults.value = ioOrNull { scraper.search(query, isMovie, source) }
-                ?: Resource.Error("搜索失败")
+            _manualSearchResults.value = session.runIfActive {
+                ioOrNull { scraper.search(query, isMovie, source) } ?: Resource.Error("搜索失败")
+            } ?: Resource.Success(emptyList())
         }
     }
 
@@ -175,11 +194,13 @@ class MovieViewModel(repository: TmdbRepository, private val mediaDao: MediaDao)
         originalFileName: String,
         dataSourceType: String? = null,
         connectionName: String? = null,
-    ): Boolean = ioOrNull {
-        library.rematch(
-            videoUri, selectedMedia, seasonNumber, episodeNumber,
-            originalFileName, dataSourceType, connectionName,
-        )
+    ): Boolean = SettingsRepository.scrapeSession?.runIfActive {
+        ioOrNull {
+            library.rematch(
+                videoUri, selectedMedia, seasonNumber, episodeNumber,
+                originalFileName, dataSourceType, connectionName,
+            )
+        }
     } ?: false
 
     fun clearMediaLibrary() {

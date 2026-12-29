@@ -1,9 +1,14 @@
 package org.mz.mzdkplayer.data
 
+import android.net.Uri
+import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingSource
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -14,17 +19,23 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mz.mzdkplayer.data.local.AppDatabase
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
 import org.mz.mzdkplayer.data.local.MediaCacheEntity.Companion.SOURCE_DOUBAN
 import org.mz.mzdkplayer.data.local.MediaCacheEntity.Companion.SOURCE_TMDB
 import org.mz.mzdkplayer.data.repository.Resource
+import org.mz.mzdkplayer.data.repository.SettingsRepository
 import org.mz.mzdkplayer.data.repository.TmdbRepository
+import org.mz.mzdkplayer.tool.logic.ScrapeSourcePolicy
 import org.mz.mzdkplayer.tool.metadata.NfoTool
 import org.mz.mzdkplayer.viewmodel.MediaMetaViewModel
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
+import org.mz.mzdkplayer.viewmodel.SettingsViewModel
+import java.io.File
 
 class MediaScrapeDatabaseTest {
     private val db = Room.inMemoryDatabaseBuilder(
@@ -115,6 +126,108 @@ class MediaScrapeDatabaseTest {
         assertEquals("剧集", (model.tvSeriesResults.value as Resource.Success).data.name)
         assertEquals("花絮", (model.tvEpisodeResults.value as Resource.Success).data.name)
         assertEquals(special, dao.getMediaByUri(uri))
+    }
+
+    @Test
+    fun masterSwitchKeepsPartialCacheAndBlocksAllScrapeEntries() = runBlocking {
+        val settings = SettingsViewModel()
+        val initial = settings.uiState.value
+        val movie = media("cached.mkv")
+        val series = media("series.mkv", "tv").copy(seasonNumber = 1, episodeNumber = 2)
+        dao.insertAll(listOf(movie, series))
+        val model = MovieViewModel(TmdbRepository(service = { throw AssertionError("Unexpected TMDB request") }), dao)
+        try {
+            settings.toggleScrapingEnabled(false)
+            assertFalse(settings.uiState.value.scrapingEnabled)
+            assertFalse(SettingsRepository.scrapingEnabledFlow.value)
+            assertFalse(model.batchScrapeVideoInfo(listOf("new.mkv" to "new"), "WEBDAV", "test"))
+            model.launchVideoScan(this) { throw AssertionError("Unexpected folder scan") }
+            model.searchMediaManual("cached", true, ScrapeSourcePolicy.TMDB)
+            assertTrue((model.manualSearchResults.value as Resource.Success).data.isEmpty())
+            assertFalse(model.updateMediaMapping(movie.videoUri, series.toMediaItem(), 1, 2, movie.fileName))
+            model.getMovieDetailsWithCache(movie.tmdbId, movie.videoUri)
+            model.getTVDetailsWithCache(series.tmdbId, series.videoUri)
+            assertEquals(movie.title, (model.movieDeResults.value as Resource.Success).data.title)
+            assertEquals(series.title, (model.tvSeriesResults.value as Resource.Success).data.name)
+            withTimeout(5_000) {
+                val preview = launch {
+                    model.observeFocusedMovie(movie.fileName, movie.videoUri, "LOCAL", "test", autoScrape = true)
+                }
+                model.focusedMovie.first { model.focusedMediaFor(movie.videoUri) == movie.toMediaItem() }
+                preview.cancelAndJoin()
+            }
+            assertEquals(movie, dao.getMediaByUri(movie.videoUri))
+            assertEquals(series, dao.getMediaByUri(series.videoUri))
+            assertNull(dao.getMediaByUri("new"))
+            settings.toggleScrapingEnabled(true)
+            assertEquals(initial.copy(scrapingEnabled = true), settings.uiState.value)
+        } finally {
+            settings.toggleScrapingEnabled(initial.scrapingEnabled)
+            settings.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun stoppingBatchPreservesCompletedNfoAndSkipsTheRest() = runBlocking {
+        val initial = SettingsRepository.scrapingEnabled
+        val originalNfo = SettingsRepository.prioritizeLocalNfo
+        val originalSource = SettingsRepository.scrapeSourcePriority
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val files = List(2) { File.createTempFile("scrape", ".nfo", cache) }
+        val model = MovieViewModel(TmdbRepository(service = { throw AssertionError("Unexpected TMDB request") }), dao)
+        try {
+            val videos = files.mapIndexed { index, nfo ->
+                nfo.writeText("<movie><title>Movie $index</title></movie>")
+                val video = File(cache, nfo.nameWithoutExtension + ".mkv")
+                video.name to Uri.fromFile(video).toString()
+            }
+            SettingsRepository.scrapingEnabled = true
+            SettingsRepository.prioritizeLocalNfo = true
+            SettingsRepository.scrapeSourcePriority = ScrapeSourcePolicy.TMDB
+            withTimeout(5_000) {
+                assertTrue(model.batchScrapeVideoInfo(videos, "LOCAL", "test"))
+                model.scan.first { it.completed == 1 }
+                SettingsRepository.scrapingEnabled = false
+                SettingsRepository.scrapingEnabled = true
+                model.scan.first { !it.scanning }
+                assertEquals("Movie 0", dao.getMediaByUri(videos[0].second)?.title)
+                assertNull(dao.getMediaByUri(videos[1].second))
+            }
+        } finally {
+            model.viewModelScope.cancel()
+            SettingsRepository.prioritizeLocalNfo = originalNfo
+            SettingsRepository.scrapeSourcePriority = originalSource
+            SettingsRepository.scrapingEnabled = initial
+            files.forEach { it.delete() }
+        }
+    }
+
+    @Test
+    fun rapidOffOnCancelsScansFromDifferentPages() = runBlocking {
+        val initial = SettingsRepository.scrapingEnabled
+        try {
+            SettingsRepository.scrapingEnabled = true
+            withTimeout(5_000) {
+                val starts = List(2) { CompletableDeferred<Unit>() }
+                val stops = List(2) { CompletableDeferred<Unit>() }
+                starts.forEachIndexed { index, started ->
+                    MovieViewModel(TmdbRepository(), dao).launchVideoScan(this) {
+                        started.complete(Unit)
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            stops[index].complete(Unit)
+                        }
+                    }
+                }
+                starts.forEach { it.await() }
+                SettingsRepository.scrapingEnabled = false
+                SettingsRepository.scrapingEnabled = true
+                stops.forEach { it.await() }
+            }
+        } finally {
+            SettingsRepository.scrapingEnabled = initial
+        }
     }
 
     private fun media(uri: String, type: String = "movie", id: Int = 7) = MediaCacheEntity(

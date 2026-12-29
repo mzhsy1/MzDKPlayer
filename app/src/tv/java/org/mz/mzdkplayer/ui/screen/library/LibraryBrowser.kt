@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,12 +40,10 @@ import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
 import androidx.tv.material3.*
 import coil3.BitmapImage
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.screen.common.LibraryEmpty
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
 import org.mz.mzdkplayer.ui.theme.MyFileListItemColor
@@ -87,10 +84,6 @@ internal fun <T> LibraryBrowser(
     val focusedItem = items[focusedIndex]
     val artwork = artworkFor(focusedItem)
     val music = tab == MediaLibraryTab.MUSIC
-    val context = LocalContext.current
-    val request = remember(context, artwork) {
-        artwork?.let { ImageRequest.Builder(context).data(it).allowHardware(false).build() }
-    }
     var thumbnail by remember(artwork) { mutableStateOf<Bitmap?>(null) }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = focusedIndex)
     val rowFocus = remember { FocusRequester() }
@@ -128,8 +121,9 @@ internal fun <T> LibraryBrowser(
                             modifier = Modifier.fillMaxSize(0.42f)
                         )
                     }
-                    AsyncImage(
-                        model = request,
+                    MediaArtwork(
+                        model = artwork,
+                        allowHardware = false,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),

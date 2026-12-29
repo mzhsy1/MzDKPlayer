@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.TVEpisode
 import org.mz.mzdkplayer.data.model.TVSeriesDetails
@@ -42,6 +41,7 @@ import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.tool.Tools.formatImageUrl
 import org.mz.mzdkplayer.tool.Tools.fromBase64
 import org.mz.mzdkplayer.tool.Tools.getCountryName
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.screen.common.DetailError
 import org.mz.mzdkplayer.ui.screen.common.DetailInfoLabel
 import org.mz.mzdkplayer.ui.screen.common.DetailInfoRow
@@ -241,7 +241,7 @@ private fun CurrentEpisodeInfoSection(
                     .background(Color.Black)
             ) {
                 if (!details.stillPath.isNullOrEmpty()) {
-                    AsyncImage(
+                    MediaArtwork(
                         model = formatImageUrl(details.stillPath, "w500"),
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),

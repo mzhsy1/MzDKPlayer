@@ -44,10 +44,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.BitmapImage
 import coil3.asDrawable
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.request.crossfade
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 
 /** 详情页面板的统一圆角 */
 val DetailPanelShape = RoundedCornerShape(18.dp)
@@ -70,12 +67,10 @@ fun ImmersiveBackdrop(
     val context = LocalContext.current
     Box(modifier = Modifier.fillMaxSize()) {
         if (imageUrl != null) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(imageUrl)
-                    .allowHardware(false)
-                    .crossfade(true)
-                    .build(),
+            MediaArtwork(
+                model = imageUrl,
+                allowHardware = false,
+                crossfade = true,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

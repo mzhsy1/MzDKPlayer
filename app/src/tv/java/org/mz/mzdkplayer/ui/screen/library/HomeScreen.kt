@@ -21,7 +21,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -33,9 +32,6 @@ import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.tv.material3.*
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
 import org.mz.mzdkplayer.data.local.MediaHistoryEntity
@@ -46,6 +42,7 @@ import org.mz.mzdkplayer.viewmodel.MediaLibraryViewModel
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.tool.logic.RecentConnectionLogic
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.screen.common.DeleteConfirmDialog
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.ui.screen.common.TvSearchField
@@ -428,7 +425,6 @@ private fun HistoryCard(
     modifier: Modifier,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
     val backdrop = item.metadata?.backdropPath ?: item.metadata?.posterPath
     Column(
         modifier = Modifier.width(160.dp)
@@ -465,11 +461,9 @@ private fun HistoryCard(
         ) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 if (backdrop != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(org.mz.mzdkplayer.tool.Tools.formatImageUrl(backdrop, "w500"))
-                            .crossfade(true)
-                            .build(),
+                    MediaArtwork(
+                        model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(backdrop, "w500"),
+                        crossfade = true,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -567,11 +561,9 @@ fun MediaCard(
         ) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 if (backdrop != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(org.mz.mzdkplayer.tool.Tools.formatImageUrl(backdrop, "w500"))
-                            .crossfade(true)
-                            .build(),
+                    MediaArtwork(
+                        model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(backdrop, "w500"),
+                        crossfade = true,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

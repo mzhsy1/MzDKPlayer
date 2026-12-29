@@ -49,6 +49,7 @@ import org.mz.mzdkplayer.tool.logic.FileSortLogic
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.screen.common.CirCleIconButton
+import org.mz.mzdkplayer.ui.screen.common.VideoScanButton
 import org.mz.mzdkplayer.ui.screen.common.FileEmptyScreen
 import org.mz.mzdkplayer.ui.screen.common.FileIcon
 import org.mz.mzdkplayer.ui.screen.common.FileSortEntry
@@ -409,7 +410,7 @@ fun FTPFileListScreen(
                             MediaPreviewSection(
                                 focus = focusedFile,
                                 movieViewModel = movieViewModel,
-                                autoScrape = settingsState.ftp,
+                                autoScrape = settingsState.scrapingEnabled && settingsState.ftp,
                                 dataSourceType = "FTP",
                                 connectionName = ftpConnection.name ?: "未知连接",
                                 modifier = Modifier.weight(1f),
@@ -445,63 +446,27 @@ fun FTPFileListScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                                 ) {
                                     // 按钮行
-                                    // --- 视频扫描按钮 ---
-                                    CirCleIconButton(
-                                        icon = painterResource(R.drawable.videoadd24dp),
-                                        // 动态显示 tooltip 内容
-                                        tooltip = if (isScanning && totalScanCount > 0)
-                                            "${stringResource(R.string.ui_label_getting_info)} $currentScanIndex/$totalScanCount"
-                                        else stringResource(R.string.ui_label_bulk_add_to_video_library),
-                                        onClick = {
-                                            if (!settingsState.ftp) {
-                                                toastState.show(
-                                                    context.getString(R.string.ui_label_scraping_not_enabled),
-                                                    coroutineScope
-                                                )
-                                            } else {
-                                                // 1. 获取要扫描的视频文件列表
-                                                coroutineScope.launch {
-                                                    val scanList = if (settingsState.recursiveScanLevel > 0) {
-                                                        viewModel.scanVideosRecursive(
-                                                            path = path ?: "",
-                                                            maxDepth = settingsState.recursiveScanLevel
-                                                        )
-                                                    } else {
-                                                        // 非递归，只取当前层级
-                                                        fileList.filter { file ->
-                                                            !file.isDirectory &&
-                                                                    Tools.containsVideoFormat(
-                                                                        Tools.extractFileExtension(
-                                                                            file.name
-                                                                        )
-                                                                    )
-                                                        }.map { file ->
-                                                            file.name to viewModel.getResourceFullUrl(file.name)
-                                                        }
-                                                    }
-
-                                                    if (scanList.isEmpty()) {
-                                                        toastState.show(
-                                                            context.getString(R.string.ui_label_no_video_files_in_directory),
-                                                            coroutineScope
-                                                        )
-                                                    } else {
-                                                        // 3. 调用 ViewModel 开始后台任务
-                                                        toastState.show(
-                                                            context.getString(R.string.ui_label_start_background_info_retrieval),
-                                                            coroutineScope
-                                                        )
-                                                        movieViewModel.batchScrapeVideoInfo(
-                                                            videoList = scanList,
-                                                            dataSourceType = "FTP",
-                                                            connectionName = ftpConnection.name
-                                                                ?: "未知连接"
-                                                        )
-                                                    }
-                                                }
+                                    VideoScanButton(
+                                        movieViewModel = movieViewModel,
+                                        settings = settingsState,
+                                        sourceEnabled = settingsState.ftp,
+                                        dataSourceType = "FTP",
+                                        connectionName = ftpConnection.name ?: "未知连接",
+                                    ) { depth ->
+                                        if (depth > 0) {
+                                            viewModel.scanVideosRecursive(
+                                                path = path ?: "",
+                                                maxDepth = depth
+                                            )
+                                        } else {
+                                            // 非递归，只取当前层级
+                                            fileList.filter { file ->
+                                                !file.isDirectory && Tools.containsVideoFormat(Tools.extractFileExtension(file.name))
+                                            }.map { file ->
+                                                file.name to viewModel.getResourceFullUrl(file.name)
                                             }
                                         }
-                                    )
+                                    }
                                     // --- 音乐扫描按钮 ---
                                     CirCleIconButton(
                                         icon = painterResource(R.drawable.musicnoteadd_24dp),

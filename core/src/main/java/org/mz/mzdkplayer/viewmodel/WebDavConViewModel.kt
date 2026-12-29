@@ -8,7 +8,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -28,6 +30,7 @@ import okhttp3.Dns
 import org.mz.mzdkplayer.tool.logic.FileBrowserLogic
 import org.mz.mzdkplayer.tool.Tools
 import org.mz.mzdkplayer.data.datasource.WebDavHttpClient
+import org.mz.mzdkplayer.data.datasource.withCancellableCall
 import org.mz.mzdkplayer.data.datasource.WebDavHttpClient.Companion.restrictedTrustOkHttpClient
 import java.net.Inet4Address
 import java.net.URLEncoder
@@ -277,34 +280,22 @@ class WebDavConViewModel : ViewModel() {
 
     suspend fun scanVideosRecursive(fullPath: String, maxDepth: Int, username: String?, password: String?): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val result = mutableListOf<Pair<String, String>>()
-        if (sardine == null) return@withContext emptyList()
+        val scanClient = OkHttpClient()
 
         suspend fun scanRecursive(currentPath: String, currentDepth: Int) {
-            if (currentDepth > maxDepth) return
+            ensureActive()
+            if (currentDepth > maxDepth || sardine == null) return
 
             try {
                 val encodedPath = encodeWebDavPath(currentPath)
-                val resources = sardine?.list(encodedPath) ?: return
-
-                resources.forEach { resource ->
-                    if (resource.name == "." || resource.name == "..") return@forEach
-
-                    // sardine.list(path) 返回的第一个元素通常是 path 本身
-                    // 我们通过比较 path 来跳过它。注意 resource.path 是绝对路径/完整路径。
-                    // 这里的逻辑需要小心处理，因为 sardine 返回的 resource.path 可能是编码过的或带协议的。
-                    // 简单起见，如果 resource.name 为空或与当前路径最后一部分相同（且不是第一个元素），我们可能需要跳过。
-                    // 实际上，sardine 返回的第一个元素的 path 通常就是传入的 path。
-                    // 更可靠的方式：如果 resource.name 为空（根目录）或者 resource.path 与 list 的路径一致，跳过
-                    // 但是 resource.name 在 sardine 中通常是最后一部分。
-
-                    // 一个常用的技巧是检查 resource.path 是否与当前目录 path 相同
-                    // 这里我们尝试通过 resource.name 是否与 list 的路径末尾一致来判断（粗略）
+                val resources = scanClient.withCancellableCall { client ->
+                    OkHttpSardine(client).apply { setCredentials(username, password) }.list(encodedPath)
                 }
 
-                // 重新审视：sardine.list(url) 返回 List<DavResource>，第一个是 url 本身。
-                val filteredResources = if (resources.size > 1) resources.drop(1) else emptyList()
-
-                filteredResources.forEach { resource ->
+                // PROPFIND 返回的首项为当前目录。
+                resources.forEachIndexed { index, resource ->
+                    ensureActive()
+                    if (index == 0 || FileBrowserLogic.isHiddenDirEntry(resource.name)) return@forEachIndexed
                     val fileName = resource.name
                     val isDir = resource.isDirectory
                     
@@ -329,7 +320,10 @@ class WebDavConViewModel : ViewModel() {
                         result.add(fileName to authenticatedUrl)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                ensureActive()
                 Log.e("WebDavConViewModel", "Error scanning $currentPath", e)
             }
         }

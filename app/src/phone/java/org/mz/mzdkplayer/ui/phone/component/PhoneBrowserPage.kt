@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.tool.logic.PhoneMediaLogic
+import org.mz.mzdkplayer.ui.phone.PhoneScrapeMode
 import org.mz.mzdkplayer.ui.phone.model.PhoneBrowserEntry
 import org.mz.mzdkplayer.ui.phone.model.PhoneBrowserState
 import org.mz.mzdkplayer.ui.phone.model.dispatchEntryClick
@@ -61,7 +62,7 @@ internal fun PhoneBrowserPage(
     requestPath: String,
     movieViewModel: MovieViewModel,
     mediaMetaViewModel: MediaMetaViewModel,
-    autoScrape: Boolean,
+    scrapeMode: PhoneScrapeMode,
     onBack: () -> Unit,
     onOpenDirectory: (String) -> Unit,
     /** [connectionName] 由本骨架带上（各协议页自己那份），播放页写播放历史要用 */
@@ -113,7 +114,7 @@ internal fun PhoneBrowserPage(
         mediaMetaViewModel = mediaMetaViewModel,
         dataSourceType = spec.dataSourceType,
         connectionName = spec.connectionName,
-        autoScrape = autoScrape,
+        scrapeMode = scrapeMode,
         entries = entries,
         snackbarHostState = snackbarHostState,
     )

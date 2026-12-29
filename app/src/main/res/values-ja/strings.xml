@@ -13,10 +13,13 @@
     <string name="cat_tools">ツールと権限</string>
     <string name="cat_about">このアプリについて</string>
 
+    <string name="setting_scraping_enabled">動画情報の取得と照合を有効にする</string>
+    <string name="setting_scraping_enabled_sub">オフにするとスキャン、NFO 読み込み、オンライン取得、手動照合を停止します。キャッシュは保持され、閲覧や再生は引き続き可能です。</string>
+    <string name="ui_label_scraping_disabled">動画情報の取得と照合はオフです。「スクレイピングとライブラリ」で再度有効にすると、保存済みのソース設定が適用されます。</string>
     <string name="setting_prioritize_nfo">ローカル NFO ファイルを優先</string>
-    <string name="setting_prioritize_nfo_sub">メディアディレクトリに同名の .nfo ファイルが存在する場合、オンラインでのスクレイピングではなく、そこから情報を優先的に抽出します</string>
+    <string name="setting_prioritize_nfo_sub">動画と同じフォルダーにある同名の .nfo ファイルを優先します。ネットワーク上のフォルダーではサーバーにアクセスし、読み込めない場合は選択した情報源を検索します。</string>
     <string name="setting_scrape_source">スクレイピング元</string>
-    <string name="setting_scrape_source_sub">選択した取得元のみを使用し、もう一方へのフォールバックは行いません。豆瓣にはエピソード単位のタイトル・あらすじ・スチルがなく、公開インターフェースのため制限されることがあります。TMDB は最も情報が豊富（各話・公開状況）ですが、api.themoviedb.org に接続できる必要があります</string>
+    <string name="setting_scrape_source_sub">自動取得では選択した情報源のみを使用します。豆瓣には各話の情報がなく、リクエストが制限される場合があります。TMDB に接続できる場合は各話の情報や公開状況も取得できます。</string>
     <string name="setting_scrape_source_douban">豆瓣（Douban）</string>
     <string name="setting_scrape_source_tmdb">TMDB</string>
     <string name="setting_scrape_timeout">取得タイムアウト</string>
@@ -258,7 +261,7 @@
     <string name="ui_label_parsing_music_filename">音楽ファイル名を解析中…</string>
     <string name="ui_label_getting_info">情報を取得中</string>
     <string name="ui_label_bulk_add_to_video_library">ビデオライブラリに一括追加</string>
-    <string name="ui_label_scraping_not_enabled">このデータソースの自動スクレイピングが無効です。動画情報の一括取得には必要です（設定 → ソース）。音楽の一括追加には影響しません。</string>
+    <string name="ui_label_scraping_not_enabled">このソースの自動取得と一括取得はオフです。「設定 → ソース」で有効にできます。音楽の登録には影響しません。</string>
     <string name="ui_label_no_video_files_in_directory">現在のディレクトリにビデオファイルはありません</string>
     <string name="ui_label_start_background_info_retrieval">バックグラウンドで情報を取得を開始します。しばらくお待ちください…</string>
     <string name="ui_label_parsing_filename">ファイル名を解析中…</string>
@@ -520,7 +523,7 @@
     <string name="pic_viewer_scale_mode">スケーリングモード</string>
     <string name="pic_viewer_reset">リセット</string>
 
-    <string name="setting_source_switch_hint">これらのスイッチは、動画をライブラリへ一括追加するときにオンラインで情報を取得するかどうかだけを決めます。オフでもファイル閲覧・音楽の一括追加・手動スクレイピングは可能です。</string>
+    <string name="setting_source_switch_hint">各ソースのスイッチは動画選択時の自動取得と一括登録に適用されます。手動照合や詳細情報の取得も停止するには「スクレイピングとライブラリ」で動画情報の取得をオフにしてください。</string>
     <string name="setting_webdav_remove_first_item">WebDAV リストの最初の項目を削除</string>
     <string name="setting_webdav_remove_first_item_sub">一部の WebDAV サービスは現在のディレクトリを最初の項目として返します。重複を避けるためにこれを有効にします</string>
     <string name="setting_file_sort">ファイル一覧の並び順</string>
@@ -584,9 +587,9 @@
     <string name="phone_setting_dynamic_color_sub">壁紙の色から配色を生成します（Android 12 以降）</string>
     <string name="phone_settings_section_scrape">スクレイピングとライブラリ</string>
     <string name="phone_setting_auto_scrape">フォルダーを開いたら自動で取得</string>
-    <string name="phone_setting_auto_scrape_sub">既定はオフです。オンにすると、動画のあるフォルダーを開いたときにポスターとあらすじを自動取得します。右上のボタンからいつでも手動取得できます。</string>
+    <string name="phone_setting_auto_scrape_sub">初期設定はオフです。オンにすると、選択したソースのフォルダーを開いたときに動画情報を自動取得します。</string>
     <string name="phone_setting_scrape_sources">取得元</string>
-    <string name="phone_setting_scrape_sources_sub">オフにした取得元は自動取得の対象外になります（手動取得は可能）</string>
+    <string name="phone_setting_scrape_sources_sub">各スイッチはフォルダーを開いたときの自動取得にのみ適用されます。手動取得や照合も停止するには上の動画情報の取得をオフにしてください。</string>
     <string name="phone_setting_version">バージョン</string>
     <string name="phone_settings_section_more">その他の設定</string>
     <string name="phone_settings_cat_interface">画面とホーム</string>

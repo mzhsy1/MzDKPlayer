@@ -29,7 +29,7 @@ internal class MediaScraper(
     private val tmdb: TmdbRepository,
     private val douban: DoubanScraper = DoubanScraper(),
     private val readNfo: suspend (ScrapeTarget) -> MediaCacheEntity? = { file ->
-        NfoReader.getNfoStream(AppContext.require, file.videoUri, file.dataSourceType)?.use {
+        NfoReader.readNfo(AppContext.require, file.videoUri, file.dataSourceType) {
             NfoTool.parseNfo(it, file.videoUri, file.dataSourceType, file.fileName, file.connectionName)
         }
     },
@@ -40,6 +40,7 @@ internal class MediaScraper(
         source: String,
         year: String = "",
     ): Resource<List<MediaItem>> {
+        currentCoroutineContext().ensureActive()
         val keyword = query.trim()
         if (keyword.isEmpty()) return Resource.Success(emptyList())
         val results = when {
@@ -58,6 +59,7 @@ internal class MediaScraper(
 
     /** 仅在没有匹配时按文件名搜索，先读同名 NFO，再查唯一选中的在线源。 */
     suspend fun identify(file: ScrapeTarget, source: String, prioritizeNfo: Boolean): MediaCacheEntity? {
+        currentCoroutineContext().ensureActive()
         if (prioritizeNfo) {
             try {
                 readNfo(file)?.let { return it }
@@ -91,6 +93,7 @@ internal class MediaScraper(
         season: Int,
         episode: Int,
     ): MediaCacheEntity? {
+        currentCoroutineContext().ensureActive()
         if (selected.id <= 0) return null
         return when (selected.source) {
             MediaCacheEntity.SOURCE_DOUBAN -> {
@@ -104,6 +107,7 @@ internal class MediaScraper(
 
     /** 只补缺失的字段。分集与整剧可独立失败，焦点切走时两条请求跟随父任务一起取消。 */
     suspend fun complete(media: MediaCacheEntity): MediaCacheEntity {
+        currentCoroutineContext().ensureActive()
         if (media.source != MediaCacheEntity.SOURCE_TMDB || media.tmdbId <= 0) return media
         if (media.mediaType == "movie") {
             if (media.isDetailsLoaded) return media

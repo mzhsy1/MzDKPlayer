@@ -41,7 +41,6 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
@@ -53,6 +52,7 @@ import androidx.tv.material3.Icon
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.tool.logic.ScrapeSourcePolicy
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.common.formatSearchSource
 import org.mz.mzdkplayer.ui.theme.myListItemCoverColor
 import org.mz.mzdkplayer.ui.theme.mySideFilterChipColor
@@ -290,7 +290,7 @@ fun EditTMDBInfoScreen(
                                     colors = myListItemCoverColor(),
                                     scale = ListItemDefaults.scale(focusedScale = 1.02f),
                                     leadingContent = {
-                                        AsyncImage(
+                                        MediaArtwork(
                                             model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(item.posterPath, "w200"),
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,

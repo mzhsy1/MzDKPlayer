@@ -22,7 +22,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,14 +50,18 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.data.repository.Resource
 import org.mz.mzdkplayer.tool.Tools
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.tool.Tools.formatFileSize
 import org.mz.mzdkplayer.ui.common.RemoteMedia
 import org.mz.mzdkplayer.ui.common.rememberRemoteMediaImageLoader
 import org.mz.mzdkplayer.viewmodel.MovieViewModel
+import org.mz.mzdkplayer.viewmodel.SettingsUiState
 
 @Composable
 fun FileSize(isDirectory: Boolean = true,fileSize: Long = 1L){
@@ -134,7 +141,7 @@ fun MediaTitle(title: String?){
 @Composable
 fun MediaReleaseDate(releaseDate: String?){
     Text(
-        text = releaseDate?.substring(0, 4) ?: "N/A",
+        text = releaseDate?.takeIf { it.length >= 4 }?.take(4) ?: "N/A",
         color = Color(0xFF9A96A6),
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
@@ -177,8 +184,7 @@ fun CirCleIconButton(
     icon: Painter,
     tooltip: String = "",
     contentDescription: String? = null,
-    onClick: () -> Unit = {},
-    enable: Boolean = true
+    onClick: () -> Unit = {}
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -237,6 +243,54 @@ fun CirCleIconButton(
     }
 }
 
+/** 先检查总开关和数据源，再允许列出子目录。关闭总开关时，目录遍历和入库都要停止。 */
+@Composable
+internal fun VideoScanButton(
+    movieViewModel: MovieViewModel,
+    settings: SettingsUiState,
+    sourceEnabled: Boolean,
+    dataSourceType: String,
+    connectionName: String,
+    collectVideos: suspend (depth: Int) -> List<Pair<String, String>>,
+) {
+    if (!settings.scrapingEnabled) return
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var preparing by remember { mutableStateOf(false) }
+    val progress by movieViewModel.scan.collectAsState()
+    val label = when {
+        preparing -> stringResource(R.string.ui_label_preparing_video_scan)
+        progress.scanning -> "${stringResource(R.string.ui_label_getting_info)} ${progress.completed}/${progress.total}"
+        else -> stringResource(R.string.ui_label_bulk_add_to_video_library)
+    }
+    CirCleIconButton(
+        icon = painterResource(R.drawable.videoadd24dp),
+        tooltip = label,
+        contentDescription = label,
+        onClick = {
+            if (!sourceEnabled) {
+                MzToastManager.show(context.getString(R.string.ui_label_scraping_not_enabled))
+            } else if (!preparing && !progress.scanning) {
+                movieViewModel.launchVideoScan(scope) {
+                    preparing = true
+                    try {
+                        val videos = collectVideos(settings.recursiveScanLevel)
+                        ensureActive()
+                        if (videos.isEmpty()) {
+                            MzToastManager.show(context.getString(R.string.ui_label_no_video_files_in_directory))
+                        } else if (movieViewModel.batchScrapeVideoInfo(videos, dataSourceType, connectionName)) {
+                            MzToastManager.show(context.getString(R.string.ui_label_start_background_info_retrieval))
+                        }
+                    } finally {
+                        preparing = false
+                    }
+                }
+            }
+        },
+    )
+}
+
 internal data class BrowserFileFocus(val name: String, val uri: String, val isDirectory: Boolean)
 
 @Composable
@@ -287,7 +341,7 @@ internal fun MediaPreviewSection(
         ) {
             when {
                 imageUri != null -> ImagePreview(imageUri, name, dataSourceType)
-                movie?.posterPath != null -> AsyncImage(
+                movie?.posterPath != null -> MediaArtwork(
                     model = Tools.formatImageUrl(movie.posterPath, "w500"),
                     contentDescription = movie.title,
                     contentScale = ContentScale.Fit,

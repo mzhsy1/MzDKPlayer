@@ -20,7 +20,7 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 
 @Composable
 fun MediaCard(
@@ -63,7 +63,7 @@ fun MediaCard(
                     .weight(1f) // 图片占据剩余高度
             ) {
                 if (!posterPath.isNullOrEmpty()) {
-                    AsyncImage(
+                    MediaArtwork(
                         model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(posterPath, "w500"),
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),

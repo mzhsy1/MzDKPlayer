@@ -18,7 +18,6 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,7 +121,6 @@ private fun PhoneRoot(
 ) {
     val navController = rememberNavController()
     val viewModels = rememberPhoneViewModels()
-    val settingsState by viewModels.settings.uiState.collectAsState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -150,7 +148,6 @@ private fun PhoneRoot(
         PhoneNavGraph(
             navController = navController,
             viewModels = viewModels,
-            settingsState = settingsState,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             dynamicColor = dynamicColor,

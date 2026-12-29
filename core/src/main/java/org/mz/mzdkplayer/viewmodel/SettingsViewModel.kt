@@ -3,6 +3,7 @@ package org.mz.mzdkplayer.viewmodel
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +59,7 @@ data class SettingsUiState(
     val dpadSeekShowControls: Boolean = SeekFeedbackPolicy.DEFAULT_SHOW_CONTROLS,
     val videoFinishAction: Int = 2, // 新增：播放完成动作 (0: 循环播放, 1: 播放暂停, 2: 播放下一个)
     // 刮削
+    val scrapingEnabled: Boolean = true,
     val smb: Boolean = true,
     val webdav: Boolean = true,
     val ftp: Boolean = false,
@@ -112,6 +114,11 @@ class SettingsViewModel : ViewModel() {
 
     init {
         refreshState()
+        viewModelScope.launch {
+            repo.scrapingEnabledFlow.collect { enabled ->
+                _uiState.update { it.copy(scrapingEnabled = enabled) }
+            }
+        }
     }
 
     private fun refreshState() {
@@ -146,6 +153,7 @@ class SettingsViewModel : ViewModel() {
                 seekAccelerationLevel = repo.seekAccelerationLevel,
                 dpadSeekShowControls = repo.dpadSeekShowControls,
                 videoFinishAction = repo.videoFinishAction,
+                scrapingEnabled = repo.scrapingEnabled,
                 smb = repo.enableSmb,
                 webdav = repo.enableWebDav,
                 ftp = repo.enableFtp,
@@ -219,7 +227,12 @@ class SettingsViewModel : ViewModel() {
         LanguageManager.setLanguage(context, lang)
         refreshState()
     }
-    // 刮削开关
+
+    fun toggleScrapingEnabled(enabled: Boolean) {
+        repo.scrapingEnabled = enabled
+        refreshState()
+    }
+
     fun toggleSource(source: String, v: Boolean) {
         when(source) {
             "SMB" -> repo.enableSmb = v
@@ -333,7 +346,8 @@ class SettingsViewModel : ViewModel() {
     val tmdbTestResult = _tmdbTestResult.asStateFlow()
 
     fun testTmdbConnection(url: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        val session = repo.scrapeSession ?: return
+        session.launchIn(viewModelScope, Dispatchers.IO) {
             _tmdbTestResult.value = Resource.Loading
             try {
                 // 使用临时 Retrofit 实例进行测试
@@ -355,6 +369,9 @@ class SettingsViewModel : ViewModel() {
                 } else {
                     _tmdbTestResult.value = Resource.Error("HTTP ${response.code()}")
                 }
+            } catch (e: CancellationException) {
+                _tmdbTestResult.value = null
+                throw e
             } catch (e: Exception) {
                 _tmdbTestResult.value = Resource.Error(e.message ?: "Unknown Error")
             }

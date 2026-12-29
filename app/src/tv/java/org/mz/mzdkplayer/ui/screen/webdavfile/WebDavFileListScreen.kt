@@ -50,6 +50,7 @@ import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.screen.common.CirCleIconButton
+import org.mz.mzdkplayer.ui.screen.common.VideoScanButton
 import org.mz.mzdkplayer.ui.screen.common.FileEmptyScreen
 import org.mz.mzdkplayer.ui.screen.common.FileIcon
 import org.mz.mzdkplayer.ui.screen.common.FileName
@@ -388,7 +389,7 @@ fun WebDavFileListScreen(
                             MediaPreviewSection(
                                 focus = focusedFile,
                                 movieViewModel = movieViewModel,
-                                autoScrape = settingsState.webdav,
+                                autoScrape = settingsState.scrapingEnabled && settingsState.webdav,
                                 dataSourceType = "WEBDAV",
                                 connectionName = webDavConnection.name ?: "未知连接",
                                 modifier = Modifier.weight(1f),
@@ -424,62 +425,29 @@ fun WebDavFileListScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                                 ) {
                                     // 按钮行
-                                    // --- 视频扫描按钮 ---
-                                    CirCleIconButton(
-                                        icon = painterResource(R.drawable.videoadd24dp),
-                                        // 动态显示 tooltip 内容
-                                        tooltip = if (isScanning && totalScanCount > 0)
-                                            "${stringResource(R.string.ui_label_getting_info)} $currentScanIndex/$totalScanCount"
-                                        else stringResource(R.string.ui_label_bulk_add_to_video_library),
-                                        onClick = {
-                                            if (!settingsState.webdav) {
-                                                MzToastManager.show(
-                                                    context.getString(R.string.ui_label_scraping_not_enabled)
-                                                )
-                                            } else {
-                                                // 1. 获取要扫描的视频文件列表
-                                                coroutineScope.launch {
-                                                    val scanList = if (settingsState.recursiveScanLevel > 0) {
-                                                        viewModel.scanVideosRecursive(
-                                                            fullPath = path ?: "",
-                                                            maxDepth = settingsState.recursiveScanLevel,
-                                                            username = webDavConnection.username,
-                                                            password = webDavConnection.password
-                                                        )
-                                                    } else {
-                                                        // 非递归，只取当前层级
-                                                        fileList.filter { file ->
-                                                            !file.isDirectory &&
-                                                                    Tools.containsVideoFormat(
-                                                                        Tools.extractFileExtension(
-                                                                            file.name
-                                                                        )
-                                                                    )
-                                                        }.map { file ->
-                                                            file.name to playbackUri(file.name)
-                                                        }
-                                                    }
-
-                                                    if (scanList.isEmpty()) {
-                                                        MzToastManager.show(
-                                                            context.getString(R.string.ui_label_no_video_files_in_directory)
-                                                        )
-                                                    } else {
-                                                        // 3. 调用 ViewModel 开始后台任务
-                                                        MzToastManager.show(
-                                                            context.getString(R.string.ui_label_start_background_info_retrieval)
-                                                        )
-                                                        movieViewModel.batchScrapeVideoInfo(
-                                                            videoList = scanList,
-                                                            dataSourceType = "WEBDAV",
-                                                            connectionName = webDavConnection.name
-                                                                ?: "未知连接名"
-                                                        )
-                                                    }
-                                                }
+                                    VideoScanButton(
+                                        movieViewModel = movieViewModel,
+                                        settings = settingsState,
+                                        sourceEnabled = settingsState.webdav,
+                                        dataSourceType = "WEBDAV",
+                                        connectionName = webDavConnection.name ?: "未知连接名",
+                                    ) { depth ->
+                                        if (depth > 0) {
+                                            viewModel.scanVideosRecursive(
+                                                fullPath = path ?: "",
+                                                maxDepth = depth,
+                                                username = webDavConnection.username,
+                                                password = webDavConnection.password
+                                            )
+                                        } else {
+                                            // 非递归，只取当前层级
+                                            fileList.filter { file ->
+                                                !file.isDirectory && Tools.containsVideoFormat(Tools.extractFileExtension(file.name))
+                                            }.map { file ->
+                                                file.name to playbackUri(file.name)
                                             }
                                         }
-                                    )
+                                    }
                                     // --- 音乐扫描按钮 ---
                                     CirCleIconButton(
                                         icon = painterResource(R.drawable.musicnoteadd_24dp),

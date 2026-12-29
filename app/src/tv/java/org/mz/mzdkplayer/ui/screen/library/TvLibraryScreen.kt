@@ -29,7 +29,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,11 +42,9 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
+import org.mz.mzdkplayer.ui.common.MediaArtwork
 import org.mz.mzdkplayer.ui.screen.common.MyFileDialog
 import org.mz.mzdkplayer.ui.screen.common.TvDialog
 import org.mz.mzdkplayer.viewmodel.MediaLibraryViewModel
@@ -86,6 +83,7 @@ fun TvLibraryScreen(
         EpisodeSelectionDialog(
             title = series.title,
             episodes = episodes.takeIf { list -> list.any { it.videoUri == series.videoUri } }.orEmpty(),
+            scrapingEnabled = settingsState.scrapingEnabled,
             navController = navController,
             onDismiss = {
                 selectedSeries = null
@@ -116,12 +114,13 @@ fun TvLibraryScreen(
 fun EpisodeSelectionDialog(
     title: String,
     episodes: List<MediaCacheEntity>,
+    scrapingEnabled: Boolean,
     onDismiss: () -> Unit,
     onEpisodeClick: (MediaCacheEntity) -> Unit,
     navController: NavController
 ) {
     // 状态：当前选中的、准备编辑的单集
-    var selectedEpisodeForEdit by remember { mutableStateOf<MediaCacheEntity?>(null) }
+    var selectedEpisodeForEdit by remember(scrapingEnabled) { mutableStateOf<MediaCacheEntity?>(null) }
     // usePlatformDefaultWidth = false：解除平台对 Dialog 宽度的限制，才能按屏幕比例铺开
     TvDialog(
         onDismissRequest = onDismiss,
@@ -142,11 +141,9 @@ fun EpisodeSelectionDialog(
                         .aspectRatio(2f / 3f)
                         .background(Color(0xFF252830), RoundedCornerShape(14.dp))
                 ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(org.mz.mzdkplayer.tool.Tools.formatImageUrl(poster, "w500"))
-                            .crossfade(true)
-                            .build(),
+                    MediaArtwork(
+                        model = org.mz.mzdkplayer.tool.Tools.formatImageUrl(poster, "w500"),
+                        crossfade = true,
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -164,12 +161,14 @@ fun EpisodeSelectionDialog(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.ui_label_tip_long_press_edit_tmdb_info),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LocalContentColor.current.copy(alpha = 0.75f)
-                )
+                if (scrapingEnabled) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.ui_label_tip_long_press_edit_tmdb_info),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalContentColor.current.copy(alpha = 0.75f)
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (episodes.isEmpty()) {
@@ -191,7 +190,9 @@ fun EpisodeSelectionDialog(
                             ListItem(
                                 selected = false,
                                 onClick = { onEpisodeClick(episode) },
-                                onLongClick = { selectedEpisodeForEdit = episode },
+                                onLongClick = if (scrapingEnabled) {
+                                    { selectedEpisodeForEdit = episode }
+                                } else null,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = myListItemCoverColor(),
                                 // headlineContent: 显示季集序号

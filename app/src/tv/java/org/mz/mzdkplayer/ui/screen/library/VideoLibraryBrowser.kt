@@ -41,7 +41,7 @@ internal fun VideoLibraryBrowser(
         contentModifier = contentModifier,
         homeNavController = homeNavController,
         loading = videos.loadState.refresh is LoadState.Loading,
-        preview = { VideoPreview(it, tab) }
+        preview = { VideoPreview(it, tab, showLongClickTip = onLongClick != null) }
     ) { rowIndex, modifier ->
         val item = videos[rowIndex] ?: return@LibraryBrowser
         LibraryListItem(
@@ -57,7 +57,7 @@ internal fun VideoLibraryBrowser(
 }
 
 @Composable
-private fun VideoPreview(video: MediaCacheEntity, tab: MediaLibraryTab) {
+private fun VideoPreview(video: MediaCacheEntity, tab: MediaLibraryTab, showLongClickTip: Boolean) {
     val color = TvListItemPalette.content
     Text(
         text = video.title.ifBlank { video.fileName },
@@ -93,7 +93,7 @@ private fun VideoPreview(video: MediaCacheEntity, tab: MediaLibraryTab) {
             modifier = Modifier.padding(top = 12.dp)
         )
     }
-    if (tab == MediaLibraryTab.MOVIE) {
+    if (showLongClickTip) {
         Text(
             text = stringResource(R.string.ui_label_remote_control_tip),
             style = MaterialTheme.typography.labelMedium,

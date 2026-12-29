@@ -29,7 +29,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +50,6 @@ import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.mz.mzdkplayer.MzDkPlayerApplication
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.repository.AudioPlaylistRepository
@@ -67,6 +65,7 @@ import org.mz.mzdkplayer.ui.common.VideoBigIcon
 import org.mz.mzdkplayer.tool.Tools.toBase64
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.screen.common.CirCleIconButton
+import org.mz.mzdkplayer.ui.screen.common.VideoScanButton
 
 import org.mz.mzdkplayer.ui.screen.common.FileEmptyScreen
 import org.mz.mzdkplayer.ui.screen.common.FileIcon
@@ -125,7 +124,6 @@ fun SMBFileListScreen(
         RepositoryProvider.createAudioViewModel() // 不需要 context 了
     }
     val isAudioScanning by audioViewModel.isScanning.collectAsState()
-    val coroutineScope = rememberCoroutineScope()
     val searchField = rememberTextFieldState()
     val seaText = searchField.text.toString()
     var showISODialog by remember { mutableStateOf(false) }
@@ -415,7 +413,7 @@ fun SMBFileListScreen(
                             MediaPreviewSection(
                                 focus = focusedFile,
                                 movieViewModel = movieViewModel,
-                                autoScrape = settingsState.smb,
+                                autoScrape = settingsState.scrapingEnabled && settingsState.smb,
                                 dataSourceType = "SMB",
                                 connectionName = connectionName,
                                 modifier = Modifier.weight(1f),
@@ -454,56 +452,24 @@ fun SMBFileListScreen(
                                 )
                                 {
                                         // 按钮行
-                                        // --- 视频扫描按钮 ---
-                                        CirCleIconButton(
-                                            icon = painterResource(R.drawable.videoadd24dp),
-                                            // 动态显示 tooltip 内容
-                                            tooltip = if (isScanning && totalScanCount > 0)
-                                                "${stringResource(R.string.ui_label_getting_info)} $currentScanIndex/$totalScanCount"
-                                            else stringResource(R.string.ui_label_bulk_add_to_video_library),
-                                            onClick = {
-                                                if (!settingsState.smb) {
-                                                    MzToastManager.show(
-                                                        context.getString(R.string.ui_label_scraping_not_enabled)
-                                                    )
-                                                } else {
-                                                    // 1. 获取要扫描的视频文件列表
-                                                    coroutineScope.launch {
-                                                        val scanList = if (settingsState.recursiveScanLevel > 0) {
-                                                            viewModel.scanVideosRecursive(smbConfig, settingsState.recursiveScanLevel)
-                                                        } else {
-                                                            // 非递归，只取当前层级
-                                                            files.filter { file ->
-                                                                !file.isDirectory &&
-                                                                        Tools.containsVideoFormat(
-                                                                            Tools.extractFileExtension(
-                                                                                file.name
-                                                                            )
-                                                                        )
-                                                            }.map { file ->
-                                                                file.name to file.playbackUri()
-                                                            }
-                                                        }
-
-                                                        if (scanList.isEmpty()) {
-                                                            MzToastManager.show(
-                                                                context.getString(R.string.ui_label_no_video_files_in_directory)
-                                                            )
-                                                        } else {
-                                                            // 3. 调用 ViewModel 开始后台任务
-                                                            MzToastManager.show(
-                                                                context.getString(R.string.ui_label_start_background_info_retrieval)
-                                                            )
-                                                            movieViewModel.batchScrapeVideoInfo(
-                                                                videoList = scanList,
-                                                                dataSourceType = "SMB",
-                                                                connectionName = connectionName
-                                                            )
-                                                        }
-                                                    }
+                                        VideoScanButton(
+                                            movieViewModel = movieViewModel,
+                                            settings = settingsState,
+                                            sourceEnabled = settingsState.smb,
+                                            dataSourceType = "SMB",
+                                            connectionName = connectionName,
+                                        ) { depth ->
+                                            if (depth > 0) {
+                                                viewModel.scanVideosRecursive(smbConfig, depth)
+                                            } else {
+                                                // 非递归，只取当前层级
+                                                files.filter { file ->
+                                                    !file.isDirectory && Tools.containsVideoFormat(Tools.extractFileExtension(file.name))
+                                                }.map { file ->
+                                                    file.name to file.playbackUri()
                                                 }
                                             }
-                                        )
+                                        }
                                         // --- 音乐扫描按钮 ---
                                         CirCleIconButton(
                                             icon = painterResource(R.drawable.musicnoteadd_24dp),

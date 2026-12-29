@@ -301,6 +301,8 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 
 ### Example 4: Scraping (TMDB / domestic source) and local NFO
 
+- To stop all video scraping on TV or phone, turn off `Settings → Scraping & Library → Enable video scraping and matching` (on by default). This cancels scans and stops automatic and manual matching, NFO reads, online detail lookups and poster downloads. The app keeps your cache and source preferences. Browsing remote folders and playing remote files still contact the server.
+- With scraping enabled, TV source switches control automatic lookups when you highlight a video and bulk imports. On phones they control automatic scraping when opening folders, which also requires enabling that option. Turning off one source still allows manual matching.
 - Movie / TV information comes from two sources: **TMDB** and the **domestic scraping source**. Switch between them under `Settings -> Scraping & Library -> Scraping Source` (the domestic source is the default). **Only the selected source is used — there is no fallback to the other one** — the two report different things (the domestic source has no per-episode data and no release status), so mixing them makes the same folder look inconsistent in the library; and with a direct connection TMDB is unreachable anyway, so a fallback would only add a timeout per file.
 - **The domestic source needs no API key** (public endpoints); **TMDB needs working network access and an API key**.
 - **The domestic source has no per-episode data**: with it a series only gets series-level information (episode titles, overviews and stills are empty, and the "current episode" card is hidden on the details page). Switch the source to TMDB if you care more about episode metadata — TMDB's fields are a **superset** of the domestic source's (episode titles / overviews / stills, season and episode counts, real release status), at the cost of requiring access to `api.themoviedb.org`; conversely the domestic source covers obscure Chinese shows, variety and documentaries better.
@@ -308,7 +310,7 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 - The two sources do not share one ID space, so scraped records carry their source: the library groups by source and domestic entries never mix with TMDB entries.
 - **The manual match screen (TV "Correct matching info" / phone "Re-match") can search both sources**: it has a "Search Source" switch (TMDB / domestic source, defaulting to the configured scraping source), and the entry you pick is stored under its own source, so a domestic entry never lands on a TMDB movie that happens to share a numeric ID.
 - TMDB has a single language setting (**TMDB Language**): search and details share the same value, and an empty value follows the system language.
-- If a same-named `.nfo` file exists in the media directory, enable `Settings -> Scraping & Library -> Prefer local NFO files` to read it offline instead.
+- Enable `Prioritize Local NFO Files` to try the matching `.nfo` file next to the video first. This accesses the server for remote folders. If the file cannot be read, the app queries the selected online source.
 - Scraping results are cached in the local database. The player title prefers the scraped name (episodes automatically get `SxxExx` and the year) and falls back to the file name when no scraped record exists.
 - Adjust the recursion depth for batch scanning under `Settings -> Scraping & Library -> Batch scan subfolder depth`.
 

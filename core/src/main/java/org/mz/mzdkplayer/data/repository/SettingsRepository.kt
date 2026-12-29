@@ -8,6 +8,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.mz.mzdkplayer.data.scrape.ScrapeSession
 import org.mz.mzdkplayer.tool.logic.FileSortLogic
 import org.mz.mzdkplayer.tool.logic.ScrapeSourcePolicy
 import org.mz.mzdkplayer.tool.logic.ScrapeTimeoutPolicy
@@ -22,6 +25,29 @@ object SettingsRepository {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        updateScraping(prefs.getBoolean(KEY_SCRAPING_ENABLED, true))
+    }
+
+    @Volatile
+    internal var scrapeSession: ScrapeSession? = null
+        private set
+    private val _scrapingEnabled = MutableStateFlow(false)
+    val scrapingEnabledFlow = _scrapingEnabled.asStateFlow()
+
+    var scrapingEnabled: Boolean
+        get() = scrapeSession != null
+        set(value) {
+            prefs.edit { putBoolean(KEY_SCRAPING_ENABLED, value) }
+            updateScraping(value)
+        }
+
+    @Synchronized
+    private fun updateScraping(enabled: Boolean) {
+        if (enabled == scrapingEnabled) return
+        val previous = scrapeSession
+        scrapeSession = if (enabled) ScrapeSession() else null
+        previous?.stop()
+        _scrapingEnabled.value = enabled
     }
 
     // --- 常规设置Keys ---
@@ -91,6 +117,7 @@ object SettingsRepository {
     private const val KEY_VIDEO_FINISH_ACTION = "video_finish_action"
 
     // --- 刮削设置 Keys ---
+    private const val KEY_SCRAPING_ENABLED = "scraping_enabled"
     private const val KEY_SOURCE_SMB = "source_smb"
     private const val KEY_SOURCE_WEBDAV = "source_webdav"
     private const val KEY_SOURCE_FTP = "source_ftp"
@@ -155,13 +182,7 @@ object SettingsRepository {
     /** 是否使用系统动态取色（Material You，仅 Android 12+ 生效） */
     private const val KEY_PHONE_DYNAMIC_COLOR = "phone_dynamic_color"
 
-    /**
-     * 手机端：打开目录时是否自动刮削。
-     *
-     * 与电视端的「刮削源」开关**分工不同**：那六个开关决定「这个来源参不参与刮削」，
-     * 这个开关决定「进目录要不要自动开始」。电视端没有「进目录自动刮」这个概念
-     * （它是手动点「扫描」），所以这个开关是手机端独有的，默认**关**。
-     */
+    /** 手机进入目录时的自动刮削偏好（默认关闭）。总开关和对应来源也须开启。 */
     private const val KEY_PHONE_AUTO_SCRAPE = "phone_auto_scrape"
 
     // --- 手机端（Phone）播放页与首页 Keys（第八阶段）---
