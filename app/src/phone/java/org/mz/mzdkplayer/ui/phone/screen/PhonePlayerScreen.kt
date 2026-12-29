@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -559,7 +560,7 @@ fun PhonePlayerScreen(
                     cueGroup = cueGroup,
                     subtitleFontSize = settingsState.subFontSize,
                     subtitleStyle = customSubtitleStyle,
-                    subBottomPadding = settingsState.subBottomPadding,
+                    subBottomPadding = settingsState.subtitleOverlayPaddingDp(useVlc, LocalDensity.current.density),
                     subBgColor = settingsState.subBgColor,
                     forcePgsCenter = settingsState.forcePgsCenter,
                     showCustomSubtitle = videoPlayerViewModel.isCusSubtitleViewVis,

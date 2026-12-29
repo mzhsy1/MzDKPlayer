@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -629,7 +630,7 @@ fun VideoPlayerScreen(
             .fillMaxWidth()
     ) {
 
-        // AndroidView 包裹 PlayerView
+        val subtitlePaddingDp = settingsState.subtitleOverlayPaddingDp(useVlc, LocalDensity.current.density)
         VideoPlayerViewLayer(
             player = player,
             isCusSubtitleViewVis = videoPlayerViewModel.isCusSubtitleViewVis,
@@ -639,9 +640,9 @@ fun VideoPlayerScreen(
             customSubtitleStyle = customSubtitleStyle,
             // 只在控制栏展开时把文字字幕抬到进度条上方，保留用户设置的更大边距。
             subBottomPadding = if (videoPlayerState.controlsVisible) {
-                settingsState.subBottomPadding.coerceAtLeast(136f)
+                subtitlePaddingDp.coerceAtLeast(136f)
             } else {
-                settingsState.subBottomPadding
+                subtitlePaddingDp
             },
             subBgColor = settingsState.subBgColor,
             forcePgsCenter = settingsState.forcePgsCenter,

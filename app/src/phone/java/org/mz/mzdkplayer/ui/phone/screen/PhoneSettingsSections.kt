@@ -28,6 +28,7 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.player.core.MzAspectRatio
 import org.mz.mzdkplayer.tool.logic.PhoneSettingsLogic
 import org.mz.mzdkplayer.tool.logic.SubtitleOffsetLogic
+import org.mz.mzdkplayer.tool.logic.VlcSubtitlePosition
 import org.mz.mzdkplayer.ui.common.VIDEO_FINISH_ACTION_COUNT
 import org.mz.mzdkplayer.ui.common.aspectRatioFromName
 import org.mz.mzdkplayer.ui.common.formatAspectRatio
@@ -357,6 +358,17 @@ internal fun PhoneSubtitleSettingsPage(
         }
         SettingsCard {
             if (showVlcSettings) {
+                SettingsNumberRow(
+                    title = stringResource(R.string.setting_vlc_sub_position),
+                    subtitle = stringResource(R.string.setting_vlc_sub_position_sub),
+                    value = state.vlcSubtitleMarginPx,
+                    onValueChange = settingsViewModel::setVlcSubtitleMarginPx,
+                    step = VlcSubtitlePosition.STEP_PX,
+                    minValue = -VlcSubtitlePosition.MAX_PX,
+                    maxValue = VlcSubtitlePosition.MAX_PX,
+                    valueText = VlcSubtitlePosition.format(state.vlcSubtitleMarginPx),
+                )
+                SettingsDivider()
                 SettingsNumberRow(
                     title = stringResource(R.string.setting_ass_scale),
                     subtitle = stringResource(R.string.setting_ass_scale_sub),

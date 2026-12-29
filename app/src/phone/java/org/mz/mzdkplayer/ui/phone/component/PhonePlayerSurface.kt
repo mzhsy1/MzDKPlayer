@@ -34,7 +34,7 @@ import org.mz.mzdkplayer.player.core.IMzPlayer
  * 与电视端 `VideoPlayerViewLayer` 的分工一致，差别只在手机端不做「取视频容器尺寸兜底 PGS 定位」
  * 之外的事（电视端那套 `IntSize` 计算两边共用同一份 `SubtitleView`）。
  *
- * 自定义字幕只对 Exo 生效：VLC 自己有字幕渲染，再叠一层会出现两份字幕。
+ * 使用 VLC 时，仅 M2TS 的外挂文本走自定义字幕层，其他字幕由 VLC 渲染。
  */
 @OptIn(UnstableApi::class)
 @Composable

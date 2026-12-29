@@ -97,6 +97,8 @@
     <string name="setting_auto_load_subtitle_sub">Scan the video directory and load same-name subtitles automatically</string>
     <string name="setting_sub_font">Custom Font</string>
     <string name="setting_sub_font_sub">Choose a local font file for SRT and other plain-text subtitles</string>
+    <string name="setting_vlc_sub_position">Vertical subtitle offset</string>
+    <string name="setting_vlc_sub_position_sub">Move all subtitles, including ASS, up (+) or down (−). Set to 0 for the original position. Applies the next time you open a video.</string>
     <string name="setting_ass_scale">ASS subtitle scale</string>
     <string name="setting_ass_scale_sub">Scale ASS/SSA subtitles up or down (100% = size set by the subtitle file). VLC engine only</string>
     <string name="setting_ignore_ass_font">Ignore fonts set by ASS subtitles</string>

@@ -39,6 +39,7 @@ data class SettingsUiState(
     val subtitleDelayMs: Int = 0,
     /** ASS/SSA 字幕整体缩放百分比（100 = 脚本原尺寸） */
     val subAssScale: Int = 100,
+    val vlcSubtitleMarginPx: Int = 0,
     /** 忽略 ASS/SSA 字幕脚本里指定的字体，强制用 subFontPath */
     val ignoreAssFont: Boolean = false,
     /** 是否按文件记住播放偏好（音轨/字幕轨/倍速/画面比例） */
@@ -94,7 +95,15 @@ data class SettingsUiState(
     val phoneHomeRecentlyAdded: Boolean = true,
     /** 手机端首页：是否显示「最近访问」 */
     val phoneHomeRecentlyVisited: Boolean = true
-)
+) {
+    // M2TS 的外挂文本由应用绘制，收不到 VLC 的 sub-margin。沿用原间距作为零点。
+    fun subtitleOverlayPaddingDp(useVlc: Boolean, density: Float): Float {
+        if (!useVlc || vlcSubtitleMarginPx == 0) return subBottomPadding
+        // 下移最多到屏幕底边。如果原间距已为负，不能让下移反而把字幕抬高。
+        val minPadding = minOf(0f, subBottomPadding)
+        return (subBottomPadding + vlcSubtitleMarginPx / density).coerceAtLeast(minPadding)
+    }
+}
 
 class SettingsViewModel : ViewModel() {
     private val repo = SettingsRepository // 假设已在 App 启动时 init
@@ -124,6 +133,7 @@ class SettingsViewModel : ViewModel() {
                 autoLoadSubtitle = repo.autoLoadSubtitle,
                 subtitleDelayMs = repo.subtitleDelayMs,
                 subAssScale = repo.subtitleAssScale,
+                vlcSubtitleMarginPx = repo.vlcSubtitleMarginPx,
                 ignoreAssFont = repo.ignoreAssFont,
                 rememberPlaybackPreference = repo.rememberPlaybackPreference,
                 lockVideoRatio = repo.lockVideoRatio,
@@ -185,6 +195,7 @@ class SettingsViewModel : ViewModel() {
     }
     /** ASS/SSA 字幕缩放（%），存储层会夹到 50~300 */
     fun setSubAssScale(v: Int) { repo.subtitleAssScale = v; refreshState() }
+    fun setVlcSubtitleMarginPx(v: Int) { repo.vlcSubtitleMarginPx = v; refreshState() }
     fun toggleIgnoreAssFont(v: Boolean) { repo.ignoreAssFont = v; refreshState() }
     fun toggleRememberPlaybackPreference(v: Boolean) {
         repo.rememberPlaybackPreference = v

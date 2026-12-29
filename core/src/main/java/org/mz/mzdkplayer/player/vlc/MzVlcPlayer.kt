@@ -196,6 +196,10 @@ class MzVlcPlayer(
         // 视频输出侧的 FreeType 使用共用字号，媒体输入侧的 libass 另设缩放。
         add("--freetype-rel-fontsize=${SubtitleTextSize.VLC_HEIGHT_DIVISOR}")
         add("--sub-text-scale=${SubtitleTextSize.vlcScalePercent(subtitleSettings.subFontSize)}")
+        // sub-margin 由视频输出在合成字幕时应用，包含 libass 已定位的字幕区域。
+        if (subtitleSettings.vlcSubtitleMarginPx != 0) {
+            add("--sub-margin=${subtitleSettings.vlcSubtitleMarginPx}")
+        }
         // VLC 的 FreeType 分别接收 RGB 与 0–255 的不透明度，设置页保存的是 ARGB。
         add("--freetype-color=${subtitleSettings.subColor and 0xFFFFFFL}")
         add("--freetype-opacity=${(subtitleSettings.subColor ushr 24) and 0xFFL}")

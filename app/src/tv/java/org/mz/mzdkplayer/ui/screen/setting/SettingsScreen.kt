@@ -60,6 +60,7 @@ import org.mz.mzdkplayer.data.repository.SettingsRepository
 import org.mz.mzdkplayer.player.core.MzAspectRatio
 import org.mz.mzdkplayer.tool.logic.DpadActionPolicy
 import org.mz.mzdkplayer.tool.logic.SubtitleOffsetLogic
+import org.mz.mzdkplayer.tool.logic.VlcSubtitlePosition
 import org.mz.mzdkplayer.di.viewModelWithFactory
 import org.mz.mzdkplayer.ui.common.VIDEO_FINISH_ACTION_COUNT
 import org.mz.mzdkplayer.ui.common.aspectRatioFromName
@@ -593,6 +594,16 @@ private fun ExoSubtitleSettings(state: SettingsUiState, settingsVM: SettingsView
 @Composable
 private fun VlcSubtitleSettings(state: SettingsUiState, settingsVM: SettingsViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NumberControl(
+            value = state.vlcSubtitleMarginPx,
+            onValueChange = settingsVM::setVlcSubtitleMarginPx,
+            maxValue = VlcSubtitlePosition.MAX_PX,
+            minValue = -VlcSubtitlePosition.MAX_PX,
+            step = VlcSubtitlePosition.STEP_PX,
+            label = stringResource(R.string.setting_vlc_sub_position),
+            displayValue = VlcSubtitlePosition::format,
+            subtitle = stringResource(R.string.setting_vlc_sub_position_sub)
+        )
         NumberControl(
             value = state.subAssScale,
             onValueChange = { settingsVM.setSubAssScale(it) },

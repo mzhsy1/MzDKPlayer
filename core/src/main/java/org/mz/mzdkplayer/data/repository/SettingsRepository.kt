@@ -13,6 +13,7 @@ import org.mz.mzdkplayer.tool.logic.ScrapeSourcePolicy
 import org.mz.mzdkplayer.tool.logic.ScrapeTimeoutPolicy
 import org.mz.mzdkplayer.tool.logic.SeekAccelerationPolicy
 import org.mz.mzdkplayer.tool.logic.SeekFeedbackPolicy
+import org.mz.mzdkplayer.tool.logic.VlcSubtitlePosition
 
 // 定义一个单例或者通过 Hilt 注入，这里用简单的单例模式
 object SettingsRepository {
@@ -49,6 +50,7 @@ object SettingsRepository {
 
     // ASS/SSA 字幕整体缩放百分比（100 = 按字幕脚本原尺寸）。电视上看字幕脚本自带的字号普遍偏小
     private const val KEY_SUB_ASS_SCALE = "sub_ass_scale"
+    private const val KEY_VLC_SUB_MARGIN = "vlc_sub_margin_px"
 
     // 忽略 ASS/SSA 字幕里指定的字体，强制用上面选中的字体渲染
     private const val KEY_SUB_IGNORE_ASS_FONT = "sub_ignore_ass_font"
@@ -269,6 +271,11 @@ object SettingsRepository {
     var subtitleAssScale: Int
         get() = prefs.getInt(KEY_SUB_ASS_SCALE, 100)
         set(value) = prefs.edit { putInt(KEY_SUB_ASS_SCALE, value.coerceIn(50, 300)) }
+
+    /** VLC 字幕相对原位置的垂直偏移，独立于 ExoPlayer 的底部间距。 */
+    var vlcSubtitleMarginPx: Int
+        get() = VlcSubtitlePosition.clamp(prefs.getInt(KEY_VLC_SUB_MARGIN, 0))
+        set(value) = prefs.edit { putInt(KEY_VLC_SUB_MARGIN, VlcSubtitlePosition.clamp(value)) }
 
     /** 忽略 ASS/SSA 字幕脚本里指定的字体，强制使用用户选的字体（VLC 内核） */
     var ignoreAssFont: Boolean

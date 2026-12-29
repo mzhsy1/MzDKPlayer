@@ -67,6 +67,8 @@
     <string name="setting_force_pgs_center_sub">グラフィック字幕のみに適用</string>
     <string name="setting_sub_font">カスタムフォント</string>
     <string name="setting_sub_font_sub">SRT などのプレーンテキスト字幕に使うフォントファイルを端末から選択します</string>
+    <string name="setting_vlc_sub_position">字幕の上下位置</string>
+    <string name="setting_vlc_sub_position_sub">ASS などの字幕全体を正の値で上に、負の値で下に移動します。0 で元の位置に戻ります。次に動画を開くと反映されます。</string>
     <string name="setting_ass_scale">ASS 字幕の拡大率</string>
     <string name="setting_ass_scale_sub">ASS / SSA 字幕をまとめて拡大・縮小（100% = 字幕ファイル本来のサイズ）。VLC エンジンのみ</string>
     <string name="setting_ignore_ass_font">ASS 字幕の指定フォントを無視</string>

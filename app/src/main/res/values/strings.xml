@@ -97,6 +97,8 @@
     <string name="setting_auto_load_subtitle_sub">播放时自动扫描视频所在目录并加载同名字幕</string>
     <string name="setting_sub_font">第三方字体</string>
     <string name="setting_sub_font_sub">为 SRT 等普通文本字幕选择本地字体文件</string>
+    <string name="setting_vlc_sub_position">字幕垂直偏移</string>
+    <string name="setting_vlc_sub_position_sub">整体移动 ASS 等字幕。正值上移，负值下移，0 恢复原位。下次打开视频时生效。</string>
     <string name="setting_ass_scale">ASS 字幕缩放</string>
     <string name="setting_ass_scale_sub">整体放大 / 缩小 ASS、SSA 字幕（100% = 字幕自带尺寸），仅 VLC 内核</string>
     <string name="setting_ignore_ass_font">忽略 ASS 字幕指定字体</string>
