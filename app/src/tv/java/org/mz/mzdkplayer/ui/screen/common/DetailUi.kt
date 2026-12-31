@@ -1,5 +1,8 @@
 package org.mz.mzdkplayer.ui.screen.common
 
+import android.app.ActivityManager
+import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,16 +21,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -44,13 +51,26 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.BitmapImage
 import coil3.asDrawable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.ui.common.MediaArtwork
+import org.mz.mzdkplayer.ui.theme.LocalAdvancedVisualEffects
 
 /** 详情页面板的统一圆角 */
 val DetailPanelShape = RoundedCornerShape(18.dp)
 
 /** 详情页评分徽章的琥珀金（电影 / 剧集统一） */
 val DetailAccentGold = Color(0xFFF5C518)
+
+// 保持上方剧照清晰，从文字区开始逐渐柔化。只对静态图层应用，文字、按钮和遮罩单独绘制。
+private val BackdropBlur = BlurRadiusSpec.verticalGradient(
+    listOf(
+        BlurStop(0f, 0.dp),
+        BlurStop(0.34f, 0.dp),
+        BlurStop(0.65f, 8.dp),
+        BlurStop(1f, 12.dp),
+    )
+)
 
 /**
  * 沉浸式背景：全屏剧照 + 从剧照中提取压暗的主题色 + 底部/侧边渐变遮罩。
@@ -67,33 +87,35 @@ fun ImmersiveBackdrop(
     val context = LocalContext.current
     Box(modifier = Modifier.fillMaxSize()) {
         if (imageUrl != null) {
+            // 渐进模糊需要 Android 13。低内存电视不额外分配全屏图层。
+            val advancedEffects = LocalAdvancedVisualEffects.current
+            val artworkModifier = remember(context, advancedEffects) {
+                val base = Modifier.fillMaxSize()
+                if (advancedEffects && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == false
+                ) base.blur(BackdropBlur) else base
+            }
+            var artwork by remember(imageUrl) { mutableStateOf<Bitmap?>(null) }
+            LaunchedEffect(artwork) {
+                val bitmap = artwork ?: return@LaunchedEffect
+                val rgb = withContext(Dispatchers.Default) {
+                    val palette = Palette.from(bitmap).generate()
+                    palette.darkVibrantSwatch?.rgb ?: palette.darkMutedSwatch?.rgb ?: palette.dominantSwatch?.rgb
+                } ?: return@LaunchedEffect
+                val base = Color(rgb)
+                onThemeColorExtracted(Color(base.red * 0.24f, base.green * 0.24f, base.blue * 0.24f))
+            }
             MediaArtwork(
                 model = imageUrl,
                 allowHardware = false,
-                crossfade = true,
+                crossfade = advancedEffects,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = artworkModifier,
                 contentScale = ContentScale.Crop,
                 onSuccess = { result ->
                     val image = result.result.image
-                    val bitmap = (image as? BitmapImage)?.bitmap
+                    artwork = (image as? BitmapImage)?.bitmap
                         ?: image.asDrawable(context.resources).toBitmap()
-                    Palette.from(bitmap).generate { palette ->
-                        val rgb = palette?.darkVibrantSwatch?.rgb
-                            ?: palette?.darkMutedSwatch?.rgb
-                            ?: palette?.dominantSwatch?.rgb
-                        if (rgb != null) {
-                            val base = Color(rgb)
-                            onThemeColorExtracted(
-                                Color(
-                                    red = base.red * 0.24f,
-                                    green = base.green * 0.24f,
-                                    blue = base.blue * 0.24f,
-                                    alpha = 1f
-                                )
-                            )
-                        }
-                    }
                 }
             )
         } else {

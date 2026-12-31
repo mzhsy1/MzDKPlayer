@@ -4,12 +4,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.os.MemorySnapshot
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.di.viewModelWithFactory
@@ -25,6 +29,11 @@ fun PerformanceTestScreen(
 ) {
     val status by viewModel.status.collectAsState()
     val isInserting by viewModel.isInserting.collectAsState()
+
+    // 进入页面和测试状态变化时采样，不在主线程读取 /proc，也不常驻轮询。
+    val memory by produceState<MemorySnapshot?>(null, status, isInserting) {
+        if (!isInserting) value = withContext(Dispatchers.IO) { MemorySnapshot.capture() }
+    }
 
     Column(
         modifier = Modifier
@@ -68,5 +77,17 @@ fun PerformanceTestScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
+        memory?.let { sample ->
+            if (!isInserting && sample.rssBytes >= 0 && sample.rssHwmBytes >= 0) {
+                Text(
+                    text = stringResource(
+                        R.string.ui_process_memory,
+                        sample.rssBytes / (1024 * 1024),
+                        sample.rssHwmBytes / (1024 * 1024)
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
     }
 }

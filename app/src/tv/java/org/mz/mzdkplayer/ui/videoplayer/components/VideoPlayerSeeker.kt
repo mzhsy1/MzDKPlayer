@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -62,15 +63,12 @@ fun VideoPlayerSeeker(
     playbackSpeed: Float,
     transportControls: @Composable () -> Unit
 ) {
-    var positionMs by remember(player) { mutableLongStateOf(player.currentPosition) }
-    val elapsedSeconds = remember(player) { mutableLongStateOf(player.currentPosition / 1000) }
+    val positionMs = remember(player) { mutableLongStateOf(player.currentPosition) }
     var durationMs by remember(player) { mutableLongStateOf(player.duration) }
     // 只在控制栏显示时轮询。毫秒进度只在绘制时读，文字单独按秒刷新。
     LaunchedEffect(player) {
         while (isActive) {
-            val position = player.currentPosition
-            positionMs = position
-            elapsedSeconds.longValue = position / 1000
+            positionMs.longValue = player.currentPosition
             durationMs = player.duration
             delay(200)
         }
@@ -80,7 +78,7 @@ fun VideoPlayerSeeker(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         VideoPlayerControllerIndicator(
             progress = {
-                val current = if (seekHold.visible) seekHold.targetPositionMs else positionMs
+                val current = if (seekHold.visible) seekHold.targetPositionMs else positionMs.longValue
                 if (duration > 0) current.toFloat() / duration else 0f
             },
             state = state,
@@ -89,7 +87,7 @@ fun VideoPlayerSeeker(
         // 三处独立对齐，时长跨小时、切换语言或切换倍速都不会挪动中间的播放键。
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.align(Alignment.CenterStart)) {
-                ElapsedTime(elapsedSeconds, duration, seekHold)
+                ElapsedTime(positionMs, duration, seekHold)
             }
             transportControls()
             PlaybackDetails(playbackSpeed, Modifier.align(Alignment.CenterEnd))
@@ -98,8 +96,10 @@ fun VideoPlayerSeeker(
 }
 
 @Composable
-private fun ElapsedTime(elapsedSeconds: LongState, duration: Long, seekHold: SeekHoldState) {
-    val seconds = if (seekHold.visible) seekHold.targetPositionMs / 1000 else elapsedSeconds.longValue
+private fun ElapsedTime(positionMs: LongState, duration: Long, seekHold: SeekHoldState) {
+    val seconds by remember(positionMs, seekHold) {
+        computedStateOf { (if (seekHold.visible) seekHold.targetPositionMs else positionMs.longValue) / 1000 }
+    }
     VideoPlayerTime(seconds, duration / 1000)
 }
 

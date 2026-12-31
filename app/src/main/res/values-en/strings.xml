@@ -44,6 +44,8 @@
     <string name="setting_hide_details">Hide Details</string>
     <string name="setting_hide_details_sub">Play directly without showing details</string>
     <string name="setting_hide_net_speed">Hide Network Speed</string>
+    <string name="setting_advanced_visual_effects">Advanced visual effects</string>
+    <string name="setting_advanced_visual_effects_sub">Turn off to use a simple dark overlay without blur, animated gradients or the music visualizer.</string>
     <string name="setting_app_lang">App Language</string>
     <string name="setting_tmdb_api_mirror">TMDB API URL (Mirror)</string>
     <string name="setting_tmdb_api_mirror_sub">Only needed for the TMDB source: if TMDB is blocked in your region, use a mirror. "Test TMDB Connection" tests TMDB only — the domestic source (Douban) needs no mirror.</string>
@@ -386,6 +388,7 @@
     <string name="ui_label_database_performance_test_tool">Database Performance Test Tool</string>
     <string name="ui_label_insert_50000_dummy_records">Insert 50,000 Dummy Records</string>
     <string name="ui_label_clear_all_cached_data">Clear All Cached Data</string>
+    <string name="ui_process_memory">Process RSS %1$d MiB · Peak %2$d MiB</string>
     <string name="ui_label_current_status">Current Status: %s</string>
     <string name="ui_label_chinese_language">Chinese</string>
     <string name="ui_label_custom">Custom</string>

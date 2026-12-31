@@ -56,7 +56,7 @@ class VideoPlayerState internal constructor(
     private var layer by mutableStateOf(if (initiallyVisible) Layer.Controls else Layer.Playback)
     val controlsVisible get() = layer == Layer.Controls
     internal val panelVisible get() = layer == Layer.Panel
-    // 退场动画需要保留最后一页，能否处理按键只看 layer。
+    // 当前面板只在 Layer.Panel 时接收按键，退场动画由 Compose 绘制最后一帧。
     internal var panel by mutableStateOf(PanelEntry(VideoPanel.Settings))
         private set
     internal var historyTipVisible by mutableStateOf(false)

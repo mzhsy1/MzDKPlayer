@@ -1,6 +1,6 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -221,7 +221,7 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
     onLoadExternalSubtitle: () -> Unit,
     onVideoSelected: (VideoItem) -> Unit
 ) {
-    AnimatedVisibility(
+    CapturedAnimatedVisibility(
         visible = state.panelVisible,
         enter = fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 5 },
         exit = fadeOut(tween(140)) + slideOutHorizontally(tween(140)) { it / 5 },
@@ -239,17 +239,12 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
             else -> false
         }
         val emptyFocus = remember { FocusRequester() }
-        LaunchedEffect(entry, empty, state.panelVisible) {
-            if (empty && state.panelVisible) emptyFocus.requestFocus()
-        }
+        if (empty) LaunchedEffect(entry) { emptyFocus.requestFocus() }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(SettingsBackground)
-                .focusProperties {
-                    onExit = { if (state.panelVisible) cancelFocusChange() }
-                    onEnter = { if (!state.panelVisible) cancelFocusChange() }
-                }
+                .focusProperties { onExit = { if (state.panelVisible) cancelFocusChange() } }
                 .focusGroup()
                 .focusRequester(emptyFocus)
                 .focusable(enabled = empty)

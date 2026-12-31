@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
@@ -98,6 +99,8 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
         setContent {
             var showSplash by remember { mutableStateOf(true) }
+            // 启动耗时统计要覆盖启动画面，直到主界面画出。
+            ReportDrawnWhen { !showSplash }
             if (showSplash) {
                 LaunchScreen(onFinish = { showSplash = false })
             } else {

@@ -23,7 +23,6 @@ import java.net.NetworkInterface
 import java.util.Collections
 import kotlin.math.log10
 import kotlin.math.pow
-import androidx.core.graphics.set
 import android.net.Uri
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -592,11 +591,17 @@ object Tools {
             val width = bits.width
             val height = bits.height
             val bitmap = createBitmap(width, height, Bitmap.Config.RGB_565)
-            for (x in 0 until width) {
-                for (y in 0 until height) {
-                    bitmap[x, y] =
-                        if (bits[x, y]) Color.BLACK else Color.WHITE
+            // ZXing 按行定位连续黑块，复用一行像素，避免逐个像素调用 Bitmap.setPixel。
+            val row = IntArray(width)
+            for (y in 0 until height) {
+                row.fill(Color.WHITE)
+                var start = bits.getNextSet(0, y)
+                while (start < width) {
+                    val end = bits.getNextUnset(start, y)
+                    row.fill(Color.BLACK, start, end)
+                    start = bits.getNextSet(end, y)
                 }
+                bitmap.setPixels(row, 0, width, 0, y, width, 1)
             }
             bitmap.asImageBitmap()
         } catch (e: Exception) {

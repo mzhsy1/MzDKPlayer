@@ -1,6 +1,6 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -158,7 +158,7 @@ fun VideoPlayerSeekHud(
     state: SeekHoldState,
     modifier: Modifier = Modifier
 ) {
-    AnimatedVisibility(
+    CapturedAnimatedVisibility(
         visible = state.visible,
         modifier = modifier,
         enter = fadeIn(),

@@ -3,7 +3,7 @@ package org.mz.mzdkplayer.ui.screen.common
 import android.content.Context
 import android.view.InputDevice
 import android.view.KeyEvent.FLAG_SOFT_KEYBOARD
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +17,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,12 +31,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,8 +65,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,7 +88,6 @@ import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
  * 搜索框的浏览和编辑共用一个焦点。只有 state 版 BasicTextField 支持
  * showKeyboardOnFocus，String 重载会在方向键经过时直接启动输入法。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvSearchField(
     state: TextFieldState,
@@ -100,13 +102,14 @@ fun TvSearchField(
     var confirmKey by remember { mutableStateOf<Key?>(null) }
     val imeVisible = WindowInsets.isImeVisible
     // 返回由输入法自己处理。收起后仍停在搜索框，再次按确定可以继续输入。
-    LaunchedEffect(imeVisible) {
+    SideEffect(imeVisible) {
         if (!imeVisible) keyboardRequested = false
     }
 
+    val isEmpty by remember(state) { computedStateOf { state.text.isEmpty() } }
     TvFieldContainer(
         modifier = modifier,
-        isEmpty = state.text.isEmpty(),
+        isEmpty = isEmpty,
         placeholder = placeholder,
         leadingIcon = leadingIcon,
     ) { interactionSource, fieldTextStyle ->
@@ -169,12 +172,22 @@ fun TvSearchField(
     }
 }
 
+internal object DigitsOnly : InputTransformation {
+    override val keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+
+    override fun TextFieldBuffer.transformInput() {
+        if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
+    }
+}
+
+// 超过五位的粘贴整体拒绝，截短会变成另一个端口。
+internal val PortInput = DigitsOnly.maxLengthReject(5)
+
 /** 连接表单等普通输入框沿用获焦即输入，和搜索框只共享外观。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "",
     label: String? = null,
@@ -185,14 +198,15 @@ fun TvTextField(
     // 紧凑尺寸只给「带字段名的表单字段」用（连接表单页为了矮屏一屏放下）；
     // 搜索框这类没有 label 的输入框保持宽松高度，别被表单页的紧凑口径带跑
     compact: Boolean = label != null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+    inputTransformation: InputTransformation? = null,
     textStyle: TextStyle = TextStyle.Default,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val isEmpty by remember(state) { computedStateOf { state.text.isEmpty() } }
     TvFieldContainer(
         modifier = modifier,
-        isEmpty = value.isEmpty(),
+        isEmpty = isEmpty,
         placeholder = placeholder,
         label = label,
         leadingIcon = leadingIcon,
@@ -201,35 +215,43 @@ fun TvTextField(
         compact = compact,
         textStyle = textStyle,
     ) { interactionSource, fieldTextStyle ->
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            textStyle = fieldTextStyle,
-            cursorBrush = SolidColor(fieldTextStyle.color),
-            interactionSource = interactionSource,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = KeyboardActions(onAny = { }),
-            visualTransformation = if (isPassword) {
-                PasswordVisualTransformation()
-            } else {
-                VisualTransformation.None
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .onKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
-                    when (event.key) {
-                        Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
-                        Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
-                        Key.Back -> focusManager.moveFocus(FocusDirection.Exit)
-                        Key.DirectionCenter -> keyboardController?.show()
-                        else -> return@onKeyEvent false
-                    }
-                    true
-                },
-        )
+        val inputModifier = Modifier
+            .fillMaxWidth()
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                    Key.Back -> focusManager.moveFocus(FocusDirection.Exit)
+                    Key.DirectionCenter -> keyboardController?.show()
+                    else -> return@onKeyEvent false
+                }
+                true
+            }
+        if (isPassword) {
+            BasicSecureTextField(
+                state = state,
+                modifier = inputModifier,
+                enabled = enabled,
+                textStyle = fieldTextStyle,
+                cursorBrush = SolidColor(fieldTextStyle.color),
+                interactionSource = interactionSource,
+                textObfuscationMode = TextObfuscationMode.Hidden,
+                onKeyboardAction = {},
+            )
+        } else {
+            BasicTextField(
+                state = state,
+                modifier = inputModifier,
+                enabled = enabled,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                inputTransformation = inputTransformation,
+                textStyle = fieldTextStyle,
+                cursorBrush = SolidColor(fieldTextStyle.color),
+                interactionSource = interactionSource,
+                onKeyboardAction = {},
+            )
+        }
     }
 }
 
@@ -406,7 +428,7 @@ fun MzToast(state: MzToastState, overVideo: Boolean = false) {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = if (overVideo) Alignment.TopEnd else Alignment.BottomCenter
     ) {
-        AnimatedVisibility(
+        CapturedAnimatedVisibility(
             visible = state.isVisible,
             enter = if (overVideo) fadeIn() else fadeIn() + slideInVertically { it },
             exit = if (overVideo) fadeOut() else fadeOut() + slideOutVertically { it }

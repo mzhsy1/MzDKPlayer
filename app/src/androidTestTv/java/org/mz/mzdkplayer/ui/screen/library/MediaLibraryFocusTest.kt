@@ -52,6 +52,22 @@ class MediaLibraryFocusTest {
     }
 
     @Test
+    fun scrollingPastTheViewportAndBackKeepsPreviewOnTheFocusedRow() {
+        runBlocking {
+            db.mediaDao().insertAll((10..25).map { video("movie", it, "Row $it", "Preview $it") })
+        }
+        showLibrary(MediaLibraryTab.MOVIE)
+        focused("Movie 1")
+        // 两行 Movie 之后是 Row 10..25，越过首屏再反向滚动。
+        repeat(15) { press(Key.DirectionDown) }
+        focused("Row 23")
+        compose.onNodeWithText("Preview 23").assertIsDisplayed()
+        repeat(15) { press(Key.DirectionUp) }
+        focused("Movie 1")
+        compose.onNodeWithText("Synopsis 1").assertIsDisplayed()
+    }
+
+    @Test
     fun changingMovieSortOrderKeepsPreviewOnFocusedFile() {
         showLibrary(MediaLibraryTab.MOVIE)
         focused("Movie 1")

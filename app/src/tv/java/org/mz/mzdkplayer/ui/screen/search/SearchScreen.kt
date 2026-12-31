@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.di.RepositoryProvider.createSearchViewModel
 import org.mz.mzdkplayer.di.viewModelWithFactory
@@ -57,7 +59,8 @@ fun SearchScreen(
     }
 ) {
     val searchField = rememberTextFieldState(initialQuery.ifBlank { viewModel.searchQuery.value })
-    val query = searchField.text.toString()
+    val hasInput by remember(searchField) { computedStateOf { searchField.text.isNotEmpty() } }
+    val hasQuery by remember(searchField) { computedStateOf { searchField.text.isNotBlank() } }
     val pagedItems = viewModel.searchResults.collectAsLazyPagingItems()
 
     // 初始关键词、后续输入和清空均从同一个输入框状态进入原有的防抖搜索。
@@ -90,7 +93,7 @@ fun SearchScreen(
             )
             Spacer(modifier = Modifier.width(16.dp))
             MyIconButton(
-                text = if (query.isNotEmpty()) stringResource(R.string.ui_label_clear) else stringResource(R.string.ui_label_search),
+                text = if (hasInput) stringResource(R.string.ui_label_clear) else stringResource(R.string.ui_label_search),
                 icon = R.drawable.baseline_search_24,
                 onClick = {
                     searchField.clearText()
@@ -105,13 +108,13 @@ fun SearchScreen(
         val refreshState = pagedItems.loadState.refresh
         when {
             // 加载中：在空态位置放转圈，避免「按了搜索没反应」的错觉
-            pagedItems.itemCount == 0 && query.isNotBlank() && refreshState is LoadState.Loading -> {
+            pagedItems.itemCount == 0 && hasQuery && refreshState is LoadState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     TwoArcLoading(modifier = Modifier.size(64.dp))
                 }
             }
             // 无结果：统一空态组件（图标底 + 标题 + 提示），不再是一行灰字
-            pagedItems.itemCount == 0 && query.isNotBlank() && refreshState is LoadState.NotLoading -> {
+            pagedItems.itemCount == 0 && hasQuery && refreshState is LoadState.NotLoading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyStateView(
                         iconRes = R.drawable.searchoff,
@@ -129,7 +132,11 @@ fun SearchScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(pagedItems.itemCount) { index ->
+                items(
+                    count = pagedItems.itemCount,
+                    key = pagedItems.itemKey { it.videoUri },
+                    contentType = { "media" }
+                ) { index ->
                     val media = pagedItems[index]
                     if (media != null) {
                         // 提取年份逻辑

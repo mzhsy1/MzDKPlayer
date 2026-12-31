@@ -304,6 +304,13 @@ fun GeneralSection(state: SettingsUiState, settingsVM: SettingsViewModel,context
             checked = state.hideNetworkSpeed,
             onCheckedChange = { settingsVM.toggleHideNetWorkSpeed(it) }
         )
+
+        SwitchSettingItem(
+            title = stringResource(R.string.setting_advanced_visual_effects),
+            subtitle = stringResource(R.string.setting_advanced_visual_effects_sub),
+            checked = state.tvAdvancedVisualEffects,
+            onCheckedChange = settingsVM::setTvAdvancedVisualEffects
+        )
     }
 }
 

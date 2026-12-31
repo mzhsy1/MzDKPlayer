@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import org.mz.mzdkplayer.viewmodel.WebDavListViewModel
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.ui.screen.common.RemoteInputQRPanel
+import org.mz.mzdkplayer.ui.screen.common.fillFromRemote
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.ui.screen.common.ConnectionFormCard
 import org.mz.mzdkplayer.ui.screen.common.ConnectionStatusPill
@@ -73,10 +75,10 @@ fun WebDavConScreen(
     }
 
     // 用户输入状态 - baseUrl 现在表示完整的路径
-    var baseUrl by remember { mutableStateOf(editingConnection?.baseUrl ?: "") }
-    var username by remember { mutableStateOf(editingConnection?.username ?: "") }
-    var password by remember { mutableStateOf(editingConnection?.password ?: "") }
-    var aliasName by remember { mutableStateOf(editingConnection?.name ?: "") }
+    val baseUrlField = remember(connectionId) { TextFieldState(editingConnection?.baseUrl ?: "") }
+    val usernameField = remember(connectionId) { TextFieldState(editingConnection?.username ?: "") }
+    val passwordField = remember(connectionId) { TextFieldState(editingConnection?.password ?: "") }
+    val aliasNameField = remember(connectionId) { TextFieldState(editingConnection?.name ?: "") }
 
     // 用于控制键盘
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -101,31 +103,27 @@ fun WebDavConScreen(
 
             ConnectionFormCard(title = stringResource(R.string.ui_label_webdav_file_sharing)) {
                 TvTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it },
+                    state = baseUrlField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_server_address),
                     placeholder = placeholderText,
                 )
 
                 TvTextField(
-                    value = username,
-                    onValueChange = { username = it },
+                    state = usernameField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_username),
                 )
 
                 TvTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                    state = passwordField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_password),
                     isPassword = true,
                 )
 
                 TvTextField(
-                    value = aliasName,
-                    onValueChange = { aliasName = it },
+                    state = aliasNameField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_connection_alias),
                 )
@@ -141,6 +139,9 @@ fun WebDavConScreen(
                     icon = R.drawable.check24dp,
                     modifier = Modifier.weight(1f),
                     onClick = {
+                        val baseUrl = baseUrlField.text.toString()
+                        val username = usernameField.text.toString()
+                        val password = passwordField.text.toString()
                         keyboardController?.hide()
                         currentPath = "" // 使用完整的 baseUrl 作为当前路径
                         if (!Tools.validateWebConnectionParams(serverAddress = baseUrl)) {
@@ -155,6 +156,10 @@ fun WebDavConScreen(
                     icon = R.drawable.save24dp,
                     modifier = Modifier.weight(1f),
                     onClick = {
+                        val baseUrl = baseUrlField.text.toString()
+                        val username = usernameField.text.toString()
+                        val password = passwordField.text.toString()
+                        val aliasName = aliasNameField.text.toString()
                         keyboardController?.hide()
                         currentPath = baseUrl
                         if (!Tools.validateWebConnectionParams(serverAddress = baseUrl)) {
@@ -233,6 +238,9 @@ fun WebDavConScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = webDavConViewModel.isConnected()) {
+                                    val baseUrl = baseUrlField.text.toString()
+                                    val username = usernameField.text.toString()
+                                    val password = passwordField.text.toString()
                                     if (isDirectory) {
                                         // 点击文件夹：进入子目录，使用文件的完整路径
                                         currentPath = resource.path
@@ -302,12 +310,10 @@ fun WebDavConScreen(
             is FileConnectionStatus.Disconnected -> {
                 // 未连接时显示
                 RemoteInputQRPanel { config ->
-                    // WebDav 可能字段含义不同，这里灵活映射
-                    // 比如 config.ip 映射给 baseUrl
-                    config.ip?.let { if(it.isNotBlank()) baseUrl = it } // 甚至可以拼接
-                    config.username?.let { if(it.isNotBlank()) username = it }
-                    config.password?.let { if(it.isNotBlank()) password = it }
-                    config.aliasName?.let { if(it.isNotBlank()) aliasName = it }
+                    baseUrlField.fillFromRemote(config.ip)
+                    usernameField.fillFromRemote(config.username)
+                    passwordField.fillFromRemote(config.password)
+                    aliasNameField.fillFromRemote(config.aliasName)
                 }
             }
             else -> {

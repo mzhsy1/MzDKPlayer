@@ -185,7 +185,7 @@ private fun DetailLayout(
     information: @Composable () -> Unit,
     header: @Composable () -> Unit
 ) {
-    var themeColor by remember { mutableStateOf(Color(0xFF121212)) }
+    var themeColor by remember(backdropPath) { mutableStateOf(Color(0xFF121212)) }
     val scroll = rememberScrollState()
     var headerHeight by remember { mutableIntStateOf(0) }
 

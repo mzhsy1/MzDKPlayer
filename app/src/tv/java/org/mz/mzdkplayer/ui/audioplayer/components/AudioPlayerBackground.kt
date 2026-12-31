@@ -13,14 +13,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import org.mz.mzdkplayer.ui.screen.common.ClassicCoverBackdrop
 
 @Composable
 internal fun AudioPlayerBackground(
     coverBitmap: Bitmap?,
     isPlaying: Boolean,
     currentAudioSessionId: Int,
+    advancedEffects: Boolean,
     hasAudioPermission: Boolean
 ) {
+    if (!advancedEffects) {
+        ClassicCoverBackdrop(coverBitmap)
+        return
+    }
     Box(Modifier.fillMaxSize().background(Color(0xFF18171D))) {
         Crossfade(coverBitmap, animationSpec = tween(650), label = "Album colors") { cover ->
             AmbientMeshGradient(cover, isPlaying, Modifier.fillMaxSize())
@@ -49,10 +55,7 @@ internal fun AudioPlayerBackground(
         if (isPlaying && currentAudioSessionId > 0 && hasAudioPermission) {
             AudioVisualizer(
                 audioSessionId = currentAudioSessionId,
-                isPlaying = true,
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp),
-                barCount = 112,
-                color = VinylAccent.copy(alpha = 0.1f)
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp)
             )
         }
     }

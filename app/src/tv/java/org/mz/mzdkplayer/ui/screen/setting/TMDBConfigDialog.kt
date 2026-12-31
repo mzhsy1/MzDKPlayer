@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +39,7 @@ fun TMDBConfigDialog(
     val state by settingsVM.uiState.collectAsState()
     val testResult by settingsVM.tmdbTestResult.collectAsState()
 
-    var customUrl by remember { mutableStateOf(state.tmdbBaseUrl) }
+    val customUrl = rememberTextFieldState(state.tmdbBaseUrl)
 
     val commonMirrors = listOf(
         SettingsRepository.DEFAULT_TMDB_URL,
@@ -60,10 +63,10 @@ fun TMDBConfigDialog(
             Row(modifier = Modifier.weight(1f)) {
                 // 左侧：预设列表
                 LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(commonMirrors) { mirror ->
+                    items(commonMirrors, key = { it }, contentType = { "mirror" }) { mirror ->
                         ListItem(
-                            selected = customUrl == mirror,
-                            onClick = { customUrl = mirror },
+                            selected = customUrl.text.contentEquals(mirror),
+                            onClick = { customUrl.setTextAndPlaceCursorAtEnd(mirror) },
                             headlineContent = { Text(if(mirror == SettingsRepository.DEFAULT_TMDB_URL) "Official" else mirror) },
                             colors = myListItemCoverColor()
                         )
@@ -83,15 +86,15 @@ fun TMDBConfigDialog(
                     Spacer(Modifier.height(8.dp))
 
                     BasicTextField(
-                        value = customUrl,
-                        onValueChange = { customUrl = it },
+                        state = customUrl,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = TextStyle(color = LocalContentColor.current, fontSize = 16.sp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color.Black, RoundedCornerShape(4.dp))
                             .padding(12.dp),
-                        decorationBox = { innerTextField ->
-                            if (customUrl.isEmpty()) {
+                        decorator = { innerTextField ->
+                            if (customUrl.text.isEmpty()) {
                                 Text("https://...", color = Color.Gray)
                             }
                             innerTextField()
@@ -103,7 +106,7 @@ fun TMDBConfigDialog(
                     MyIconButton(
                         text = stringResource(R.string.ui_label_test_tmdb_connection),
                         icon = R.drawable.check24dp,
-                        onClick = { settingsVM.testTmdbConnection(customUrl) }
+                        onClick = { settingsVM.testTmdbConnection(customUrl.text.toString()) }
                     )
 
                     Spacer(Modifier.height(8.dp))
@@ -136,7 +139,7 @@ fun TMDBConfigDialog(
                     text = stringResource(R.string.ui_label_save_connection),
                     icon = R.drawable.check24dp,
                     onClick = {
-                        settingsVM.setTmdbBaseUrl(customUrl)
+                        settingsVM.setTmdbBaseUrl(customUrl.text.toString())
                         settingsVM.clearTmdbTestResult()
                         onDismiss()
                     }

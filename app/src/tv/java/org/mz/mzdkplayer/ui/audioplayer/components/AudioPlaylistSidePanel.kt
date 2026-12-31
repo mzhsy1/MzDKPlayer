@@ -1,7 +1,7 @@
 package org.mz.mzdkplayer.ui.audioplayer.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,7 +35,7 @@ fun AudioPlaylistSidePanel(
 ) {
     BackHandler(enabled = isVisible) { onVisibilityChange(false) }
 
-    AnimatedVisibility(
+    CapturedAnimatedVisibility(
         visible = isVisible,
         enter = fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 4 },
         exit = fadeOut(tween(140)) + slideOutHorizontally(tween(140)) { it / 4 },
@@ -43,18 +43,15 @@ fun AudioPlaylistSidePanel(
     ) {
         val panelFocus = remember { FocusRequester() }
         val empty = extraList.isEmpty()
-        LaunchedEffect(isVisible, empty) {
-            if (isVisible && !audioPlayerViewModel.atpFocus) {
+        LaunchedEffect(empty) {
+            if (!audioPlayerViewModel.atpFocus) {
                 panelFocus.requestFocus()
             }
         }
         Box(
             modifier = Modifier
                 .onFocusChanged { audioPlayerViewModel.atpFocus = it.hasFocus }
-                .focusProperties {
-                    onExit = { if (isVisible) cancelFocusChange() }
-                    onEnter = { if (!isVisible) cancelFocusChange() }
-                }
+                .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup()
                 .focusRequester(panelFocus)
                 .focusable(enabled = empty)

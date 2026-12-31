@@ -38,6 +38,8 @@
     <string name="setting_hide_details">詳細ページを非表示</string>
     <string name="setting_hide_details_sub">詳細を表示せずに直接再生する</string>
     <string name="setting_hide_net_speed">通信速度の表示を隠す</string>
+    <string name="setting_advanced_visual_effects">高度な視覚効果</string>
+    <string name="setting_advanced_visual_effects_sub">オフにすると背景を暗くし、ぼかし、動くグラデーション、音楽スペクトラムを無効にします。</string>
     <string name="setting_app_lang">アプリの言語</string>
     <string name="setting_tmdb_api_mirror">TMDB API アドレス (ミラー)</string>
     <string name="setting_tmdb_api_mirror_sub">TMDB ソースのみで必要です。地域によっては TMDB に直接アクセスできないため、ミラーを推奨します。「TMDB 接続テスト」は TMDB のみをテストします（国内ソースの豆瓣には不要）</string>
@@ -356,6 +358,7 @@
     <string name="ui_label_database_performance_test_tool">データベースパフォーマンステストツール</string>
     <string name="ui_label_insert_50000_dummy_records">模擬データを50,000件挿入</string>
     <string name="ui_label_clear_all_cached_data">すべてのキャッシュデータをクリア</string>
+    <string name="ui_process_memory">常駐メモリ %1$d MiB · 最大 %2$d MiB</string>
     <string name="ui_label_current_status">現在のステータス: %s</string>
     <string name="ui_label_chinese_language">中国語</string>
     <string name="ui_label_custom">カスタム</string>
