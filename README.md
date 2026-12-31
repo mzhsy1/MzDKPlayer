@@ -121,29 +121,59 @@ MzDKPlayer 支持音频直通功能，可以将原始音频信号（源码）直
 
 ## 应用演示
 
-### 主界面与文件列表
+点击截图可查看原图。片库、评分和共享连接均使用演示数据，风景图片来自 Android Studio 自带的示例素材。
 
-![主界面截图](screenshots/Screenshot_20261013_212001.webp)
-![主界面截图](screenshots/Screenshot_20261013_212013.webp)
-![主界面截图](screenshots/Screenshot_20261013_212025.webp)
-![主界面截图](screenshots/Screenshot_20261013_212037.webp)
-![主界面截图](screenshots/Screenshot_20261013_212049.webp)
-![主界面截图](screenshots/Screenshot_20260708_111419.webp)
+### 电视端首页
 
-### 播放界面与弹幕效果
+| 首页与最近观看 | 播放历史 |
+| :---: | :---: |
+| [![电视首页的搜索、最近观看和最近添加](screenshots/tv-home.webp)](screenshots/tv-home.webp) | [![按视频和音频分类的播放记录和观看进度](screenshots/tv-history.webp)](screenshots/tv-history.webp) |
 
-![视频播放界面截图](screenshots/Screenshot_20251104_190350.webp)  
-![视频播放界面截图](screenshots/Screenshot_20251104_190409.webp)
-![音频播放界面截图](screenshots/Screenshot_20260126_182132.webp)
+### 手机端
 
-### 电影/电视剧详情页面
+| 首页 | 播放与音轨切换 | 设置 |
+| :---: | :---: | :---: |
+| [![手机首页的继续播放和最近观看](screenshots/phone-home.webp)](screenshots/phone-home.webp) | [![手机播放页的中英文音轨选择面板](screenshots/phone-tracks.webp)](screenshots/phone-tracks.webp) | [![手机端深色主题和分类设置](screenshots/phone-settings.webp)](screenshots/phone-settings.webp) |
 
-![电影详情页面截图](screenshots/Screenshot_20261013_212101.webp)
-![电视剧详情页面截图](screenshots/Screenshot_20251220_112844.webp)
+### 电视端媒体库与详情
 
-### 设置页面
+| 电影库 | 音乐库 |
+| :---: | :---: |
+| [![选中电影后查看封面、年份、评分和简介](screenshots/tv-movies.webp)](screenshots/tv-movies.webp) | [![音乐库中的专辑封面、歌手和曲目时长](screenshots/tv-music.webp)](screenshots/tv-music.webp) |
 
-![设置页面截图](screenshots/Screenshot_20261013_212113.webp)
+| 剧集库 | 选集 |
+| :---: | :---: |
+| [![剧集列表和分季信息](screenshots/tv-shows.webp)](screenshots/tv-shows.webp) | [![按季集号、标题和文件名选择剧集](screenshots/tv-episodes.webp)](screenshots/tv-episodes.webp) |
+
+| 电影详情 | 剧集详情 |
+| :---: | :---: |
+| [![电影背景图、简介和播放按钮](screenshots/tv-movie.webp)](screenshots/tv-movie.webp) | [![剧集介绍和当前集播放入口](screenshots/tv-series.webp)](screenshots/tv-series.webp) |
+
+### 文件浏览与刮削
+
+| 本地与网络文件 | SMB 连接 |
+| :---: | :---: |
+| [![本地存储、SMB、WebDAV、FTP、NFS 和 HTTP 入口](screenshots/tv-files.webp)](screenshots/tv-files.webp) | [![保存的 SMB 共享目录示例](screenshots/tv-smb.webp)](screenshots/tv-smb.webp) |
+
+| WebDAV 文件预览 | 刮削与匹配 |
+| :---: | :---: |
+| [![在 WebDAV 目录中查看选中视频的封面和年份](screenshots/tv-webdav.webp)](screenshots/tv-webdav.webp) | [![影视刮削与匹配总开关、NFO 和在线数据源设置](screenshots/tv-scraping.webp)](screenshots/tv-scraping.webp) |
+
+### 视频播放与字幕
+
+| 播放控制 | 音频轨道 |
+| :---: | :---: |
+| [![视频画面、外挂字幕、进度条和播放控制](screenshots/tv-player.webp)](screenshots/tv-player.webp) | [![播放中切换中文或英语音轨](screenshots/tv-tracks.webp)](screenshots/tv-tracks.webp) |
+
+| 弹幕设置 | VLC 字幕设置 |
+| :---: | :---: |
+| [![弹幕显示区域、类型、字号和透明度设置](screenshots/tv-danmaku.webp)](screenshots/tv-danmaku.webp) | [![VLC 字幕垂直偏移和 ASS 字幕缩放](screenshots/tv-subtitles.webp)](screenshots/tv-subtitles.webp) |
+
+### 音乐播放
+
+| 黑胶唱片与同步歌词 | 播放队列 |
+| :---: | :---: |
+| [![黑胶唱片播放器与逐行高亮歌词](screenshots/tv-lyrics.webp)](screenshots/tv-lyrics.webp) | [![查看正在播放的歌曲和切换曲目](screenshots/tv-queue.webp)](screenshots/tv-queue.webp) |
 
 ---
 

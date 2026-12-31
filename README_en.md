@@ -121,29 +121,59 @@ MzDKPlayer supports audio passthrough, allowing raw audio signals (source) to be
 
 ## App Preview
 
-### Main Interface & File List
+Select a screenshot to view it at full resolution. The library, ratings and network shares use demo data. Landscape photos come from the Android Studio samples.
 
-![Main Interface Screenshot](screenshots/Screenshot_20261013_212001.webp)
-![Main Interface Screenshot](screenshots/Screenshot_20261013_212013.webp)
-![Main Interface Screenshot](screenshots/Screenshot_20261013_212025.webp)
-![Main Interface Screenshot](screenshots/Screenshot_20261013_212037.webp)
-![Main Interface Screenshot](screenshots/Screenshot_20261013_212049.webp)
-![Main Interface Screenshot](screenshots/Screenshot_20260708_111419.webp)
+### TV home
 
-### Playback Interface & Danmaku
+| Home and continue watching | Playback history |
+| :---: | :---: |
+| [![TV home with search, viewing progress and recent additions](screenshots/tv-home.webp)](screenshots/tv-home.webp) | [![TV history with video and audio tabs and watched percentages](screenshots/tv-history.webp)](screenshots/tv-history.webp) |
 
-![Video Playback Screenshot](screenshots/Screenshot_20251104_190350.webp)  
-![Video Playback Screenshot](screenshots/Screenshot_20251104_190409.webp)
-![Audio Playback Screenshot](screenshots/Screenshot_20260126_182132.webp)
+### Phone
 
-### Movie/TV Details Page
+| Home | Audio track selection | Settings |
+| :---: | :---: | :---: |
+| [![Phone home with a resume card and recently watched videos](screenshots/phone-home.webp)](screenshots/phone-home.webp) | [![Chinese and English audio tracks in the phone player](screenshots/phone-tracks.webp)](screenshots/phone-tracks.webp) | [![Phone settings with the dark theme selected](screenshots/phone-settings.webp)](screenshots/phone-settings.webp) |
 
-![Movie Details Screenshot](screenshots/Screenshot_20261013_212101.webp)
-![TV Details Screenshot](screenshots/Screenshot_20251220_112844.webp)
+### TV libraries and details
 
-### Settings Page
+| Movies | Music |
+| :---: | :---: |
+| [![TV movie library with artwork, release year, rating and synopsis](screenshots/tv-movies.webp)](screenshots/tv-movies.webp) | [![TV music library with album cover, artist and track durations](screenshots/tv-music.webp)](screenshots/tv-music.webp) |
 
-![Settings Screenshot](screenshots/Screenshot_20261013_212113.webp)
+| TV series | Episode picker |
+| :---: | :---: |
+| [![TV series library with preview and season counts](screenshots/tv-shows.webp)](screenshots/tv-shows.webp) | [![Episode list with season and episode numbers, titles and file names](screenshots/tv-episodes.webp)](screenshots/tv-episodes.webp) |
+
+| Movie details | Series details |
+| :---: | :---: |
+| [![Movie backdrop, synopsis and play button](screenshots/tv-movie.webp)](screenshots/tv-movie.webp) | [![Series synopsis and play button for the selected episode](screenshots/tv-series.webp)](screenshots/tv-series.webp) |
+
+### File browsing and scraping
+
+| Local and network files | SMB connections |
+| :---: | :---: |
+| [![Local storage, SMB, WebDAV, FTP, NFS and HTTP browser options](screenshots/tv-files.webp)](screenshots/tv-files.webp) | [![Example saved SMB shares](screenshots/tv-smb.webp)](screenshots/tv-smb.webp) |
+
+| WebDAV file preview | Scraping and matching |
+| :---: | :---: |
+| [![Video preview with artwork and year in a WebDAV folder](screenshots/tv-webdav.webp)](screenshots/tv-webdav.webp) | [![Master switch for video scraping and matching, NFO and metadata sources](screenshots/tv-scraping.webp)](screenshots/tv-scraping.webp) |
+
+### Video playback and subtitles
+
+| Playback controls | Audio tracks |
+| :---: | :---: |
+| [![TV player with external subtitles, seek bar and playback controls](screenshots/tv-player.webp)](screenshots/tv-player.webp) | [![Switching between Chinese and English audio during playback](screenshots/tv-tracks.webp)](screenshots/tv-tracks.webp) |
+
+| Danmaku | VLC subtitles |
+| :---: | :---: |
+| [![Danmaku display area, filters, font size and opacity](screenshots/tv-danmaku.webp)](screenshots/tv-danmaku.webp) | [![Vertical subtitle offset and ASS scaling in VLC](screenshots/tv-subtitles.webp)](screenshots/tv-subtitles.webp) |
+
+### Music playback
+
+| Vinyl player and synced lyrics | Play queue |
+| :---: | :---: |
+| [![Vinyl record view with the current lyric highlighted](screenshots/tv-lyrics.webp)](screenshots/tv-lyrics.webp) | [![Music queue with the current track highlighted](screenshots/tv-queue.webp)](screenshots/tv-queue.webp) |
 
 ---
 
