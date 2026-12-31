@@ -181,7 +181,7 @@ Select a screenshot to view it at full resolution. The library, ratings and netw
 
 ### Option 1: Download the APK
 
-> For users who just want to use the app on their TV — no development environment needed.
+> Check that your device runs Android 7.0 (API 24) or later. For Android 6.0 TVs, see [Minimum requirements](#minimum).
 >
 > 📱 **Releases ship both the TV build** (`app-tv-*-release.apk`)** and the phone build** (`app-phone-*-release.apk`). The two use different `applicationId`s, so both can be installed on one device.
 
@@ -212,7 +212,7 @@ adb install -r app-arm64-v8a-release.apk
 | --- | --- | --- |
 | JDK | **17 or higher** | Source and target bytecode are Java 17 |
 | Kotlin toolchain | JDK 21 | The project declares `jvmToolchain(21)`; Gradle provisions it automatically if missing |
-| Android SDK | **compileSdk 37** | Requires `Android SDK Platform 37` and `Build-Tools` |
+| Android SDK | **compileSdk 37.1** | Install `platforms;android-37.1` and Android SDK Build-Tools |
 | Gradle | 9.7.1 | Use the bundled `gradlew`; no separate installation needed |
 | Android Studio | Latest stable | Optional — the command line can build everything |
 
@@ -410,15 +410,15 @@ The phone app has no remote — the player screen is entirely touch-driven:
 
 | Category | Choice | Version |
 | --- | --- | --- |
-| Language | Kotlin | 2.4.20 |
-| Build | Gradle / AGP / KSP | 9.7.1 / 9.4.0 / 2.3.9 |
-| UI | Jetpack Compose: Compose for TV (`tv-foundation` / `tv-material`) on the TV side, Material 3 on the phone side; Navigation Compose | Compose BOM 2026.09.00 / Navigation 2.9.8 |
-| Playback engines | Media3 ExoPlayer + libVLC (dual engine behind a shared abstraction) | 1.11.1 / 3.7.7 |
+| Language | Kotlin | 2.5.0 |
+| Build | Gradle / AGP / KSP | 9.7.1 / 9.5.3 / 2.3.16 |
+| UI | Compose for TV on TVs, Material 3 on phones, and Navigation Compose on both | Compose BOM 2026.12.00 / Navigation 2.10.2 |
+| Playback engines | Media3 ExoPlayer + libVLC (dual engine behind a shared abstraction) | 1.11.2 / 3.7.8 |
 | Danmaku | AKDanmaku + libGDX / Ashley | — |
 | Database | Room 3 (`androidx.room3`, running on the SQLiteDriver API) | 3.0.3 |
-| Preferences | DataStore Preferences | 1.2.1 |
+| Preferences | DataStore Preferences | 1.3.0 |
 | Networking | smbj (SMB) / commons-net (FTP) / sardine (WebDAV) / nfs-client (NFS) / OkHttp | — |
-| Image loading | Coil 3 | 3.6.3 |
+| Image loading | Coil 3 | 3.7.0 |
 | Built-in services | NanoHTTPD (local proxy + phone remote page), ZXing (QR code) | — |
 | Metadata | Retrofit + Gson (TMDB), OkHttp + Gson (domestic source), jaudiotagger (audio tags) | — |
 
@@ -465,9 +465,9 @@ app/src/phone/java/org/mz/mzdkplayer/ui/phone/   # Phone flavor (androidx.compos
 └── screen/                 # Home / Files / protocol browsers / Player / Settings
 ```
 
-The two design systems never cross: `:core` depends on no Material library at all, the TV flavor pulls only
-`androidx.tv.material3` (compose 1.12.x) and the phone flavor only `androidx.compose.material3` 1.5.0-alpha
-(which drags in compose 1.13.0-alpha). Dependencies resolve per variant, so neither pollutes the other.
+Both modules use the same Compose BOM. The TV flavor uses `androidx.tv.material3` and the phone flavor
+uses `androidx.compose.material3`. Each flavor declares its own Material dependency. The `:core` module
+has no direct dependency on either library.
 
 Pure JVM unit tests live in `core/src/test/java/org/mz/mzdkplayer/`.
 
@@ -541,9 +541,11 @@ The project uses logback-android. All network protocol implementations (SMB / FT
 
 - **Chipset**: Amlogic S905L or equivalent performance chipset
 - **RAM**: 1GB RAM
-- **System**: Android 6.0 (API 23) and above (`minSdk = 23`); remote operation requires D-pad support on the TV or box
+- **System** — Both apps require Android 7.0 (API 24) or later. TVs and set-top boxes need a remote with a D-pad.
 
-> 📱 **Phone app**: `minSdk = 24` (Android 7.0 and above) — one level above the TV app, because the phone side's Material 3 Expressive dependency `material3-ripple` requires 24 itself. It is entirely touch-driven with no remote required; it uses a different `applicationId`, so both apps can be installed side by side.
+> For TVs and set-top boxes running Android 6.0 (API 23), build the TV app from the `minSDK23` maintenance branch.
+
+> 📱 **The phone app** uses touch controls. The apps have different package names, so you can install both on the same device.
 
 > ⚠️ **Note**: The code is not well-optimized; it's a success if it runs. There are bugs. Insufficient device performance may cause video and danmaku playback lag, or failure to play high-bitrate videos.
 

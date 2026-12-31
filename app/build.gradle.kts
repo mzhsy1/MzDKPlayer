@@ -12,13 +12,11 @@ plugins {
 android {
     namespace = "org.mz.mzdkplayer"
     compileSdk = 37
+    compileSdkMinor = 1
+
     defaultConfig {
         applicationId = "org.mz.mzdkplayer"
-        // 电视端最低支持 Android 6.0（API 23），与本地 ffmpeg 解码器的 minSdk 一致。
-        // API 26 以下使用 PNG 启动图标，26 起使用自适应图标。
-        // 存储权限在 23 走运行时申请，电视端已有的权限页覆盖了这条路径。
-        // 手机端由 `phone` flavor 覆盖成 24（material3-ripple 的硬性要求），见下方 flavor 里的说明。
-        minSdk = 23
+        minSdk = 24
         targetSdk = 37
         versionCode = 144
         versionName = "1.19.9"
@@ -37,10 +35,7 @@ android {
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
     }
 
-    // 两种形态各出一个 App：源码目录、依赖、清单、资源、applicationId 全部隔离。
-    // 这是「两套设计系统零交叉」的落地方式 —— 电视端编译在 androidx.tv.material3 + compose 1.12.1 上，
-    // 手机端编译在 androidx.compose.material3 1.5.0-alpha29（连带 compose 1.13.0-alpha01）上，
-    // 依赖按 variant 解析，互不污染。
+    // 两端共用 Compose BOM，各自的 Material 依赖、清单、资源和 applicationId 按 flavor 隔离。
     flavorDimensions += "form"
     productFlavors {
         create("tv") {
@@ -53,11 +48,6 @@ android {
             dimension = "form"
             // 与电视端不同包名 → 两个 App 可以同时安装，不存在桌面图标冲突
             applicationId = "org.mz.mzdkplayer.phone"
-            // 手机端下不到 23：Material 3 Expressive（1.5.0-alpha29）拆出的
-            // `material3-ripple-android` 自己声明了 minSdk 24，清单合并会硬性拒绝 23。
-            // ripple 是基础组件、必然被走到，所以不能用 tools:overrideLibrary 硬闯（会在 23 设备上 NoSuchMethodError）。
-            // 电视端不引 material3，因此仍是 defaultConfig 的 23。
-            minSdk = 24
         }
     }
 
@@ -153,6 +143,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -164,7 +155,7 @@ dependencies {
     implementation(libs.androidx.paging.runtime.ktx)
     implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.room3.runtime)
-    implementation(libs.androidx.palette.ktx)
+    implementation(libs.androidx.palette)
     implementation(libs.logback.android)
     implementation(libs.gson)
     implementation(libs.coil3.coil.compose)
@@ -173,25 +164,21 @@ dependencies {
     implementation(libs.core)
 
     // ---- 电视端独有的依赖 ----
-    // tv-material3 会带进 compose 1.12.x 的稳定 core；这里刻意**不**引 androidx.compose.material3，
-    // 所以 tvDebug 解析到的仍是 1.12.1（也就是改动前的版本）。
     "tvImplementation"(libs.androidx.tv.foundation)
     "tvImplementation"(libs.androidx.tv.material)
     // 电视端本地文件列表的存储权限申请（手机端走系统相册/SAF，用不到）
     "tvImplementation"(libs.accompanist.permissions)
 
     // ---- 手机端独有的依赖 ----
-    // Material 3 Expressive（1.5.0-alpha29）。它会连带把 compose ui/foundation/runtime 抬到
-    // 1.13.0-alpha01 —— 因为现在按 variant 解析，电视端不再受这个副作用影响。
     "phoneImplementation"(libs.androidx.material3)
     "phoneImplementation"(libs.androidx.material.icons.core)
 
-    debugImplementation(libs.androidx.ui.tooling.preview)
-    // 测试与被测变体沿用同一套 Compose UI 版本约束，避免引入另一版 BOM。
-    androidTestImplementation(libs.androidx.ui.test.junit4)
-    // JVM 单元测试：业务层测试都随 :core 走，app 这两条仅为保留原有配置
-    testImplementation(libs.junit)
-    implementation(libs.androidx.ui.tooling)
-    coreLibraryDesugaring(libs.desugarJdkLibs)
+    // 正式版只需编译 @Preview 注解，完整预览工具会额外引入手机端 Material 3。
+    implementation(libs.androidx.ui.tooling.preview)
+    debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.junit)
+    coreLibraryDesugaring(libs.desugarJdkLibs)
 }

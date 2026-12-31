@@ -87,9 +87,7 @@ internal fun AmbientMeshGradient(
     modifier: Modifier = Modifier,
     animateDrift: Boolean = true,
 ) {
-    // Compose 1.12 的实现走 `Canvas.drawVertices`，官方注释写明「API 29 起才硬件加速」。
-    // 电视端 minSdk 是 23，低版本上这条路径只能软件三角化、每帧都要重算，得不偿失，
-    // 所以低于 Q 直接退化成纯黑遮罩（和改动前完全一致）。
+    // Canvas.drawVertices 从 API 29 起支持硬件加速，旧系统用纯黑遮罩避免逐帧软件三角化。
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
         Box(modifier.background(Color.Black.copy(alpha = FALLBACK_SCRIM_ALPHA)))
         return

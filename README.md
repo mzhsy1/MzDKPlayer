@@ -181,7 +181,7 @@ MzDKPlayer 支持音频直通功能，可以将原始音频信号（源码）直
 
 ### 方式一：下载安装 APK
 
-> 适合只想在电视上使用的用户，不需要任何开发环境。
+> 安装前请确认系统为 Android 7.0（API 24）及以上。Android 6.0 电视请参见[最低要求](#最低要求)。
 >
 > 📱 **Releases 同时提供电视端（`app-tv-*-release.apk`）与手机端（`app-phone-*-release.apk`）安装包**；两端 `applicationId` 不同，可以同机安装。
 
@@ -212,7 +212,7 @@ adb install -r app-arm64-v8a-release.apk
 | --- | --- | --- |
 | JDK | **17 或更高** | 源码与目标字节码均为 Java 17 |
 | Kotlin 工具链 | JDK 21 | 项目声明了 `jvmToolchain(21)`，本机没有时 Gradle 会自动下载 |
-| Android SDK | **compileSdk 37** | 需要装 `Android SDK Platform 37` 与 `Build-Tools` |
+| Android SDK | **compileSdk 37.1** | 需要安装 `platforms;android-37.1` 和 Android SDK Build-Tools |
 | Gradle | 9.7.1 | 用仓库自带的 `gradlew` 即可，无需单独安装 |
 | Android Studio | 最新稳定版 | 可选，命令行也能完整构建 |
 
@@ -410,15 +410,15 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 
 | 分类 | 选型 | 版本 |
 | --- | --- | --- |
-| 语言 | Kotlin | 2.4.20 |
-| 构建 | Gradle / AGP / KSP | 9.7.1 / 9.4.0 / 2.3.9 |
-| 界面 | Jetpack Compose：电视端用 Compose for TV（`tv-foundation` / `tv-material`），手机端用 Material 3 + Navigation Compose | Compose BOM 2026.09.00 / Navigation 2.9.8 |
-| 播放内核 | Media3 ExoPlayer + libVLC（双引擎，统一抽象层） | 1.11.1 / 3.7.7 |
+| 语言 | Kotlin | 2.5.0 |
+| 构建 | Gradle / AGP / KSP | 9.7.1 / 9.5.3 / 2.3.16 |
+| 界面 | 电视端用 Compose for TV，手机端用 Material 3，两端共用 Navigation Compose | Compose BOM 2026.12.00 / Navigation 2.10.2 |
+| 播放内核 | Media3 ExoPlayer + libVLC（双引擎，统一抽象层） | 1.11.2 / 3.7.8 |
 | 弹幕 | AKDanmaku + libGDX / Ashley | — |
 | 数据库 | Room 3（`androidx.room3`，跑在 SQLiteDriver 上） | 3.0.3 |
-| 偏好存储 | DataStore Preferences | 1.2.1 |
+| 偏好存储 | DataStore Preferences | 1.3.0 |
 | 网络 | smbj (SMB) / commons-net (FTP) / sardine (WebDAV) / nfs-client (NFS) / OkHttp | — |
-| 图片加载 | Coil 3 | 3.6.3 |
+| 图片加载 | Coil 3 | 3.7.0 |
 | 内置服务 | NanoHTTPD（本地代理 + 手机遥控页）、ZXing（二维码） | — |
 | 元数据 | Retrofit + Gson（TMDB）、OkHttp + Gson（国内刮削源）、jaudiotagger（音频标签） | — |
 
@@ -465,8 +465,8 @@ app/src/phone/java/org/mz/mzdkplayer/ui/phone/   # 手机端 flavor（只用 and
 └── screen/                 # 首页 / 文件 / 各协议浏览 / 播放 / 设置
 ```
 
-两套设计系统**零交叉**：`:core` 不依赖任何 Material 库，电视端只引 `androidx.tv.material3`（compose 1.12.x），
-手机端只引 `androidx.compose.material3` 1.5.0-alpha（会带进 compose 1.13.0-alpha），依赖按 variant 解析、互不污染。
+两个模块共用 Compose BOM。电视端使用 `androidx.tv.material3`，手机端使用 `androidx.compose.material3`，
+各自的 Material 依赖只在对应的 flavor 中声明，`:core` 不直接依赖这两套组件。
 
 `core/src/test/java/org/mz/mzdkplayer/` 下为纯 JVM 单元测试。
 
@@ -540,9 +540,11 @@ app/src/phone/java/org/mz/mzdkplayer/ui/phone/   # 手机端 flavor（只用 and
 
 - **芯片组**：晶晨S905L或同等性能芯片
 - **内存**：1GB RAM
-- **系统**：Android 6.0 (API 23) 及以上（`minSdk = 23`），遥控操作体验需要电视 / 盒子的方向键支持
+- **系统**：电视端和手机端均需 Android 7.0（API 24）及以上。电视或盒子需支持遥控器方向键。
 
-> 📱 **手机端**：`minSdk = 24`（Android 7.0 及以上）—— 比电视端高一级，因为手机端的 Material 3 Expressive 依赖里 `material3-ripple` 自身要求 24；全部为触屏操作、不需要遥控器；`applicationId` 与电视端不同，两者可以同时安装。
+> Android 6.0（API 23）的电视和盒子请使用 `minSDK23` 维护分支构建电视端。
+
+> 📱 **手机端**支持触屏操作，无需遥控器。手机端和电视端的包名不同，可以同时安装。
 
 > ⚠️ **注意**：代码写的烂，不会优化，能跑就成功，都是bug，设备性能不足可能导致视频与弹幕播放卡顿，或无法正常播放高码率视频
 

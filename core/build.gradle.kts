@@ -16,11 +16,10 @@ plugins {
 android {
     namespace = "org.mz.mzdkplayer.core"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
-        // 共享库取两端里更低的那个：电视端 23（`app` 的 defaultConfig）、手机端 24（`phone` flavor），
-        // 依赖方的下限高于被依赖方即可，所以这里保持 23，不跟着手机端一起抬高。
-        minSdk = 23
+        minSdk = 24
 
         val localProperties = rootProject.file("local.properties")
         val properties = Properties().apply {
@@ -64,6 +63,7 @@ dependencies {
 
     // Compose 只用到 ui / foundation / runtime（Modifier、Color、Canvas、remember…），
     // 刻意不引 material3：材质版本由 app 的两个 flavor 各自决定。
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.foundation)
 
@@ -123,7 +123,7 @@ dependencies {
     // 电视端「手机扫码遥控」要直接 start/stop 这个服务，而它是 NanoHTTPD 的子类
     api(libs.nanohttpd)
     implementation(libs.core)
-    implementation(libs.androidx.palette.ktx)
+    implementation(libs.androidx.palette)
     implementation(libs.logback.android)
 
     testImplementation(libs.junit)

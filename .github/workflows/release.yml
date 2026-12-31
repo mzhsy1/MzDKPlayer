@@ -103,7 +103,7 @@ jobs:
           java-version: '21'
 
       # runner 自带 Android SDK 与已接受的 licenses。
-      # 注意平台包名带 minor 版本：compileSdk = 37 对应 packages 里的 platforms;android-37.0。
+      # Compose 和 Coil 需要 Android SDK Platform 37.1。
       # 故意不依赖第三方 setup-android action，少一层会过期的依赖。
       - name: 准备 Android SDK
         if: steps.guard.outputs.publish == 'true'
@@ -124,7 +124,7 @@ jobs:
           yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null 2>&1 || true
           # rc / canary 版本要带 channel，AGP 9 用的 build-tools 就是 36.1.0-rc1 这类
           yes | "$sdkmanager" --sdk_root="$sdk" --channel=3 --licenses >/dev/null 2>&1 || true
-          for pkg in "platforms;android-37.0" "build-tools;36.1.0-rc1" "build-tools;37.0.0"; do
+          for pkg in "platforms;android-37.1" "build-tools;36.1.0-rc1" "build-tools;37.0.0"; do
             out="$("$sdkmanager" --sdk_root="$sdk" --channel=3 "$pkg" 2>&1)" || {
               echo "$out" | tail -n 5
               echo "::warning title=预装 $pkg 失败::$(echo "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-300)"
@@ -251,7 +251,9 @@ jobs:
 
           ---
 
-          **怎么选包**：64 位电视 / 盒子选 `app-tv-arm64-v8a-release.apk`；老旧 32 位设备选 `app-tv-armeabi-v7a-release.apk`；不确定就选 `app-tv-universal-release.apk`（体积最大，但一定能装）。
+          **系统要求**　电视或盒子需运行 Android 7.0（API 24）及以上版本。Android 6.0（API 23）由 `minSDK23` 分支维护。
+
+          **怎么选包**　64 位系统选 `app-tv-arm64-v8a-release.apk`，32 位系统选 `app-tv-armeabi-v7a-release.apk`，不确定系统架构时选 `app-tv-universal-release.apk`。
 
           本版本由 GitHub Actions 自动构建，版本号取自 `app/build.gradle.kts` 的 `versionName`。
           MD
