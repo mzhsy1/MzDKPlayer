@@ -14,12 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,6 +43,7 @@ import org.mz.mzdkplayer.viewmodel.NFSConViewModel
 import org.mz.mzdkplayer.viewmodel.NFSListViewModel // 假设你也有一个管理 NFS 连接列表的 ViewModel
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.ui.screen.common.RemoteInputQRPanel
+import org.mz.mzdkplayer.ui.screen.common.fillFromRemote
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.ui.screen.common.ConnectionFormCard
 import org.mz.mzdkplayer.ui.screen.common.ConnectionStatusPill
@@ -77,13 +77,27 @@ fun NFSConScreen(
     }
 
     // 用户输入状态 - NFS 需要服务器地址和导出路径
-    var serverAddress by remember { mutableStateOf(editingConnection?.serverAddress ?: "") } // NFS 服务器地址
-    var shareName by remember { mutableStateOf(editingConnection?.shareName ?: "") } // NFS 导出路径
-    var aliasName by remember { mutableStateOf(editingConnection?.name ?: "") } // 连接别名
+    val serverAddressField = remember(connectionId) { TextFieldState(editingConnection?.serverAddress ?: "") } // NFS 服务器地址
+    val shareNameField = remember(connectionId) { TextFieldState(editingConnection?.shareName ?: "") } // NFS 导出路径
+    val aliasNameField = remember(connectionId) { TextFieldState(editingConnection?.name ?: "") } // 连接别名
 
     // 用于控制键盘
     val keyboardController = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
+
+    fun readConnection(id: String? = null): NFSConnection? {
+        keyboardController?.hide()
+        val serverAddress = serverAddressField.text.toString()
+        val shareName = shareNameField.text.toString()
+        val aliasName = aliasNameField.text.toString()
+        if (!Tools.validateConnectionParams(serverAddress, shareName, aliasName)) return null
+        return NFSConnection(
+            id = id ?: UUID.randomUUID().toString(),
+            name = aliasName.ifBlank { context.getString(R.string.ui_label_unnamed_nfs_connection) },
+            serverAddress = serverAddress,
+            shareName = shareName
+        )
+    }
 
     Row(modifier = Modifier.fillMaxSize()) {
         // 左侧：连接配置和控制面板
@@ -102,25 +116,22 @@ fun NFSConScreen(
 
             ConnectionFormCard(title = stringResource(R.string.ui_label_nfs_file_sharing)) {
                 TvTextField(
-                    value = serverAddress,
-                    onValueChange = { serverAddress = it },
+                    state = serverAddressField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_server_address),
                     placeholder = stringResource(R.string.ui_label_nfs_server_address),
                 )
 
                 TvTextField(
-                    value = shareName,
-                    onValueChange = { shareName = it },
+                    state = shareNameField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_shared_directory),
                     placeholder = stringResource(R.string.ui_label_nfs_export_path),
                 )
 
                 TvTextField(
-                    value = aliasName,
+                    state = aliasNameField,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = { aliasName = it },
                     label = stringResource(R.string.ui_label_connection_alias),
                 )
             }
@@ -138,20 +149,8 @@ fun NFSConScreen(
                         .padding(end = 8.dp), // 平分宽度并加右边距
                     enabled = connectionStatus != FileConnectionStatus.Connecting, // 连接中时禁用
                     onClick = {
-                        keyboardController?.hide() // 隐藏键盘
-                        if (!Tools.validateConnectionParams(serverAddress, shareName, aliasName = aliasName)) {
-                            return@MyIconButton
-                        }
-                        // 创建临时连接对象用于测试
-                        val tempConnection = NFSConnection(
-                            id = UUID.randomUUID().toString(), // 临时 ID
-                            name = aliasName,
-                            serverAddress = serverAddress,
-                            shareName
-
-                        )
-                        nfsConViewModel.connectToNFS(tempConnection, true)
-                        // nfsConViewModel.listFiles("/")
+                        val connection = readConnection() ?: return@MyIconButton
+                        nfsConViewModel.connectToNFS(connection, true)
                     },
                 )
 
@@ -163,22 +162,11 @@ fun NFSConScreen(
                         .weight(1f)
                         .padding(start = 8.dp), // 平分宽度并加左边距
                     onClick = {
-                        keyboardController?.hide()
-                        if (!Tools.validateConnectionParams(serverAddress, shareName,aliasName=aliasName)) {
-                            return@MyIconButton
-                        }
-                        // 创建 NfsConnection 数据对象
-                        val newConnection = NFSConnection(
-                            id = editingConnection?.id ?: UUID.randomUUID().toString(),
-                            name = aliasName.ifBlank { context.getString(R.string.ui_label_unnamed_nfs_connection)  },
-                            serverAddress = serverAddress,
-                            shareName
-                        )
+                        val newConnection = readConnection(editingConnection?.id) ?: return@MyIconButton
                         val editing = editingConnection
                         if (editing != null) {
-                            // 编辑模式：只改了别名这类非连接信息时，不必重新测试连接
-                            val networkChanged = serverAddress != editing.serverAddress ||
-                                    shareName != editing.shareName
+                            val networkChanged = newConnection.serverAddress != editing.serverAddress ||
+                                    newConnection.shareName != editing.shareName
                             if (networkChanged && !nfsConViewModel.isConnected()) {
                                 showToast(context, context.getString(R.string.ui_label_save_after_successful_connection))
                                 return@MyIconButton
@@ -199,7 +187,7 @@ fun NFSConScreen(
                         } else {
                             showToast(context, context.getString(R.string.ui_label_save_after_successful_connection))
                         }
-                        Log.d("NfsConScreen", "保存连接: $aliasName")
+                        Log.d("NfsConScreen", "保存连接: ${newConnection.name}")
                     },
                 )
             }
@@ -360,11 +348,9 @@ fun NFSConScreen(
                 is FileConnectionStatus.Disconnected -> {
                     // 未连接时显示
                     RemoteInputQRPanel { config ->
-                        // WebDav 可能字段含义不同，这里灵活映射
-                        // 比如 config.ip 映射给 baseUrl
-                        config.ip?.let { if(it.isNotBlank())  serverAddress= it} // 甚至可以拼接
-                        config.aliasName?.let { if(it.isNotBlank()) aliasName = it }
-                        config.shareName?.let { if(it.isNotBlank()) shareName = it }
+                        serverAddressField.fillFromRemote(config.ip)
+                        aliasNameField.fillFromRemote(config.aliasName)
+                        shareNameField.fillFromRemote(config.shareName)
 
                     }
                 }

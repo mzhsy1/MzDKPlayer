@@ -1,107 +1,109 @@
 package org.mz.mzdkplayer.ui.audioplayer.components
 
-
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import android.media.audiofx.Visualizer
 import android.util.Log
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
-import kotlin.math.ln
-import kotlin.math.log10
-import kotlin.math.pow
-
 
 @Composable
-fun AudioVisualizer(
-    audioSessionId: Int,
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier,
-    barCount: Int = 50,
-    color: Color = Color.Cyan
-) {
-    var tick by remember { mutableLongStateOf(0L) }
-    val fftData = remember { mutableStateOf(ByteArray(0)) }
-    val lastHeights = remember { FloatArray(barCount) }
+internal fun AudioVisualizer(audioSessionId: Int, modifier: Modifier = Modifier) {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    if (audioSessionId <= 0 || !lifecycle.isAtLeast(Lifecycle.State.STARTED)) return
 
-    DisposableEffect(audioSessionId) {
-        if (audioSessionId <= 0) return@DisposableEffect onDispose {}
-        val visualizer = Visualizer(audioSessionId).apply {
-            // 减小 captureSize 有助于提高刷新灵敏度，尝试用 512 或 1024
-            captureSize = 512
-            setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                override fun onWaveFormDataCapture(v: Visualizer?, w: ByteArray?, s: Int) {}
-                override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, s: Int) {
-                    if (fft != null && isPlaying) {
-                        fftData.value = fft
-                        tick = System.nanoTime()
-                    }
-                }
-            }, Visualizer.getMaxCaptureRate() / 2, false, true)
-            enabled = true
+    val spectrum = remember(audioSessionId) { AudioSpectrum() }
+    val frame = remember(spectrum) { mutableLongStateOf(0L) }
+    LaunchedEffect(spectrum) {
+        val capture = launch(Dispatchers.IO) { captureSpectrum(audioSessionId, spectrum) }
+        var previous = 0L
+        while (capture.isActive) {
+            withFrameNanos { now ->
+                val elapsedMs = if (previous == 0L) 16f else (now - previous) / 1_000_000f
+                previous = now
+                if (spectrum.advance(elapsedMs)) frame.longValue = now
+            }
         }
-        onDispose {
-            visualizer.enabled = false
-            visualizer.release()
-        }
+        // 采集设备失效时清掉最后一帧，避免条形停在屏幕上。
+        frame.longValue = 0L
     }
 
-    Canvas(modifier = modifier) {
-        val refresh = tick
-        val data = fftData.value
-        if (data.isEmpty()) return@Canvas
-
-        val gap = 2.dp.toPx()
-        val barWidth = (size.width - (barCount - 1) * gap) / barCount
-        val cornerRadius = CornerRadius(barWidth / 2, barWidth / 2)
-
-        // FFT 数据长度通常为 captureSize
-        val n = data.size / 2
-
-        for (i in 0 until barCount) {
-            // 1. 改进采样索引：Android FFT 前几位是极低频，跳过第0位(直流分量)
-            // 使用幂函数曲线采样，让低频占比例缩小，高频占比例增大
-            val fraction = i.toFloat() / barCount
-            val index = (fraction.toDouble().pow(1.5) * (n - 2)).toInt().coerceIn(1, n - 1)
-
-            val r = data[index * 2].toFloat()
-            val img = data[index * 2 + 1].toFloat()
-            val magnitude = hypot(r, img)
-
-            // 2. 核心改进：指数级增益补偿 (Boost)
-            // i 越往右（高频），补偿系数越大。Math.pow 让右侧补偿呈指数上升
-            val multiplier = 1.0f + fraction.toDouble().pow(2.0).toFloat() * 15f
-
-            // 静音时回落到底边，避免在控制区下沿留下一排固定圆点。
-            val targetHeight = (magnitude * multiplier * (size.height / 100f)).coerceAtMost(size.height)
-
-            // 4. 平滑算法：上升快，下降慢
-            val currentHeight = if (targetHeight >= lastHeights[i]) {
-                // 上升：取目标值和旧值的中值，减少跳变感
-                (targetHeight + lastHeights[i]) / 2f
-            } else {
-                // 下降：模拟重力下落
-                lastHeights[i] * 0.82f
-            }
-            lastHeights[i] = currentHeight
-            if (currentHeight < 1f) continue
-
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(i * (barWidth + gap), size.height - currentHeight),
-                size = Size(barWidth, currentHeight),
-                cornerRadius = cornerRadius
+    // 限制每帧重绘范围，频谱变化不需要重新绘制唱片、歌词和整个背景。
+    Spacer(modifier.graphicsLayer { clip = true }.drawWithCache {
+        val pitch = size.width / AudioSpectrum.BAR_COUNT
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = pitch * 0.58f
+            strokeCap = Paint.Cap.ROUND
+            shader = LinearGradient(
+                0f, 0f, 0f, size.height,
+                VinylAccent.copy(alpha = 0.58f).toArgb(),
+                VinylAccent.copy(alpha = 0.09f).toArgb(),
+                Shader.TileMode.CLAMP
             )
         }
+        val lines = FloatArray(AudioSpectrum.BAR_COUNT * 4)
+        val bottom = size.height + paint.strokeWidth / 2f
+        onDrawBehind {
+            if (frame.longValue == 0L) return@onDrawBehind
+            var count = 0
+            for (i in 0 until AudioSpectrum.BAR_COUNT) {
+                val height = spectrum.heightAt(i) * size.height
+                if (height < 1f) continue
+                val x = (i + 0.5f) * pitch
+                lines[count++] = x
+                lines[count++] = bottom
+                lines[count++] = x
+                lines[count++] = bottom - height
+            }
+            if (count > 0) drawIntoCanvas { it.nativeCanvas.drawLines(lines, 0, count, paint) }
+        }
+    })
+}
+
+/** 在后台按独立节奏读取 FFT，复用同一个数组，不持有系统回调中的临时数据。 */
+private suspend fun captureSpectrum(audioSessionId: Int, spectrum: AudioSpectrum) {
+    try {
+        val visualizer = Visualizer(audioSessionId)
+        try {
+            val range = Visualizer.getCaptureSizeRange()
+            val size = 512.coerceIn(range[0], range[1])
+            if (visualizer.setCaptureSize(size) != Visualizer.SUCCESS ||
+                visualizer.setEnabled(true) != Visualizer.SUCCESS
+            ) return
+            val fft = ByteArray(size)
+            while (currentCoroutineContext().isActive) {
+                if (visualizer.getFft(fft) != Visualizer.SUCCESS) break
+                spectrum.submit(fft)
+                delay(50)
+            }
+        } finally {
+            visualizer.release()
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: RuntimeException) {
+        // 部分电视没有实现 Visualizer，或播放中权限、音频会话失效。
+        Log.w("AudioVisualizer", "Spectrum unavailable for session $audioSessionId", error)
     }
 }

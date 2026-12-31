@@ -18,13 +18,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +47,8 @@ import org.mz.mzdkplayer.viewmodel.FTPListViewModel // 引入 FTP List ViewModel
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.ui.screen.common.MzToast
 import org.mz.mzdkplayer.ui.screen.common.RemoteInputQRPanel
+import org.mz.mzdkplayer.ui.screen.common.fillFromRemote
+import org.mz.mzdkplayer.ui.screen.common.PortInput
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.ui.screen.common.ConnectionFormCard
 import org.mz.mzdkplayer.ui.screen.common.ConnectionStatusPill
@@ -85,16 +86,38 @@ fun FTPConScreen(
     }
 
     // 用户输入状态 - 注意 FTP 需要服务器地址和端口
-    var server by remember { mutableStateOf(editingConnection?.ip ?: "") } // 服务器地址
-    var port by remember { mutableStateOf((editingConnection?.port ?: 21).toString()) } // FTP 端口，默认 21
-    var username by remember { mutableStateOf(editingConnection?.username ?: "") }
-    var password by remember { mutableStateOf(editingConnection?.password ?: "") }
-    var aliasName by remember { mutableStateOf(editingConnection?.name ?: "") } // 连接别名
-    var shareName by remember { mutableStateOf(editingConnection?.shareName ?: "") } // FTP 共享文件夹名称
+    val serverField = remember(connectionId) { TextFieldState(editingConnection?.ip ?: "") } // 服务器地址
+    val portField = remember(connectionId) { TextFieldState((editingConnection?.port ?: 21).toString()) } // FTP 端口，默认 21
+    val usernameField = remember(connectionId) { TextFieldState(editingConnection?.username ?: "") }
+    val passwordField = remember(connectionId) { TextFieldState(editingConnection?.password ?: "") }
+    val aliasNameField = remember(connectionId) { TextFieldState(editingConnection?.name ?: "") } // 连接别名
+    val shareNameField = remember(connectionId) { TextFieldState(editingConnection?.shareName ?: "") } // FTP 共享文件夹名称
 
     // 用于控制键盘
     val keyboardController = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
+
+    fun readConnection(): FTPConnection? {
+        keyboardController?.hide()
+        val server = serverField.text.toString()
+        val shareName = shareNameField.text.toString()
+        val aliasName = aliasNameField.text.toString()
+        if (!Tools.validateConnectionParams(server, shareName, aliasName)) return null
+        val port = portField.text.toString().ifEmpty { "21" }.toIntOrNull()
+        if (port == null || port !in 1..65535) {
+            toastState.show(context.getString(R.string.ui_label_smb_port_invalid), coroutineScope)
+            return null
+        }
+        return FTPConnection(
+            id = editingConnection?.id ?: UUID.randomUUID().toString(),
+            name = aliasName.ifBlank { context.getString(R.string.ui_label_unnamed_ftp_connection) },
+            ip = server,
+            username = usernameField.text.toString(),
+            password = passwordField.text.toString(),
+            shareName = shareName,
+            port = port
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -117,51 +140,41 @@ fun FTPConScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     TvTextField(
-                        value = server,
-                        onValueChange = { server = it },
+                        state = serverField,
                         modifier = Modifier.weight(0.65f),
                         label = stringResource(R.string.ui_label_server_address),
                         placeholder = stringResource(R.string.ui_label_ip_address_example),
                     )
 
                     TvTextField(
-                        value = port,
-                        onValueChange = { newValue ->
-                            // 简单校验端口号为数字，允许空值
-                            if (newValue.all { it.isDigit() } || newValue.isEmpty()) {
-                                port = newValue
-                            }
-                        },
+                        state = portField,
+                        inputTransformation = PortInput,
                         modifier = Modifier.weight(0.35f),
                         label = stringResource(R.string.ui_label_port_example),
                     )
                 }
 
                 TvTextField(
-                    value = username,
-                    onValueChange = { username = it },
+                    state = usernameField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_username),
                 )
 
                 TvTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                    state = passwordField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_password),
                     isPassword = true,
                 )
 
                 TvTextField(
-                    value = aliasName,
+                    state = aliasNameField,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = { aliasName = it },
                     label = stringResource(R.string.ui_label_connection_alias),
                 )
 
                 TvTextField(
-                    value = shareName,
-                    onValueChange = { shareName = it },
+                    state = shareNameField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_initial_shared_folder_name),
                 )
@@ -177,12 +190,10 @@ fun FTPConScreen(
                     modifier = Modifier.weight(1f) .padding(end = 8.dp), // 可选：加点右边距，避免贴太紧,//  平分宽度,
                     enabled = connectionStatus != FileConnectionStatus.Connecting, // 连接中时禁用
                     onClick = {
-                        keyboardController?.hide() // 隐藏键盘
-                        if (!Tools.validateConnectionParams(server, shareName = shareName, aliasName = aliasName)) {
-                            return@MyIconButton
-                        }
-                        val portInt = port.toIntOrNull() ?: 21 // 转换端口，失败则默认 21
-                        ftpConViewModel.connectToFTP(server, portInt, username, password, shareName)
+                        val connection = readConnection() ?: return@MyIconButton
+                        ftpConViewModel.connectToFTP(
+                            connection.ip, connection.port, connection.username, connection.password, connection.shareName
+                        )
                     },
                 )
 
@@ -193,31 +204,11 @@ fun FTPConScreen(
                     // 只有在已连接时才允许保存
                     // enabled = connectionStatus is FileConnectionStatus.Connected,
                     onClick = {
-
-                        keyboardController?.hide()
-                        // 验证必填项
-                        if (!Tools.validateConnectionParams(server, shareName = shareName, aliasName = aliasName)) {
-                            return@MyIconButton
-                        }
-                        val portInt = port.toIntOrNull() ?: 21 // 保存时也转换端口，空值则默认 21
-                        // 创建 FTPConnection 数据对象
-                        val newConnection = FTPConnection(
-                            id = editingConnection?.id ?: UUID.randomUUID().toString(),
-                            name = aliasName.ifBlank { context.getString(R.string.ui_label_unnamed_ftp_connection)},
-                            ip = server, // 使用 ip 字段存储服务器地址
-                            username = username,
-                            password = password, // 再次提醒：明文存储不安全
-                            shareName = shareName ,// 存储共享文件夹名称
-                            port = portInt
-                        )
+                        val newConnection = readConnection() ?: return@MyIconButton
                         val editing = editingConnection
                         if (editing != null) {
-                            // 编辑模式：只改了别名这类非连接信息时，不必重新测试连接
-                            val networkChanged = server != editing.ip ||
-                                    portInt != editing.port ||
-                                    username != editing.username ||
-                                    password != editing.password ||
-                                    shareName != editing.shareName
+                            // 别名以外的连接参数有变化才需要重新测试。
+                            val networkChanged = newConnection.copy(name = editing.name) != editing
                             if (networkChanged && !ftpConViewModel.isConnected()) {
                                 toastState.show(context.getString(R.string.ui_label_save_after_successful_connection), coroutineScope)
                                 return@MyIconButton
@@ -234,7 +225,7 @@ fun FTPConScreen(
                         } else {
                             toastState.show(context.getString(R.string.ui_label_save_after_successful_connection), coroutineScope)
                         }
-                        Log.d("FtpConScreen", "保存连接: $aliasName")
+                        Log.d("FtpConScreen", "保存连接: ${newConnection.name}")
                     },
                 )
             }
@@ -395,13 +386,11 @@ fun FTPConScreen(
             is FileConnectionStatus.Disconnected -> {
                 // 未连接时显示
                 RemoteInputQRPanel { config ->
-                    // WebDav 可能字段含义不同，这里灵活映射
-                    // 比如 config.ip 映射给 baseUrl
-                    config.ip?.let { if(it.isNotBlank()) server =it } // 甚至可以拼接
-                    config.username?.let { if(it.isNotBlank()) username = it }
-                    config.password?.let { if(it.isNotBlank()) password = it }
-                    config.aliasName?.let { if(it.isNotBlank()) aliasName = it }
-                    config.shareName?.let { if(it.isNotBlank()) shareName = it }
+                    serverField.fillFromRemote(config.ip)
+                    usernameField.fillFromRemote(config.username)
+                    passwordField.fillFromRemote(config.password)
+                    aliasNameField.fillFromRemote(config.aliasName)
+                    shareNameField.fillFromRemote(config.shareName)
                 }
             }
             else -> {

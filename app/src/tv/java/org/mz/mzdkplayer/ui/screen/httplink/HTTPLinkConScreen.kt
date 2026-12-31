@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import org.mz.mzdkplayer.viewmodel.HTTPLinkListViewModel // 假设你也有一�
 import org.mz.mzdkplayer.ui.screen.common.MyIconButton
 import org.mz.mzdkplayer.ui.screen.common.MzToast
 import org.mz.mzdkplayer.ui.screen.common.RemoteInputQRPanel
+import org.mz.mzdkplayer.ui.screen.common.fillFromRemote
 import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.ui.screen.common.ConnectionFormCard
 import org.mz.mzdkplayer.ui.screen.common.ConnectionStatusPill
@@ -77,13 +79,15 @@ fun HTTPLinkConScreen(
     }
 
     // 用户输入状态 - HTTPLink 需要服务器地址和共享名称
-    var serverAddress by remember { mutableStateOf(editingConnection?.serverAddress ?: "") } // HTTP 服务器地址 (例如 http://192.168.1.4:81)
-    var shareName by remember { mutableStateOf(editingConnection?.shareName ?: "") } // HTTPLink 共享路径 (例如 /movies)
-    var aliasName by remember { mutableStateOf(editingConnection?.name ?: "") } // 连接别名
+    val serverAddressField = remember(connectionId) { TextFieldState(editingConnection?.serverAddress ?: "") } // HTTP 服务器地址 (例如 http://192.168.1.4:81)
+    val shareNameField = remember(connectionId) { TextFieldState(editingConnection?.shareName ?: "") } // HTTPLink 共享路径 (例如 /movies)
+    val aliasNameField = remember(connectionId) { TextFieldState(editingConnection?.name ?: "") } // 连接别名
 
     // 用于控制键盘
     val keyboardController = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
+    val serverAddress = serverAddressField.text.toString()
+    val shareName = shareNameField.text.toString()
     var currentPath by remember { mutableStateOf("") }
     Row(modifier = Modifier.fillMaxSize()) {
         // 左侧：连接配置和控制面板
@@ -102,25 +106,22 @@ fun HTTPLinkConScreen(
 
             ConnectionFormCard(title = stringResource(R.string.ui_label_nginx_file_sharing)) {
                 TvTextField(
-                    value = serverAddress,
-                    onValueChange = { serverAddress = it },
+                    state = serverAddressField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_server_address),
                     placeholder = "http://192.168.1.4:81",
                 )
 
                 TvTextField(
-                    value = shareName,
-                    onValueChange = { shareName = it },
+                    state = shareNameField,
                     modifier = Modifier.fillMaxWidth(),
                     label = stringResource(R.string.ui_label_shared_directory),
                     placeholder = stringResource(R.string.ui_label_http_link_shared_path),
                 )
 
                 TvTextField(
-                    value = aliasName,
+                    state = aliasNameField,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = { aliasName = it },
                     label = stringResource(R.string.ui_label_connection_alias),
                 )
             }
@@ -137,6 +138,7 @@ fun HTTPLinkConScreen(
                         .weight(1f)
                         .padding(end = 8.dp), // 平分宽度并加右边距
                     onClick = {
+                        val aliasName = aliasNameField.text.toString()
                         keyboardController?.hide() // 隐藏键盘
                         currentPath =""
                         if (!Tools.validateConnectionParams(serverAddress, shareName = shareName,aliasName=aliasName)){
@@ -170,6 +172,7 @@ fun HTTPLinkConScreen(
                     // 只有在已连接时才允许保存
                     //enabled = connectionStatus is FileConnectionStatus.Connected,
                     onClick = {
+                        val aliasName = aliasNameField.text.toString()
                         keyboardController?.hide()
                         currentPath =""
                         if (!Tools.validateConnectionParams(serverAddress, shareName = shareName,aliasName=aliasName)) {
@@ -345,11 +348,9 @@ fun HTTPLinkConScreen(
                 else if (connectionStatus is FileConnectionStatus.Disconnected) {
                     // 未连接时显示
                     RemoteInputQRPanel { config ->
-                        // WebDav 可能字段含义不同，这里灵活映射
-                        // 比如 config.ip 映射给 baseUrl
-                        config.ip?.let { if(it.isNotBlank())  serverAddress= it} // 甚至可以拼接
-                        config.aliasName?.let { if(it.isNotBlank()) aliasName = it }
-                        config.shareName?.let { if(it.isNotBlank()) shareName = it }
+                        serverAddressField.fillFromRemote(config.ip)
+                        aliasNameField.fillFromRemote(config.aliasName)
+                        shareNameField.fillFromRemote(config.shareName)
 
                     }
                 }

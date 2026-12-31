@@ -33,7 +33,7 @@ import org.mz.mzdkplayer.common.handleDPadKeyEvents
 
 @Composable
 internal fun AudioPlayerControllerIndicator(
-    progress: Float,
+    progress: () -> Float,
     onStep: (Int) -> Unit,
     onTogglePlayback: () -> Unit,
     modifier: Modifier = Modifier
@@ -43,7 +43,7 @@ internal fun AudioPlayerControllerIndicator(
     Canvas(
         modifier = modifier
             .height(22.dp)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
             .onFocusChanged { focused = it.isFocused }
             .handleDPadKeyEvents(
                 onLeft = { onStep(-1) },
@@ -55,7 +55,7 @@ internal fun AudioPlayerControllerIndicator(
         val inset = 7.dp.toPx()
         val start = Offset(inset, center.y)
         val end = Offset(size.width - inset, center.y)
-        val thumb = Offset(inset + (end.x - inset) * progress, center.y)
+        val thumb = Offset(inset + (end.x - inset) * progress(), center.y)
         val stroke = (3f + emphasis * 2f).dp.toPx()
         drawLine(VinylWhite.copy(alpha = 0.23f + emphasis * 0.24f), start, end, stroke, StrokeCap.Round)
         drawLine(VinylAccent, start, thumb, stroke, StrokeCap.Round)

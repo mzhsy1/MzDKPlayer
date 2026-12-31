@@ -1,30 +1,41 @@
 package org.mz.mzdkplayer.ui.screen.common
 
-
-import org.mz.mzdkplayer.common.MzToastManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.MultiFormatWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
-import org.mz.mzdkplayer.tool.server.RemoteConfig
-import org.mz.mzdkplayer.tool.server.RemoteInputServer
+import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.tool.Tools
+import org.mz.mzdkplayer.tool.server.RemoteConfig
+
+private data class RemoteInputState(
+    val url: String? = null,
+    val qrCode: ImageBitmap? = null,
+    val error: Int? = null,
+)
+
+// 手机端留空的字段不覆盖当前输入。SMB 端口可以主动清空，单独处理。
+internal fun TextFieldState.fillFromRemote(text: String?) {
+    if (!text.isNullOrBlank()) setTextAndPlaceCursorAtEnd(text)
+}
 
 /**
  * 通用组件：显示二维码并启动本地 HTTP 服务器接收手机输入
@@ -38,42 +49,39 @@ fun RemoteInputQRPanel(
     onReceiveConfig: (RemoteConfig) -> Unit
 ) {
     val context = LocalContext.current
-    var qrCodeBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var serverUrl by remember { mutableStateOf("") }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val currentOnReceive by rememberUpdatedState(onReceiveConfig)
+    val panel = produceState(RemoteInputState(), context, includePort) {
+        value = RemoteInputState()
+        withContext(Dispatchers.IO) {
+            val localIp = Tools.getLocalIpAddress()
+            if (localIp == null) {
+                value = RemoteInputState(error = R.string.ui_label_no_wifi_or_cannot_get_ip)
+                return@withContext
+            }
 
-    // 管理 Server 生命周期
-    DisposableEffect(Unit) {
-        val localIp = Tools.getLocalIpAddress()
-        var serverInstance: RemoteInputServer? = null
-
-        if (localIp != null) {
-            // 尝试启动服务器 (使用之前定义的工具方法)
             val result = Tools.startServerOnAvailablePort(9382, includePort = includePort) { config ->
-                // 回调给父组件
-                onReceiveConfig(config)
-                // 可选：弹个吐司提示用户
-                MzToastManager.show(context.getString(R.string.ui_label_mobile_config_received))
+                if (isActive) {
+                    currentOnReceive(config)
+                    MzToastManager.show(context.getString(R.string.ui_label_mobile_config_received))
+                }
+            }
+            if (result == null) {
+                value = RemoteInputState(error = R.string.ui_label_port_occupied_cannot_start_service)
+                return@withContext
             }
 
-            if (result != null) {
-                serverInstance = result.first
-                val port = result.second
+            val (server, port) = result
+            // 在同一协程里持有服务器，生成二维码时退出页面也能释放端口。
+            try {
                 val url = "http://$localIp:$port"
-                serverUrl = url
-                // 生成二维码
-                qrCodeBitmap = Tools.generateQRCode(url)
-            } else {
-                errorMsg = context.getString(R.string.ui_label_port_occupied_cannot_start_service)
+                val qrCode = withContext(Dispatchers.Default) { Tools.generateQRCode(url) }
+                value = RemoteInputState(url, qrCode)
+                awaitCancellation()
+            } finally {
+                server.stop()
             }
-        } else {
-            errorMsg = context.getString(R.string.ui_label_no_wifi_or_cannot_get_ip)
         }
-
-        onDispose {
-            serverInstance?.stop()
-        }
-    }
+    }.value
 
     // UI 布局
     Column(
@@ -83,7 +91,7 @@ fun RemoteInputQRPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (qrCodeBitmap != null) {
+        if (panel.qrCode != null) {
             Text(
                 text = stringResource(R.string.ui_label_quick_input_via_mobile_qr_scan),
                 color = Color.White,
@@ -99,14 +107,17 @@ fun RemoteInputQRPanel(
                     .padding(12.dp)
             ) {
                 Image(
-                    bitmap = qrCodeBitmap!!,
-                    contentDescription = "Scan QR to input",
+                    bitmap = panel.qrCode,
+                    contentDescription = stringResource(R.string.ui_label_quick_input_via_mobile_qr_scan),
                     modifier = Modifier.size(240.dp)
                 )
             }
+        }
 
+        // 即使二维码生成失败，仍可在手机浏览器中直接打开服务地址。
+        if (panel.url != null) {
             Text(
-                text = stringResource(R.string.ui_label_or_access_via_browser,serverUrl),
+                text = stringResource(R.string.ui_label_or_access_via_browser, panel.url),
                 color = Color.LightGray,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 16.dp)
@@ -122,8 +133,8 @@ fun RemoteInputQRPanel(
         } else {
             // 错误或加载状态
             Text(
-                text = errorMsg ?: stringResource(R.string.ui_label_initializing_service),
-                color = if (errorMsg != null) Color.Red else Color.Gray,
+                text = stringResource(panel.error ?: R.string.ui_label_initializing_service),
+                color = if (panel.error != null) Color.Red else Color.Gray,
                 style = MaterialTheme.typography.bodyMedium
             )
         }

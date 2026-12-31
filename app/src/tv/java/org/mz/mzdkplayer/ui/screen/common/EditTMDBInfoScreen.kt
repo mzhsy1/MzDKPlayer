@@ -88,8 +88,8 @@ fun EditTMDBInfoScreen(
 
     // TV 专属状态：季号和集号
     // 如果提取结果为空，默认给 "1"
-    var seasonText by remember { mutableStateOf(initialInfo.season.ifEmpty { "1" }) }
-    var episodeText by remember { mutableStateOf(initialInfo.episode.ifEmpty { "1" }) }
+    val seasonText = rememberTextFieldState(initialInfo.season.ifEmpty { "1" })
+    val episodeText = rememberTextFieldState(initialInfo.episode.ifEmpty { "1" })
 
     val scope = rememberCoroutineScope()
     var saving by remember(decodedUri) { mutableStateOf(false) }
@@ -187,16 +187,16 @@ fun EditTMDBInfoScreen(
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(stringResource(R.string.ui_label_season), color = Color.LightGray, fontSize = 12.sp)
                         TvTextField(
-                            value = seasonText,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) seasonText = it },
+                            state = seasonText,
+                            inputTransformation = DigitsOnly,
                             placeholder = "1",
                         )
                     }
                     Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(stringResource(R.string.ui_label_episode), color = Color.LightGray, fontSize = 12.sp)
                         TvTextField(
-                            value = episodeText,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) episodeText = it },
+                            state = episodeText,
+                            inputTransformation = DigitsOnly,
                             placeholder = "1",
                         )
                     }
@@ -274,8 +274,8 @@ fun EditTMDBInfoScreen(
                                             val saved = movieViewModel.updateMediaMapping(
                                                 videoUri = decodedUri,
                                                 selectedMedia = item,
-                                                seasonNumber = seasonText.toIntOrNull() ?: 1,
-                                                episodeNumber = episodeText.toIntOrNull() ?: 1,
+                                                seasonNumber = seasonText.text.toString().toIntOrNull() ?: 1,
+                                                episodeNumber = episodeText.text.toString().toIntOrNull() ?: 1,
                                                 originalFileName = fileName,
                                             )
                                             saving = false

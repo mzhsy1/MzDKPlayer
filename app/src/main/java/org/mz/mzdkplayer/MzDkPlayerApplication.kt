@@ -1,6 +1,7 @@
 package org.mz.mzdkplayer
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
@@ -12,6 +13,9 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowPartialImage
+import coil3.request.maxBitmapSize
+import coil3.size.Size
 import okhttp3.OkHttpClient
 import org.mz.mzdkplayer.di.AppContext
 import org.mz.mzdkplayer.data.repository.AudioPlaylistRepository
@@ -34,9 +38,9 @@ class MzDkPlayerApplication: Application(), SingletonImageLoader.Factory {
     }
 
     /**
-     * 全局 Coil ImageLoader。
+     * 全局 Coil ImageLoader。电视端用于海报和剧照，原图查看与文件预览有独立的加载器。
      *
-     * 唯一的定制目的：**豆瓣图床的防盗链**。豆瓣图片要同时带对 `Referer` 和 `User-Agent` 才给图，
+     * 豆瓣图片要同时带对 `Referer` 和 `User-Agent` 才给图，
      * 缺一样就会「有的图能出来、有的出不来」（下面 [imageHttpClient] 有实测结论）。
      * 只有豆瓣域名会被加头，TMDB 等其它图床走原样请求。
      *
@@ -45,12 +49,20 @@ class MzDkPlayerApplication: Application(), SingletonImageLoader.Factory {
      * 再追加 ServiceLoader 的默认网络 Fetcher；`ComponentRegistry.newFetcher` 按顺序取第一个命中的），
      * 所以这里的 Fetcher 能稳定接管所有 http/https 图片。
      */
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context)
-            .components {
-                add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        val builder = ImageLoader.Builder(context).components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
+        }
+        if (BuildConfig.FLAVOR == "tv") {
+            // 系统解码器检测到截断图片时保留占位背景，避免拿残图取色。
+            builder.allowPartialImage(false)
+            if (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true) {
+                // 覆盖常用的 w1280 剧照，限制超大原图解码和 Coil 3.7 淡入时的绘制尺寸。
+                builder.maxBitmapSize(Size(2048, 2048))
             }
-            .build()
+        }
+        return builder.build()
+    }
 
     /**
      * 图片专用 OkHttp：只比默认多一个「豆瓣域名补请求头」的拦截器。

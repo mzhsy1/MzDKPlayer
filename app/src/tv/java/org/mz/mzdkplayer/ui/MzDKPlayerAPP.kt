@@ -10,6 +10,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -134,6 +137,7 @@ import org.mz.mzdkplayer.viewmodel.MediaHistoryViewModel
 import org.mz.mzdkplayer.viewmodel.MediaLibraryViewModel
 import org.mz.mzdkplayer.viewmodel.NFSListViewModel
 import org.mz.mzdkplayer.viewmodel.SMBListViewModel
+import org.mz.mzdkplayer.ui.theme.LocalAdvancedVisualEffects
 import org.mz.mzdkplayer.viewmodel.SettingsViewModel
 import org.mz.mzdkplayer.viewmodel.WebDavListViewModel
 
@@ -180,8 +184,9 @@ fun MzDKPlayerAPP(
             val uriString = externalVideoUri.toString()
             Log.i("externalVideoUri",uriString)
             val extVideo = context.getString(R.string.ui_label_external_video).toBase64()
+            val source = if (externalVideoUri.scheme == "file") "LOCAL" else "HTTP"
             mainNavController.navigate(
-                "VideoPlayer/${uriString.toBase64()}/HTTP/$extVideo/$extVideo"
+                "VideoPlayer/${uriString.toBase64()}/$source/$extVideo/$extVideo"
             )
             onExternalVideoConsumed()
         }
@@ -205,13 +210,7 @@ fun MzDKPlayerAPP(
     val mediaHistoryViewModel: MediaHistoryViewModel = viewModelWithFactory {RepositoryProvider.createMediaHistoryViewModel()  }
     val settingsVM: SettingsViewModel = viewModel()
     val settingsState by settingsVM.uiState.collectAsState()
-    NavHost(
-        navController = mainNavController,
-        startDestination = "MainPage",
-        modifier = Modifier.background(Color.Black)
-    )
-    {
-
+    val mainGraph: NavGraphBuilder.() -> Unit = {
         composable("MainPage") {
             val homeNavController = rememberNavController()
             // 当前路由 → 侧边栏选中项。不再用一个独立的 selectedIndex 状态跟着点击走：
@@ -233,7 +232,7 @@ fun MzDKPlayerAPP(
 
             // 悬浮侧边栏的容器：内容整屏铺开，胶囊按钮列浮在它上面（Box 里先内容、后侧边栏）
             Box(modifier = Modifier.fillMaxSize()) {
-                    NavHost(
+                    TvNavHost(
                         navController = homeNavController,
                         startDestination = "HomePage",
                         modifier = Modifier
@@ -753,7 +752,40 @@ fun MzDKPlayerAPP(
         }
 
     }
+    CompositionLocalProvider(LocalAdvancedVisualEffects provides settingsState.tvAdvancedVisualEffects) {
+        TvNavHost(
+            navController = mainNavController,
+            startDestination = "MainPage",
+            modifier = Modifier.background(Color.Black),
+            builder = mainGraph
+        )
+    }
     TvToastHost(mainNavController)
+}
+
+// 与侧栏展开时长保持一致，缩短快速切页时两个页面同时显示的时间。
+private const val TvNavigationDurationMillis = 220
+private val TvPageEnter = fadeIn(tween(TvNavigationDurationMillis))
+private val TvPageExit = fadeOut(tween(TvNavigationDurationMillis))
+
+@Composable
+private fun TvNavHost(
+    navController: NavHostController,
+    startDestination: String,
+    modifier: Modifier = Modifier,
+    builder: NavGraphBuilder.() -> Unit
+) {
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        modifier = modifier,
+        enterTransition = { TvPageEnter },
+        exitTransition = { TvPageExit },
+        // 遥控器返回沿用普通淡化。设备提供预测返回时也保持全屏，避免内容相对侧栏缩放。
+        predictivePopEnterTransition = { TvPageEnter },
+        predictivePopExitTransition = { TvPageExit },
+        builder = builder
+    )
 }
 
 @Composable
@@ -848,7 +880,7 @@ private fun FloatingSideBarItem(
     // 一枚胶囊被拉长的物理感
     val width by animateDpAsState(
         targetValue = if (focused) FloatingSideBarItemExpandedWidth else FloatingSideBarItemSize,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = tween(durationMillis = TvNavigationDurationMillis),
         label = "floatingSideBarItemWidth"
     )
     val containerColor = when {

@@ -5,7 +5,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -44,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -72,7 +72,6 @@ import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.common.ImmersiveModeManager
 import org.mz.mzdkplayer.common.KeepScreenOnManager
 import org.mz.mzdkplayer.common.MzToastManager
-import org.mz.mzdkplayer.common.findActivity
 import org.mz.mzdkplayer.data.model.MediaHistoryRecord
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
@@ -147,21 +146,14 @@ fun VideoPlayerScreen(
     val context = LocalContext.current
 
     // 即使关闭切集动画，新页也可能在旧页销毁前创建。用引用计数避免旧页撤销新页的常亮设置。
-    val activity = context.findActivity()
-    DisposableEffect(activity) {
-        KeepScreenOnManager.acquire(activity?.window)
-        onDispose {
-            KeepScreenOnManager.release(activity?.window)
-        }
-    }
-
-    // 播放时隐藏系统栏：部分电视盒子固件会常驻顶部状态栏，全屏播放时压在画面上。
-    // 同样用引用计数 —— 切集时新旧播放页短暂共存，旧页面退出不能把新页面隐藏掉的状态栏又放出来。
+    val window = LocalWindow.current
     val view = LocalView.current
-    DisposableEffect(view) {
-        ImmersiveModeManager.acquire(activity?.window, view)
+    DisposableEffect(window, view) {
+        KeepScreenOnManager.acquire(window)
+        ImmersiveModeManager.acquire(window, view)
         onDispose {
-            ImmersiveModeManager.release(activity?.window, view)
+            ImmersiveModeManager.release(window, view)
+            KeepScreenOnManager.release(window)
         }
     }
 
@@ -703,16 +695,14 @@ fun VideoPlayerScreen(
         }
 
         // 历史记录跳转提示浮窗
-        AnimatedVisibility(
+        CapturedAnimatedVisibility(
             visible = videoPlayerState.historyTipVisible,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = PlaybackInset, top = 112.dp)
         ) {
             Button(
-                modifier = Modifier
-                    .focusRequester(historyFocusRequester)
-                    .focusProperties { canFocus = videoPlayerState.historyTipVisible },
+                modifier = Modifier.focusRequester(historyFocusRequester),
                 onClick = {
                     player.seekTo(0L)
                     videoPlayerState.hideHistoryTip()

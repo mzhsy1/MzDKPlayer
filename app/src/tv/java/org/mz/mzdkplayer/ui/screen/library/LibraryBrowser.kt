@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -44,9 +45,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.ui.common.MediaArtwork
+import org.mz.mzdkplayer.ui.screen.common.ClassicCoverBackdrop
 import org.mz.mzdkplayer.ui.screen.common.LibraryEmpty
 import org.mz.mzdkplayer.ui.screen.common.LoadingScreen
+import org.mz.mzdkplayer.ui.theme.LocalAdvancedVisualEffects
 import org.mz.mzdkplayer.ui.theme.MyFileListItemColor
+
+// 列表行只有文字，提前准备约两行并保留上一行，焦点移动后才加载左侧封面。
+private val LibraryRowCache = LazyLayoutCacheWindow(ahead = 112.dp, behind = 56.dp)
 
 /** 封面和背景复用同一次解码。只给前景留出侧栏和顶部标签的位置。 */
 @Composable
@@ -84,7 +90,7 @@ internal fun <T> LibraryBrowser(
     val focusedItem = items[focusedIndex]
     val artwork = artworkFor(focusedItem)
     val music = tab == MediaLibraryTab.MUSIC
-    var thumbnail by remember(artwork) { mutableStateOf<Bitmap?>(null) }
+    var cover by remember(artwork) { mutableStateOf<Bitmap?>(null) }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = focusedIndex)
     val rowFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -96,7 +102,7 @@ internal fun <T> LibraryBrowser(
     }
 
     Box(Modifier.fillMaxSize()) {
-        LibraryBackdrop(thumbnail, tab.accent)
+        LibraryBackdrop(cover, tab.accent)
         Row(
             modifier = contentModifier.fillMaxSize().padding(horizontal = 48.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -113,7 +119,7 @@ internal fun <T> LibraryBrowser(
                         .background(Color.White.copy(alpha = 0.07f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (thumbnail == null) {
+                    if (cover == null) {
                         Icon(
                             painter = painterResource(if (music) R.drawable.baseline_music_note_24 else tab.iconRes),
                             contentDescription = null,
@@ -128,8 +134,7 @@ internal fun <T> LibraryBrowser(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                         onSuccess = { state ->
-                            val bitmap = (state.result.image as? BitmapImage)?.bitmap
-                            thumbnail = bitmap?.scale(48, 48)
+                            cover = (state.result.image as? BitmapImage)?.bitmap
                         }
                     )
                 }
@@ -139,12 +144,13 @@ internal fun <T> LibraryBrowser(
 
             LazyColumn(
                 state = listState,
+                cacheWindow = LibraryRowCache,
                 modifier = Modifier.weight(0.6f).padding(top = 64.dp, bottom = 28.dp)
                     .focusRestorer(),
                 contentPadding = PaddingValues(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(count = items.size, key = { itemUri(items[it]) }) { index ->
+                items(count = items.size, key = { itemUri(items[it]) }, contentType = { tab }) { index ->
                     val modifier = if (index == focusedIndex) Modifier.focusRequester(rowFocus) else Modifier
                     row(index, modifier.onFocusChanged {
                         if (it.isFocused) {
@@ -214,17 +220,22 @@ internal fun LibraryListItem(
 }
 
 @Composable
-private fun LibraryBackdrop(cover: Bitmap?, accent: Color) {
+internal fun LibraryBackdrop(cover: Bitmap?, accent: Color) {
+    if (!LocalAdvancedVisualEffects.current) {
+        ClassicCoverBackdrop(cover)
+        return
+    }
+    val thumbnail = remember(cover) { cover?.scale(48, 48) }
     Box(
         Modifier.fillMaxSize().background(
             Brush.linearGradient(listOf(Color(0xFF473840), Color(0xFF262637), Color(0xFF17232C)))
         )
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            LibraryColorGradient(cover, accent)
+            LibraryColorGradient(thumbnail, accent)
         } else {
             // 沿用音乐库的逐级缩小、插值放大效果，不需要额外的全屏模糊层。
-            val backdrop = remember(cover) { cover?.scale(24, 24)?.scale(12, 12)?.asImageBitmap() }
+            val backdrop = remember(thumbnail) { thumbnail?.scale(24, 24)?.scale(12, 12)?.asImageBitmap() }
             val tint = remember {
                 ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.35f) })
             }

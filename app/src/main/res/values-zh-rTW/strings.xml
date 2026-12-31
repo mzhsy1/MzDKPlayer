@@ -40,6 +40,8 @@
     <string name="setting_hide_details">隱藏詳情頁</string>
     <string name="setting_hide_details_sub">直接播放，不顯示電影/電視劇詳情</string>
     <string name="setting_hide_net_speed">隱藏播放頁網速顯示</string>
+    <string name="setting_advanced_visual_effects">進階視覺效果</string>
+    <string name="setting_advanced_visual_effects_sub">關閉後使用傳統深色遮罩，停用背景模糊、流動光效和音樂頻譜。</string>
     <string name="setting_app_lang">App語言</string>
     <string name="setting_tmdb_api_mirror">TMDB API 地址 (鏡像)</string>
     <string name="setting_tmdb_api_mirror_sub">僅 TMDB 數據源需要：某些地區無法直接存取 TMDB，建議用鏡像地址。「測試 TMDB 連接」只測 TMDB，國內源（豆瓣）無需設定</string>
@@ -376,6 +378,7 @@
     <string name="ui_label_database_performance_test_tool">資料庫效能測試工具</string>
     <string name="ui_label_insert_50000_dummy_records">插入 50,000 條模擬資料</string>
     <string name="ui_label_clear_all_cached_data">清理所有快取資料</string>
+    <string name="ui_process_memory">程序常駐記憶體 %1$d MiB · 歷史峰值 %2$d MiB</string>
     <string name="ui_label_current_status">目前狀態：%s</string>
     <string name="ui_label_chinese_language">中文</string>
     <string name="ui_label_custom">自訂</string>

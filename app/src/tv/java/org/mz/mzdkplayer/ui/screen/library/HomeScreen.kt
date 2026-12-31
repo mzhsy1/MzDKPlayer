@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import androidx.tv.material3.*
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.local.MediaCacheEntity
@@ -50,6 +52,9 @@ import org.mz.mzdkplayer.ui.screen.common.TwoArcLoading
 import org.mz.mzdkplayer.ui.screen.history.openHistory
 import java.text.DateFormat
 import java.util.Date
+
+// 首页卡片最窄 160dp。空闲时预取下一张，向回按时保留刚离开的卡片。
+private val HomeCardCache = LazyLayoutCacheWindow(ahead = 160.dp, behind = 160.dp)
 
 private enum class HomeHistorySection(val title: Int) {
     WATCHED(R.string.ui_label_recently_watched),
@@ -154,7 +159,7 @@ fun HomeScreen(
                     ) {
                         // 最近观看 Section
                         if (recentlyWatched.isNotEmpty()) {
-                            item(key = HomeHistorySection.WATCHED.name) {
+                            item(key = HomeHistorySection.WATCHED.name, contentType = HomeHistorySection.WATCHED) {
                                 HomeHistoryRow(
                                     section = HomeHistorySection.WATCHED,
                                     entries = recentlyWatched,
@@ -172,7 +177,7 @@ fun HomeScreen(
 
                         // 最近访问的连接 Section：点一下直接回到那个存储的文件列表
                         if (recentConnections.isNotEmpty()) {
-                            item(key = HomeHistorySection.CONNECTIONS.name) {
+                            item(key = HomeHistorySection.CONNECTIONS.name, contentType = HomeHistorySection.CONNECTIONS) {
                                 HomeHistoryRow(
                                     section = HomeHistorySection.CONNECTIONS,
                                     entries = recentConnections,
@@ -195,18 +200,23 @@ fun HomeScreen(
 
                         // 最近添加 Section
                         if (recentlyAdded.itemCount > 0) {
-                            item(key = "recentlyAdded") {
+                            item(key = "recentlyAdded", contentType = "recentlyAdded") {
                                 SectionHeader(
                                     title = stringResource(R.string.ui_label_recently_added),
                                     modifier = Modifier.padding(start = 32.dp)
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 LazyRow(
+                                    cacheWindow = HomeCardCache,
                                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                                     contentPadding = PaddingValues(start = 32.dp, end = 32.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    items(recentlyAdded.itemCount) { index ->
+                                    items(
+                                        count = recentlyAdded.itemCount,
+                                        key = recentlyAdded.itemKey { it.videoUri },
+                                        contentType = { "media" }
+                                    ) { index ->
                                         recentlyAdded[index]?.let { movie ->
                                             MediaCard(movie, navController, settingsState.hideDetails)
                                         }
@@ -217,7 +227,7 @@ fun HomeScreen(
 
                         // 最近访问的文件 Section
                         if (recentlyAccessed.isNotEmpty()) {
-                            item(key = HomeHistorySection.ACCESSED.name) {
+                            item(key = HomeHistorySection.ACCESSED.name, contentType = HomeHistorySection.ACCESSED) {
                                 HomeHistoryRow(
                                     section = HomeHistorySection.ACCESSED,
                                     entries = recentlyAccessed,
@@ -320,11 +330,12 @@ private fun <T> HomeHistoryRow(
     Spacer(modifier = Modifier.height(16.dp))
     LazyRow(
         state = rowState,
+        cacheWindow = HomeCardCache,
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         contentPadding = PaddingValues(start = 32.dp, end = 32.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        itemsIndexed(entries, key = { _, item -> itemKey(item) }) { index, item ->
+        itemsIndexed(entries, key = { _, item -> itemKey(item) }, contentType = { _, _ -> section }) { index, item ->
             val focusRequester = remember { FocusRequester() }
             if (index == focusIndex) {
                 LaunchedEffect(focusRequester) {

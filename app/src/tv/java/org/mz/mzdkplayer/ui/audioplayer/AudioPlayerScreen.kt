@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -49,6 +48,7 @@ import org.mz.mzdkplayer.tool.metadata.isApeAudio
 import org.mz.mzdkplayer.tool.metadata.readApeAudioInfo
 import org.mz.mzdkplayer.ui.audioplayer.components.*
 import org.mz.mzdkplayer.ui.screen.common.showToast
+import org.mz.mzdkplayer.ui.theme.LocalAdvancedVisualEffects
 import org.mz.mzdkplayer.ui.videoplayer.BackPress
 import org.mz.mzdkplayer.viewmodel.AudioPlayerViewModel
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
@@ -195,9 +195,10 @@ fun AudioPlayerScreen(
         }
     }
 
-    // 3. 进入页面时自动检查并申请
-    LaunchedEffect(Unit) {
-        if (!hasAudioPermission) {
+    // 只有动态频谱需要录音权限，轻量背景不触发申请。
+    val advancedEffects = LocalAdvancedVisualEffects.current
+    LaunchedEffect(advancedEffects) {
+        if (advancedEffects && !hasAudioPermission) {
             launcher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -373,21 +374,15 @@ fun AudioPlayerScreen(
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                super.onAudioSessionIdChanged(audioSessionId)
-                Log.d("audioSessionIdC", "Got new ID: $audioSessionId")
-                // 当 ID 变化且有效时，更新状态
-                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-                    currentAudioSessionId = audioSessionId
-                }
+                // 会话失效时也要同步，及时释放旧频谱。
+                currentAudioSessionId = audioSessionId
             }
         }
 
         exoPlayer.addListener(listener)
 
         // 再次检查初始值（防止监听器绑定前ID已经生成）
-        if (exoPlayer.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-            currentAudioSessionId = exoPlayer.audioSessionId
-        }
+        currentAudioSessionId = exoPlayer.audioSessionId
 
         onDispose {
             exoPlayer.removeListener(listener)
@@ -449,6 +444,7 @@ fun AudioPlayerScreen(
             coverBitmap = coverBitmap,
             isPlaying = isPlaying,
             currentAudioSessionId = currentAudioSessionId,
+            advancedEffects = advancedEffects,
             hasAudioPermission = hasAudioPermission
         )
 

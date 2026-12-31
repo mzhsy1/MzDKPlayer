@@ -54,6 +54,7 @@ object SettingsRepository {
     private const val KEY_HIDE_DETAILS = "hide_details"
 
     private const val KEY_HIDE_NETWORK_SPEED = "hide_network_speed"
+    private const val KEY_TV_ADVANCED_VISUAL_EFFECTS = "tv_advanced_visual_effects"
 
     // --- 播放/视频/音频 Keys ---
     private const val KEY_AUDIO_LANG = "audio_lang" // ""=Auto, "zh", "en"
@@ -223,6 +224,9 @@ object SettingsRepository {
     var hideNetworkSpeed: Boolean
         get() = prefs.getBoolean(KEY_HIDE_NETWORK_SPEED, true)
         set(value) = prefs.edit { putBoolean(KEY_HIDE_NETWORK_SPEED, value) }
+    var tvAdvancedVisualEffects: Boolean
+        get() = prefs.getBoolean(KEY_TV_ADVANCED_VISUAL_EFFECTS, true)
+        set(value) = prefs.edit { putBoolean(KEY_TV_ADVANCED_VISUAL_EFFECTS, value) }
 
     // 播放 - 语言
     var audioLanguage: String // "" = Auto
