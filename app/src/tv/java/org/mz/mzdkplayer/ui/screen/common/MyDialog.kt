@@ -45,6 +45,7 @@ fun MyFileDialog(
             MyIconButton(
                 text = stringResource(R.string.ui_label_delete_file_media_info),
                 icon = R.drawable.delete24dp,
+                    destructive = true,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { MzToastManager.show(deleteHint) }
             )

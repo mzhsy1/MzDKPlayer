@@ -170,6 +170,7 @@ fun FCLMainTitle(
                         onClick = { mainNavController.navigate(addTargetRouter) },
                         text = stringResource(R.string.ui_label_add_connection),
                         icon = R.drawable.add24dp,
+                        accentColor = accentColor,
                     )
                 }
 
@@ -309,6 +310,7 @@ fun ConnectionListEmpty(
                 MyIconButton(
                     text = stringResource(R.string.ui_label_add_connection),
                     icon = R.drawable.add24dp,
+                    accentColor = accentColor,
                     modifier = Modifier.focusRequester(addFocusRequester),
                     onClick = onAddClick
                 )

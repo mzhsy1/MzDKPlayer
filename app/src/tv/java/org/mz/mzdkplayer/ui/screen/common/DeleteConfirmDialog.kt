@@ -54,6 +54,7 @@ fun DeleteConfirmDialog(
                 MyIconButton(
                     text = confirmLabel,
                     icon = R.drawable.delete24dp,
+                    destructive = true,
                     onClick = onConfirm
                 )
             }

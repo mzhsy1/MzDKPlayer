@@ -1,0 +1,20 @@
+<resources>
+    <string name="connection_new">添加 %1$s 连接</string>
+    <string name="connection_edit">编辑 %1$s 连接</string>
+    <string name="connection_controls">用方向键选择，按确定键输入</string>
+    <string name="connection_offline">未连接</string>
+    <string name="connection_online">已连接</string>
+    <string name="connection_failed">连接失败</string>
+    <string name="connection_port">端口</string>
+    <string name="connection_start_directory">起始目录</string>
+    <string name="connection_export_path">导出路径</string>
+    <string name="connection_alias_example">家庭影院</string>
+    <string name="connection_user_hint">输入用户名</string>
+    <string name="connection_password_hint">输入密码</string>
+    <string name="connection_scan_title">手机扫码输入</string>
+    <string name="connection_browser">或在浏览器中打开</string>
+    <string name="connection_test_hint">测试成功后即可保存连接</string>
+    <string name="connection_ime_hint">按返回键收起键盘</string>
+    <string name="connection_example">例如 %1$s</string>
+    <string name="connection_default_port">默认 %1$d</string>
+</resources>

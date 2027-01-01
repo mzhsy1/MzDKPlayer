@@ -31,6 +31,7 @@ import androidx.core.net.toUri
 import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.tool.server.RemoteConfig
 import org.mz.mzdkplayer.tool.server.RemoteInputServer
+import org.mz.mzdkplayer.tool.server.RemoteProtocol
 
 object Tools {
     fun extractFileExtension(fileName: String?): String {
@@ -537,7 +538,7 @@ object Tools {
     fun startServerOnAvailablePort(
         startPort: Int,
         maxTries: Int = 20,
-        includePort: Boolean = false,
+        protocol: RemoteProtocol,
         onReceive: (RemoteConfig) -> Unit
     ): Pair<RemoteInputServer, Int>? {
         var currentPort = startPort
@@ -545,7 +546,7 @@ object Tools {
         for (i in 0 until maxTries) {
             try {
                 // 尝试创建并启动
-                val server = RemoteInputServer(currentPort, includePort, onReceive)
+                val server = RemoteInputServer(currentPort, protocol, onReceive)
                 server.start()
                 // 如果代码走到这里没有报错，说明启动成功了
                 return Pair(server, currentPort)
