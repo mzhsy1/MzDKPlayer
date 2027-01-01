@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,6 +127,7 @@ import org.mz.mzdkplayer.ui.screen.webdavfile.WebDavConScreen
 import org.mz.mzdkplayer.ui.screen.webdavfile.WebDavFileListScreen
 import org.mz.mzdkplayer.ui.screen.setting.SettingsScreen
 import org.mz.mzdkplayer.ui.screen.tv.TVSeriesDetailsScreen
+import org.mz.mzdkplayer.ui.theme.LocalAdvancedVisualEffects
 import org.mz.mzdkplayer.viewmodel.AudioViewModel
 import org.mz.mzdkplayer.viewmodel.FTPListViewModel
 import org.mz.mzdkplayer.viewmodel.HTTPLinkListViewModel
@@ -205,13 +207,7 @@ fun MzDKPlayerAPP(
     val mediaHistoryViewModel: MediaHistoryViewModel = viewModelWithFactory {RepositoryProvider.createMediaHistoryViewModel()  }
     val settingsVM: SettingsViewModel = viewModel()
     val settingsState by settingsVM.uiState.collectAsState()
-    NavHost(
-        navController = mainNavController,
-        startDestination = "MainPage",
-        modifier = Modifier.background(Color.Black)
-    )
-    {
-
+    val mainGraph: NavGraphBuilder.() -> Unit = {
         composable("MainPage") {
             val homeNavController = rememberNavController()
             // 当前路由 → 侧边栏选中项。不再用一个独立的 selectedIndex 状态跟着点击走：
@@ -752,6 +748,14 @@ fun MzDKPlayerAPP(
             BlackHoleSimulationScreen(modifier = Modifier.fillMaxSize())
         }
 
+    }
+    CompositionLocalProvider(LocalAdvancedVisualEffects provides settingsState.tvAdvancedVisualEffects) {
+        NavHost(
+            navController = mainNavController,
+            startDestination = "MainPage",
+            modifier = Modifier.background(Color.Black),
+            builder = mainGraph
+        )
     }
     TvToastHost(mainNavController)
 }

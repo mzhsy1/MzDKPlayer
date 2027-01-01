@@ -45,6 +45,7 @@ import androidx.tv.material3.Text
 import coil3.BitmapImage
 import coil3.asDrawable
 import org.mz.mzdkplayer.ui.common.MediaArtwork
+import org.mz.mzdkplayer.ui.theme.LocalAdvancedVisualEffects
 
 /** 详情页面板的统一圆角 */
 val DetailPanelShape = RoundedCornerShape(18.dp)
@@ -70,7 +71,7 @@ fun ImmersiveBackdrop(
             MediaArtwork(
                 model = imageUrl,
                 allowHardware = false,
-                crossfade = true,
+                crossfade = LocalAdvancedVisualEffects.current,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

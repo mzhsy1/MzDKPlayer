@@ -44,6 +44,8 @@
     <string name="setting_hide_details">Hide Details</string>
     <string name="setting_hide_details_sub">Play directly without showing details</string>
     <string name="setting_hide_net_speed">Hide Network Speed</string>
+    <string name="setting_advanced_visual_effects">Advanced visual effects</string>
+    <string name="setting_advanced_visual_effects_sub">Turn off to use a simple dark overlay without blur, animated gradients or the music visualizer.</string>
     <string name="setting_app_lang">App Language</string>
     <string name="setting_tmdb_api_mirror">TMDB API URL (Mirror)</string>
     <string name="setting_tmdb_api_mirror_sub">Only needed for the TMDB source: if TMDB is blocked in your region, use a mirror. "Test TMDB Connection" tests TMDB only — the domestic source (Douban) needs no mirror.</string>

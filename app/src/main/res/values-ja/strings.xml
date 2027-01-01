@@ -38,6 +38,8 @@
     <string name="setting_hide_details">詳細ページを非表示</string>
     <string name="setting_hide_details_sub">詳細を表示せずに直接再生する</string>
     <string name="setting_hide_net_speed">通信速度の表示を隠す</string>
+    <string name="setting_advanced_visual_effects">高度な視覚効果</string>
+    <string name="setting_advanced_visual_effects_sub">オフにすると背景を暗くし、ぼかし、動くグラデーション、音楽スペクトラムを無効にします。</string>
     <string name="setting_app_lang">アプリの言語</string>
     <string name="setting_tmdb_api_mirror">TMDB API アドレス (ミラー)</string>
     <string name="setting_tmdb_api_mirror_sub">TMDB ソースのみで必要です。地域によっては TMDB に直接アクセスできないため、ミラーを推奨します。「TMDB 接続テスト」は TMDB のみをテストします（国内ソースの豆瓣には不要）</string>

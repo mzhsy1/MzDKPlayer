@@ -44,6 +44,8 @@
     <string name="setting_hide_details">隐藏详情页</string>
     <string name="setting_hide_details_sub">直接播放，不显示电影/电视剧详情</string>
     <string name="setting_hide_net_speed">隐藏播放页网速显示</string>
+    <string name="setting_advanced_visual_effects">高级视觉效果</string>
+    <string name="setting_advanced_visual_effects_sub">关闭后使用传统深色遮罩，停用背景模糊、流动光效和音乐频谱。</string>
     <string name="setting_app_lang">App语言</string>
     <string name="setting_tmdb_api_mirror">TMDB API 地址 (镜像)</string>
     <string name="setting_tmdb_api_mirror_sub">仅 TMDB 数据源需要：某些地区无法直接访问 TMDB，建议用镜像地址。「测试 TMDB 连接」只测 TMDB，国内源（豆瓣）无需配置</string>
