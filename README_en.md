@@ -327,7 +327,9 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 ### Example 3: Danmaku
 
 - Danmaku files are Bilibili-style `.xml`, placed in the same directory as the video with the **same file name** to be loaded automatically.
-- Press the **Up** key on the remote during playback to open danmaku settings and adjust font size, speed, opacity, and display area.
+- On TV, press **Up** on the remote during playback to open danmaku settings. Adjust the display area, font size, opacity, scrolling speed (0.5× to 2.0×), and how long top and bottom comments stay on screen (default or 1 to 10 seconds).
+- **Time offset** shifts comments by up to 120 seconds in either direction, in steps of 0.5 or 5 seconds. Press **+** if comments appear too early or **−** if they appear too late. The offset carries over to the next video. Choose **Reset** to clear it.
+- In **Blocked words**, separate words with commas or semicolons and select **Save**. Matching ignores case and hides any comment containing a blocked word. You can also hide selected comment types or suppress repeats within 10 seconds.
 
 ### Example 4: Scraping (TMDB / domestic source) and local NFO
 

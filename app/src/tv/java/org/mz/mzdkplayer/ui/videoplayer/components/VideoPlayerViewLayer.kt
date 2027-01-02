@@ -5,7 +5,6 @@ package org.mz.mzdkplayer.ui.videoplayer.components
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
-import com.kuaishou.akdanmaku.ui.DanmakuPlayer
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.common.SubtitleView
 
@@ -39,7 +37,6 @@ fun BoxScope.VideoPlayerViewLayer(
     subBottomPadding: Float,
     subBgColor: Long,
     forcePgsCenter: Boolean,
-    mDanmakuPlayer: DanmakuPlayer
 ) {
     var videoSizePx by remember(player) { mutableStateOf(IntSize.Zero) }
     // 播放器底层渲染
@@ -65,14 +62,6 @@ fun BoxScope.VideoPlayerViewLayer(
             forcePgsCenter = forcePgsCenter
         )
     }
-
-    // 弹幕层
-    AkDanmakuPlayer(
-        modifier = Modifier
-            .fillMaxSize()
-            .align(Alignment.TopCenter),
-        danmakuPlayer = mDanmakuPlayer
-    )
 }
 
 @OptIn(UnstableApi::class)

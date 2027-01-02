@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_label_danmaku_toggle">弾幕を表示</string>
+    <string name="ui_label_danmaku_display_area">表示領域</string>
+    <string name="ui_label_danmaku_font_size">文字サイズ</string>
+    <string name="danmaku_scroll_speed">スクロール速度</string>
+    <string name="danmaku_fixed_duration">上下の固定表示時間</string>
+    <string name="danmaku_default_duration">既定</string>
+    <string name="danmaku_offset">表示タイミング</string>
+    <string name="danmaku_offset_hint">− で早く、+ で遅く表示。次の動画にも適用</string>
+    <string name="danmaku_offset_reset">リセット</string>
+    <string name="danmaku_merge_duplicates">10 秒以内の重複を非表示</string>
+    <string name="danmaku_blocked_words">NG ワード</string>
+    <string name="danmaku_blocked_words_hint">カンマかセミコロンで区切ります。大文字と小文字を区別せず、いずれかの語を含む弾幕を非表示にします。</string>
+    <string name="danmaku_blocked_words_count">%1$d 件</string>
+    <string name="danmaku_block_types">選択した種類を非表示</string>
+    <string name="danmaku_opacity">不透明度</string>
+    <string name="danmaku_area_full">全画面</string>
+    <string name="danmaku_type_rolling">スクロール</string>
+    <string name="danmaku_type_top">上部</string>
+    <string name="danmaku_type_bottom">下部</string>
+    <string name="danmaku_type_colored">カラー</string>
+</resources>

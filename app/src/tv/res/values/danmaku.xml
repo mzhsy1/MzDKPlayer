@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_label_danmaku_toggle">显示弹幕</string>
+    <string name="ui_label_danmaku_display_area">显示区域</string>
+    <string name="ui_label_danmaku_font_size">字号</string>
+    <string name="danmaku_scroll_speed">滚动速度</string>
+    <string name="danmaku_fixed_duration">顶部和底部停留时长</string>
+    <string name="danmaku_default_duration">默认</string>
+    <string name="danmaku_offset">时间偏移</string>
+    <string name="danmaku_offset_hint">− 提前，+ 延后，换片后保留</string>
+    <string name="danmaku_offset_reset">归零</string>
+    <string name="danmaku_merge_duplicates">隐藏 10 秒内的重复弹幕</string>
+    <string name="danmaku_blocked_words">屏蔽词</string>
+    <string name="danmaku_blocked_words_hint">用逗号或分号分隔，不区分大小写。含任一屏蔽词的弹幕都会隐藏。</string>
+    <string name="danmaku_blocked_words_count">%1$d 个</string>
+    <string name="danmaku_block_types">隐藏选中的类型</string>
+    <string name="danmaku_opacity">不透明度</string>
+    <string name="danmaku_area_full">全屏</string>
+    <string name="danmaku_type_rolling">滚动</string>
+    <string name="danmaku_type_top">顶部</string>
+    <string name="danmaku_type_bottom">底部</string>
+    <string name="danmaku_type_colored">彩色</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_label_danmaku_toggle">Show danmaku</string>
+    <string name="ui_label_danmaku_display_area">Display area</string>
+    <string name="ui_label_danmaku_font_size">Font size</string>
+    <string name="danmaku_scroll_speed">Scrolling speed</string>
+    <string name="danmaku_fixed_duration">Top/bottom duration</string>
+    <string name="danmaku_default_duration">Default</string>
+    <string name="danmaku_offset">Time offset</string>
+    <string name="danmaku_offset_hint">− earlier, + later. Applies to all videos.</string>
+    <string name="danmaku_offset_reset">Reset</string>
+    <string name="danmaku_merge_duplicates">Hide repeats within 10 seconds</string>
+    <string name="danmaku_blocked_words">Blocked words</string>
+    <string name="danmaku_blocked_words_hint">Separate words with commas or semicolons. Matching ignores case and hides the entire comment.</string>
+    <string name="danmaku_blocked_words_count">%1$d</string>
+    <string name="danmaku_block_types">Hide selected types</string>
+    <string name="danmaku_opacity">Opacity</string>
+    <string name="danmaku_area_full">Full screen</string>
+    <string name="danmaku_type_rolling">Scrolling</string>
+    <string name="danmaku_type_top">Top</string>
+    <string name="danmaku_type_bottom">Bottom</string>
+    <string name="danmaku_type_colored">Colored</string>
+</resources>

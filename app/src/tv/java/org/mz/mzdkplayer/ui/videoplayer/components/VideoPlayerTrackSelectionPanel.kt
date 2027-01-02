@@ -49,9 +49,9 @@ import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
-import com.kuaishou.akdanmaku.ui.DanmakuPlayer
 import kotlinx.coroutines.flow.StateFlow
 import org.mz.mzdkplayer.R
+import org.mz.mzdkplayer.data.model.DanmakuSettings
 import org.mz.mzdkplayer.data.model.VideoItem
 import org.mz.mzdkplayer.player.core.IMzPlayer
 import org.mz.mzdkplayer.player.core.MzAspectRatio
@@ -212,7 +212,8 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
     playbackSpeed: Float,
     currentAspectRatio: MzAspectRatio,
     enablePassthrough: Boolean,
-    mDanmakuPlayer: DanmakuPlayer,
+    danmakuSettings: DanmakuSettings,
+    onDanmakuSettingsChange: (DanmakuSettings) -> Unit,
     mediaUri: String,
     useVlc: Boolean,
     state: VideoPlayerState,
@@ -270,10 +271,7 @@ fun BoxScope.VideoPlayerTrackSelectionPanel(
 
                     VideoPanel.Video -> VideoTrackPanel(videoTracks, player::selectVideoTrack)
 
-                    VideoPanel.Danmaku -> DanmakuPanel(
-                        danmakuPlayer = mDanmakuPlayer,
-                        videoPlayerViewModel = videoPlayerViewModel,
-                    )
+                    VideoPanel.Danmaku -> DanmakuPanel(danmakuSettings, onDanmakuSettingsChange)
 
                     VideoPanel.IsoTitle -> IsoTitlePanel(
                         lists = isoTitles,
