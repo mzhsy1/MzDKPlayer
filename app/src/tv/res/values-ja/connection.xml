@@ -1,0 +1,20 @@
+<resources>
+    <string name="connection_new">%1$s 接続を追加</string>
+    <string name="connection_edit">%1$s 接続を編集</string>
+    <string name="connection_controls">方向キーで選択し、決定キーで入力</string>
+    <string name="connection_offline">未接続</string>
+    <string name="connection_online">接続済み</string>
+    <string name="connection_failed">接続に失敗しました</string>
+    <string name="connection_port">ポート</string>
+    <string name="connection_start_directory">開始ディレクトリ</string>
+    <string name="connection_export_path">エクスポートパス</string>
+    <string name="connection_alias_example">HomeCinema</string>
+    <string name="connection_user_hint">ユーザー名を入力</string>
+    <string name="connection_password_hint">パスワードを入力</string>
+    <string name="connection_scan_title">スマホでスキャン</string>
+    <string name="connection_browser">またはブラウザで開く</string>
+    <string name="connection_test_hint">接続テストに成功すると保存できます</string>
+    <string name="connection_ime_hint">戻るキーでキーボードを閉じます</string>
+    <string name="connection_example">例　%1$s</string>
+    <string name="connection_default_port">既定値 %1$d</string>
+</resources>

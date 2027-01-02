@@ -8,7 +8,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.ListItemColors
 import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.SelectableChipColors
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.TabColors
@@ -33,18 +32,28 @@ internal fun tvDialogColors() = SurfaceDefaults.colors(
 )
 
 @Composable
-fun myIconButtonColor(): ButtonColors{
+fun myIconButtonColor(accentColor: Color? = null, destructive: Boolean = false): ButtonColors {
+    val foreground = Color(0xFF19181D)
     return ButtonDefaults.colors(
-        containerColor = Color(0xFF2D2D2D), // 保持默认或根据需要调整
-        contentColor = TvListItemPalette.content,
+        containerColor = when {
+            destructive -> Color(0xFF3B282D)
+            accentColor != null -> accentColor
+            else -> Color(0xFF303039)
+        },
+        contentColor = when {
+            destructive -> Color(0xFFFFAEA9)
+            accentColor != null -> foreground
+            else -> TvListItemPalette.content
+        },
         focusedContainerColor = TvListItemPalette.focusedContainer,
-        focusedContentColor = TvListItemPalette.focusedContent,
-        pressedContainerColor = TvListItemPalette.focusedContainer,
-        pressedContentColor = TvListItemPalette.focusedContent,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), // 保持默认
-        disabledContentColor = Color(150, 140, 130) // 暖中灰替代默认
+        focusedContentColor = if (destructive) Color(0xFFA22E32) else foreground,
+        pressedContainerColor = if (destructive) Color(0xFFFFB6B2) else Color(0xFFDED9D3),
+        pressedContentColor = foreground,
+        disabledContainerColor = Color(0xFF26262E),
+        disabledContentColor = Color(0xFF9797A3),
     )
 }
+
 /**
  * Home等ListItem颜色 OperationListItem
  */

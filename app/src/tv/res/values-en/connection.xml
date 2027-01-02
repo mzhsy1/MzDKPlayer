@@ -1,0 +1,20 @@
+<resources>
+    <string name="connection_new">New %1$s connection</string>
+    <string name="connection_edit">Edit %1$s connection</string>
+    <string name="connection_controls">Use the D-pad to move and press OK to type</string>
+    <string name="connection_offline">Not connected</string>
+    <string name="connection_online">Connected</string>
+    <string name="connection_failed">Connection failed</string>
+    <string name="connection_port">Port</string>
+    <string name="connection_start_directory">Start directory</string>
+    <string name="connection_export_path">Export path</string>
+    <string name="connection_alias_example">HomeCinema</string>
+    <string name="connection_user_hint">Enter username</string>
+    <string name="connection_password_hint">Enter password</string>
+    <string name="connection_scan_title">Scan with your phone</string>
+    <string name="connection_browser">Or open in a browser</string>
+    <string name="connection_test_hint">Test the connection before saving.</string>
+    <string name="connection_ime_hint">Press Back to close the keyboard</string>
+    <string name="connection_example">e.g. %1$s</string>
+    <string name="connection_default_port">Default %1$d</string>
+</resources>
