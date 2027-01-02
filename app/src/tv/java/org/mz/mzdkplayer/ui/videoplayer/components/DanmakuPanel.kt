@@ -1,72 +1,81 @@
 package org.mz.mzdkplayer.ui.videoplayer.components
 
-
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonColors
 import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.DenseListItem
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.FilterChip
+import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Switch
 import androidx.tv.material3.SwitchDefaults
 import androidx.tv.material3.Text
-
-import com.kuaishou.akdanmaku.ui.DanmakuPlayer
 import org.mz.mzdkplayer.R
 import org.mz.mzdkplayer.data.model.DanmakuScreenRatio
-
-import org.mz.mzdkplayer.data.repository.DanmakuSettingsManager
 import org.mz.mzdkplayer.data.model.DanmakuSettings
 import org.mz.mzdkplayer.data.model.DanmakuType
-import org.mz.mzdkplayer.danmaku.danmakuConfigFor
-import org.mz.mzdkplayer.danmaku.pushDanmakuConfig
+import org.mz.mzdkplayer.data.model.parseDanmakuBlockedWords
+import org.mz.mzdkplayer.ui.screen.common.MyIconButton
+import org.mz.mzdkplayer.ui.screen.common.TvDialog
+import org.mz.mzdkplayer.ui.screen.common.TvTextField
 import org.mz.mzdkplayer.ui.theme.TvListItemPalette
 import org.mz.mzdkplayer.ui.theme.myIconButtonColor
+import org.mz.mzdkplayer.ui.theme.mySideFilterChipColor
 import org.mz.mzdkplayer.ui.theme.mySideListItemColor
-import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
 
 @Composable
 internal fun playbackSwitchColors() = SwitchDefaults.colors(
@@ -208,299 +217,316 @@ fun NumberControl(
     }
 }
 
-// 公共多选列表组件
+private val screenAreas = DanmakuScreenRatio.entries.sortedBy { it.ratioValue }
+
 @Composable
-fun MultiSelectList(
-    items: List<String>,
-    selectedItems: Set<String>,
-    onSelectionChange: (Set<String>) -> Unit,
-    title: String
-) {
-    Text(
-        title,
-        color = TvListItemPalette.content,
-        modifier = Modifier
-            .padding(vertical = 8.dp)
-    )
+internal fun DanmakuPanel(settings: DanmakuSettings, push: (DanmakuSettings) -> Unit) {
+    val initialFocus = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    var editingWords by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { initialFocus.requestFocus() }
 
-    LazyRow(
-        modifier = Modifier
-            .widthIn(max = 300.dp)
-            .padding(vertical = 8.dp)
-    ) {
-        items(items.size) { index ->
-            val item = items[index]
-            val isSelected = selectedItems.contains(item)
-
-            ListItem(
-                selected = isSelected,
-                onClick = {
-                    val newSelection = if (isSelected) {
-                        selectedItems - item
-                    } else {
-                        selectedItems + item
-                    }
-                    onSelectionChange(newSelection)
-                },
-                modifier = Modifier
-                    .padding(horizontal = 2.dp)
-                    .widthIn(min = 60.dp, max = 100.dp)
-                    .heightIn(30.dp, 45.dp),
-                colors = mySideListItemColor(),
-                shape = ListItemDefaults.shape(
-                    shape = RoundedCornerShape(6.dp)
-                ),
-                scale = ListItemDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-
-                leadingContent = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "已选中",
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            text = stringResource(R.string.ui_label_danmaku_settings),
+            fontWeight = FontWeight.Bold,
+            color = TvListItemPalette.content,
+            fontSize = 24.sp,
+            modifier = Modifier.padding(start = 28.dp, top = 20.dp, bottom = 12.dp)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawWithContent {
+                    drawContent()
+                    // 电视端看不到触摸滚动提示，用右侧滑块标出下方还有设置。
+                    val max = scroll.maxValue
+                    if (max in 1 until Int.MAX_VALUE) {
+                        val scale = size.height / (size.height + max)
+                        val top = scroll.value * scale
+                        val x = size.width - 4.dp.toPx()
+                        drawLine(
+                            color = TvListItemPalette.content.copy(alpha = 0.35f),
+                            start = Offset(x, top),
+                            end = Offset(x, top + size.height * scale),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
                         )
                     }
-                } else null,
-                headlineContent = {
-                    Text(
-                        text = item,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                }
+                .verticalScroll(scroll)
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            DanmakuSwitch(
+                title = stringResource(R.string.ui_label_danmaku_toggle),
+                checked = settings.isSwitchEnabled,
+                modifier = Modifier.focusRequester(initialFocus)
+            ) { push(settings.copy(isSwitchEnabled = it)) }
+
+            DanmakuAdjustment(
+                title = stringResource(R.string.danmaku_scroll_speed),
+                value = settings.scrollSpeedPercent,
+                displayValue = danmakuSpeedLabel(settings.scrollSpeedPercent),
+                range = DanmakuSettings.SCROLL_SPEED_RANGE,
+                step = 10
+            ) { push(settings.copy(scrollSpeedPercent = it)) }
+
+            DanmakuAdjustment(
+                title = stringResource(R.string.danmaku_fixed_duration),
+                value = settings.fixedDurationSeconds,
+                displayValue = if (settings.fixedDurationSeconds == 0) {
+                    stringResource(R.string.danmaku_default_duration)
+                } else {
+                    "${settings.fixedDurationSeconds} ${stringResource(R.string.unit_seconds)}"
+                },
+                range = DanmakuSettings.FIXED_DURATION_RANGE,
+                step = 1
+            ) { push(settings.copy(fixedDurationSeconds = it)) }
+
+            OffsetAdjustment(settings.timeOffsetMs) { push(settings.copy(timeOffsetMs = it)) }
+
+            DenseListItem(
+                selected = false,
+                onClick = { editingWords = true },
+                shape = ListItemDefaults.shape(RoundedCornerShape(10.dp)),
+                colors = mySideListItemColor(),
+                headlineContent = { Text(stringResource(R.string.danmaku_blocked_words), fontSize = 15.sp) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.danmaku_blocked_words_count, settings.blockedWords.size),
+                            fontSize = 14.sp
+                        )
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                    }
                 }
             )
+            DanmakuSwitch(
+                title = stringResource(R.string.danmaku_merge_duplicates),
+                checked = settings.mergeDuplicates
+            ) { push(settings.copy(mergeDuplicates = it)) }
+            BlockedTypes(settings.selectedTypes) { push(settings.copy(selectedTypes = it)) }
+
+            val area = DanmakuScreenRatio.fromDisplayName(settings.selectedRatio)
+            DanmakuAdjustment(
+                title = stringResource(R.string.ui_label_danmaku_display_area),
+                value = screenAreas.indexOf(area),
+                displayValue = area.localizedName(),
+                range = screenAreas.indices,
+                step = 1
+            ) { push(settings.copy(selectedRatio = screenAreas[it].getDisplayName())) }
+            DanmakuAdjustment(
+                title = stringResource(R.string.ui_label_danmaku_font_size),
+                value = settings.fontSize,
+                displayValue = "${settings.fontSize}%",
+                range = DanmakuSettings.FONT_SIZE_RANGE,
+                step = 5
+            ) { push(settings.copy(fontSize = it)) }
+            DanmakuAdjustment(
+                title = stringResource(R.string.danmaku_opacity),
+                value = settings.transparency,
+                displayValue = "${settings.transparency}%",
+                range = DanmakuSettings.OPACITY_RANGE,
+                step = 5
+            ) { push(settings.copy(transparency = it)) }
+        }
+    }
+
+    if (editingWords) {
+        BlockedWordsDialog(
+            words = settings.blockedWords,
+            onDismiss = { editingWords = false },
+            onSave = {
+                push(settings.copy(blockedWords = it))
+                editingWords = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun DanmakuSwitch(
+    title: String,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    onToggle: (Boolean) -> Unit
+) {
+    DenseListItem(
+        modifier = modifier,
+        selected = checked,
+        onClick = { onToggle(!checked) },
+        shape = ListItemDefaults.shape(RoundedCornerShape(10.dp)),
+        colors = mySideListItemColor(),
+        headlineContent = { Text(title, fontSize = 15.sp, lineHeight = 19.sp) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, colors = playbackSwitchColors()) }
+    )
+}
+
+@Composable
+private fun DanmakuAdjustment(
+    title: String,
+    value: Int,
+    displayValue: String,
+    range: IntRange,
+    step: Int,
+    onChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, modifier = Modifier.weight(1f), color = TvListItemPalette.content, fontSize = 15.sp)
+        AdjustmentButton(
+            text = "−",
+            modifier = Modifier.width(36.dp).semantics { contentDescription = "$title −" },
+            enabled = value > range.first
+        ) { onChange((value - step).coerceIn(range)) }
+        Text(
+            text = displayValue,
+            modifier = Modifier.width(80.dp),
+            color = TvListItemPalette.focusedSelectedContainer,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+        AdjustmentButton(
+            text = "+",
+            modifier = Modifier.width(36.dp).semantics { contentDescription = "$title +" },
+            enabled = value < range.last
+        ) { onChange((value + step).coerceIn(range)) }
+    }
+}
+
+@Composable
+private fun AdjustmentButton(
+    text: String,
+    modifier: Modifier,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        modifier = modifier.heightIn(min = 34.dp),
+        onClick = onClick,
+        enabled = enabled,
+        colors = myIconButtonColor(),
+        contentPadding = PaddingValues(0.dp),
+        shape = ButtonDefaults.shape(shape = RoundedCornerShape(9.dp)),
+        border = ButtonDefaults.border(
+            focusedDisabledBorder = Border(
+                BorderStroke(2.dp, TvListItemPalette.selectedContainer),
+                shape = RoundedCornerShape(9.dp)
+            )
+        ),
+        scale = ButtonDefaults.scale(focusedScale = 1.04f)
+    ) { Text(text, fontSize = 14.sp) }
+}
+
+@Composable
+private fun OffsetAdjustment(offsetMs: Int, onChange: (Int) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.danmaku_offset), color = TvListItemPalette.content, fontSize = 15.sp)
+            Text(danmakuOffsetLabel(offsetMs), color = TvListItemPalette.focusedSelectedContainer, fontSize = 15.sp)
+        }
+        Text(
+            text = stringResource(R.string.danmaku_offset_hint),
+            color = TvListItemPalette.content.copy(alpha = 0.75f),
+            fontSize = 13.sp,
+            lineHeight = 17.sp
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (step in listOf(-5000, -500, 0, 500, 5000)) {
+                val target = if (step == 0) 0 else (offsetMs + step).coerceIn(DanmakuSettings.TIME_OFFSET_RANGE_MS)
+                AdjustmentButton(
+                    text = if (step == 0) stringResource(R.string.danmaku_offset_reset) else danmakuOffsetLabel(step),
+                    modifier = Modifier.weight(if (step == 0) 1.25f else 1f),
+                    enabled = target != offsetMs
+                ) { onChange(target) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun BlockedTypes(selected: Set<String>, onChange: (Set<String>) -> Unit) {
+    Text(
+        text = stringResource(R.string.danmaku_block_types),
+        modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+        color = TvListItemPalette.content,
+        fontSize = 15.sp
+    )
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+        maxItemsInEachRow = 2,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        for (type in DanmakuType.entries) {
+            // 旧版用中文名存储，切换界面语言时仍按同一键增删。
+            val key = type.getDisplayName()
+            val blocked = key in selected
+            FilterChip(
+                modifier = Modifier.weight(1f),
+                selected = blocked,
+                onClick = { onChange(if (blocked) selected - key else selected + key) },
+                colors = mySideFilterChipColor(),
+                scale = FilterChipDefaults.scale(focusedScale = 1.04f),
+                leadingIcon = {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp).alpha(if (blocked) 1f else 0f)
+                    )
+                }
+            ) { Text(type.localizedName(), fontSize = 14.sp) }
         }
     }
 }
 
 @Composable
-fun DanmakuPanel(
-    danmakuPlayer: DanmakuPlayer,
-    videoPlayerViewModel: VideoPlayerViewModel,
-) {
-    val context = LocalContext.current
-    val settingsManager = remember { DanmakuSettingsManager(context) }
-
-    // 从本地加载设置
-    val initialSettings = remember { settingsManager.loadSettings() }
-
-    val focusRequester = remember { FocusRequester() }
-    var isSwitch by rememberSaveable { mutableStateOf(initialSettings.isSwitchEnabled) }
-    // 使用枚举获取显示名称列表
-    val screenRatios = remember { DanmakuScreenRatio.displayNames }
-
-    var selectedRatio by rememberSaveable(initialSettings.selectedRatio) { mutableStateOf(initialSettings.selectedRatio) }
-
-    val coroutineScope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-
-    // 弹幕字号和透明度状态
-    var fontSize by rememberSaveable { mutableIntStateOf(initialSettings.fontSize) }
-    var transparency by rememberSaveable { mutableIntStateOf(initialSettings.transparency) }
-
-    // 弹幕类型过滤状态
-    var selectedTypes by rememberSaveable { mutableStateOf(initialSettings.selectedTypes) }
-    val danmakuTypes = remember { DanmakuType.displayNames }
-
-    // 用于强制更新的临时状态
-    var updateTrigger by remember { mutableIntStateOf(0) }
-
-    // 用于标记screenPart是否发生变化
-    var previousScreenPart by remember { mutableFloatStateOf(videoPlayerViewModel.danmakuConfig.screenPart) }
-
-    // 保存设置的函数
-    val saveSettings = remember {
-        {
-            settingsManager.saveSettings(
-                isSwitch,
-                selectedRatio,
-                fontSize,
-                transparency,
-                selectedTypes
+private fun BlockedWordsDialog(words: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
+    val input = rememberTextFieldState(words.joinToString(", "))
+    val focus = remember { FocusRequester() }
+    TvDialog(onDismissRequest = onDismiss, modifier = Modifier.width(460.dp)) {
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(stringResource(R.string.danmaku_blocked_words), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.danmaku_blocked_words_hint), style = MaterialTheme.typography.bodyMedium)
+            TvTextField(
+                state = input,
+                modifier = Modifier.focusRequester(focus),
+                confirmToEdit = true
             )
-        }
-    }
-
-    // 使用 DisposableEffect 在组件销毁时保存设置
-    DisposableEffect(isSwitch, selectedRatio, fontSize, transparency, selectedTypes) {
-        // 当状态变化时保存设置
-        saveSettings()
-        onDispose { }
-    }
-
-    // 焦点管理：当焦点离开面板时，重新请求焦点
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-
-    // 面板里这几个开关就是「内存里的那一份设置」，拼装与推送走两端共用的实现
-    // （`danmakuConfigFor` / `pushDanmakuConfig`），手机端弹幕面板用的是同一份。
-    LaunchedEffect(isSwitch, selectedRatio, fontSize, transparency, selectedTypes, updateTrigger) {
-        val settings = DanmakuSettings(
-            isSwitchEnabled = isSwitch,
-            selectedRatio = selectedRatio,
-            fontSize = fontSize,
-            transparency = transparency,
-            selectedTypes = selectedTypes,
-        )
-        videoPlayerViewModel.danmakuConfig =
-            videoPlayerViewModel.danmakuConfigFor(settings, visibility = isSwitch)
-        videoPlayerViewModel.danmakuVisibility = isSwitch
-        // 关键修复：当screenPart变化时，需要更新layoutGeneration和retainerGeneration来触发重新布局和排布
-        previousScreenPart =
-            danmakuPlayer.pushDanmakuConfig(videoPlayerViewModel.danmakuConfig, previousScreenPart)
-    }
-
-    // 当selectedRatio变化时，滚动到对应项
-    LaunchedEffect(selectedRatio) {
-        val selectedIndex = screenRatios.indexOf(selectedRatio)
-        if (selectedIndex >= 0) {
-            listState.animateScrollToItem(selectedIndex)
-        }
-    }
-
-    Column (
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 10.dp)
-            .focusRequester(focusRequester) // 使整个Column可获得焦点
-
-    )
-    {
-        Text(
-            text = stringResource(R.string.ui_label_danmaku_settings),
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            color = TvListItemPalette.content,
-            fontSize = 24.sp,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
-        // 弹幕开关区域
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-        )
-        {
-            Text(
-                stringResource(R.string.ui_label_danmaku_toggle),
-                color = TvListItemPalette.content,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-            Switch(
-                checked = isSwitch,
-                onCheckedChange = {
-                    isSwitch = it
-                    // 当开关状态改变时，也触发一次更新
-                    updateTrigger++
-                },
-                colors = playbackSwitchColors()
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 弹幕显示区域标题
-        Text(
-           stringResource(R.string.ui_label_danmaku_display_area),
-            color = TvListItemPalette.content,
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-        )
-
-        LazyRow(
-            state = listState,
-            modifier = Modifier
-                .widthIn(max = 300.dp)
-                .padding(vertical = 8.dp)
-        )
-        {
-            items(screenRatios.size) { index ->
-                val isSelected = screenRatios[index] == selectedRatio
-
-                ListItem(
-                    selected = isSelected,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+            ) {
+                MyIconButton(
+                    text = stringResource(R.string.ui_label_clear),
+                    icon = R.drawable.delete24dp,
                     onClick = {
-                        selectedRatio = screenRatios[index]
-                        // 当选择变化时，触发更新
-                        updateTrigger++
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = 2.dp)
-                        .widthIn(min = 60.dp, max = 100.dp)
-                        .heightIn(30.dp, 45.dp),
-                    colors = mySideListItemColor(),
-                    shape = ListItemDefaults.shape(
-                        shape = RoundedCornerShape(6.dp)
-                    ),
-                    scale = ListItemDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-
-                    leadingContent = if (isSelected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "已选中",
-                            )
-                        }
-                    } else null,
-                    headlineContent = {
-                        Text(
-                            text = screenRatios[index],
-                            style = MaterialTheme.typography.labelMedium
-                        )
+                        input.setTextAndPlaceCursorAtEnd("")
+                        focus.requestFocus()
                     }
+                )
+                MyIconButton(
+                    text = stringResource(R.string.ui_label_cancel),
+                    icon = R.drawable.close24dp,
+                    onClick = onDismiss
+                )
+                MyIconButton(
+                    text = stringResource(R.string.phone_action_save),
+                    icon = R.drawable.save24dp,
+                    onClick = { onSave(parseDanmakuBlockedWords(input.text.toString())) }
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 按类型过滤
-        MultiSelectList(
-            items = danmakuTypes,
-            selectedItems = selectedTypes,
-            onSelectionChange = {
-                selectedTypes = it
-                // 当类型选择变化时，也触发更新
-                updateTrigger++
-            },
-            title =stringResource(R.string.ui_label_filter_by_type)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 弹幕字号控制
-        NumberControl(
-            value = fontSize,
-            onValueChange = {
-                fontSize = it
-                // 当字号变化时，也触发更新
-                updateTrigger++
-            },
-            maxValue = 200,
-            minValue = 10,
-            label = stringResource(R.string.ui_label_danmaku_font_size),
-            containerColor = TvListItemPalette.container,
-            contentColor = TvListItemPalette.content,
-            buttonColors = myIconButtonColor()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 弹幕透明度控制
-        NumberControl(
-            value = transparency,
-            onValueChange = {
-                transparency = it
-                // 当透明度变化时，也触发更新
-                updateTrigger++
-            },
-            maxValue = 100,
-            minValue = 0,
-            label = stringResource(R.string.ui_label_danmaku_opacity),
-            containerColor = TvListItemPalette.container,
-            contentColor = TvListItemPalette.content,
-            buttonColors = myIconButtonColor()
-        )
     }
 }
-
-
-

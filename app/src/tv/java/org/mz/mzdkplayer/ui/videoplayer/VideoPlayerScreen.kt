@@ -74,6 +74,7 @@ import org.mz.mzdkplayer.common.KeepScreenOnManager
 import org.mz.mzdkplayer.common.MzToastManager
 import org.mz.mzdkplayer.data.model.MediaHistoryRecord
 import org.mz.mzdkplayer.data.model.VideoItem
+import org.mz.mzdkplayer.data.repository.DanmakuSettingsManager
 import org.mz.mzdkplayer.data.repository.VideoPlaylistRepository
 import org.mz.mzdkplayer.di.RepositoryProvider
 import org.mz.mzdkplayer.di.viewModelWithFactory
@@ -88,10 +89,10 @@ import org.mz.mzdkplayer.tool.logic.SeekDirection
 import org.mz.mzdkplayer.tool.logic.SeekFeedbackPolicy
 import org.mz.mzdkplayer.ui.common.manualLoadAction
 import org.mz.mzdkplayer.ui.common.playerStatusChip
-import org.mz.mzdkplayer.ui.common.rememberDanmakuPlayer
 import org.mz.mzdkplayer.ui.common.rememberSubtitleLoader
 import org.mz.mzdkplayer.ui.screen.common.showToast
 import org.mz.mzdkplayer.ui.theme.myIconButtonColor
+import org.mz.mzdkplayer.ui.videoplayer.components.AkDanmakuPlayer
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackClockIndicator
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackInset
 import org.mz.mzdkplayer.ui.videoplayer.components.PlaybackReadout
@@ -464,9 +465,8 @@ fun VideoPlayerScreen(
         }
     }
 
-    val mDanmakuPlayer = rememberDanmakuPlayer(
-        mediaUri, dataSourceType, player, isPlayerPlaying, videoPlayerViewModel
-    )
+    val danmakuManager = remember(context) { DanmakuSettingsManager(context) }
+    var danmakuSettings by remember(danmakuManager) { mutableStateOf(danmakuManager.loadSettings()) }
 
     // 字幕字体（仅对 CustomSubtitleView 纯文本字幕生效，VLC 内核走 --freetype-font）：
     // 优先用设置里挑的第三方字体，没挑就用内置的得意黑
@@ -638,7 +638,14 @@ fun VideoPlayerScreen(
             },
             subBgColor = settingsState.subBgColor,
             forcePgsCenter = settingsState.forcePgsCenter,
-            mDanmakuPlayer = mDanmakuPlayer
+        )
+        AkDanmakuPlayer(
+            mediaUri = mediaUri,
+            dataSourceType = dataSourceType,
+            player = player,
+            isPlaying = isPlayerPlaying,
+            playbackSpeed = playbackSpeed,
+            settings = danmakuSettings
         )
 
         // 暂停时状态仍是 READY（VLC/Exo 都如此），必须结合 isPlayingFlow 才能显示成「暂停中」
@@ -736,7 +743,11 @@ fun VideoPlayerScreen(
             playbackSpeed = playbackSpeed,
             currentAspectRatio = currentAspectRatio,
             enablePassthrough = settingsState.enablePassthrough,
-            mDanmakuPlayer = mDanmakuPlayer,
+            danmakuSettings = danmakuSettings,
+            onDanmakuSettingsChange = {
+                danmakuSettings = it
+                danmakuManager.saveSettings(it)
+            },
             mediaUri = mediaUri,
             useVlc = useVlc,
             state = videoPlayerState,

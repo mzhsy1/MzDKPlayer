@@ -10,11 +10,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
+import com.kuaishou.akdanmaku.data.DanmakuItemData
 import com.kuaishou.akdanmaku.render.SimpleRenderer
 import com.kuaishou.akdanmaku.ui.DanmakuPlayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.mz.mzdkplayer.danmaku.DanmakuData
 import org.mz.mzdkplayer.danmaku.danmakuConfigFor
 import org.mz.mzdkplayer.danmaku.loadDanmakuIfEnabled
 import org.mz.mzdkplayer.danmaku.pushDanmakuConfig
@@ -34,10 +36,7 @@ internal fun rememberDanmakuPlayer(
     viewModel: VideoPlayerViewModel,
 ): DanmakuPlayer {
     val context = LocalContext.current
-    val danmakuPlayer = remember(mediaUri, dataSourceType) { DanmakuPlayer(SimpleRenderer()) }
-    DisposableEffect(danmakuPlayer) {
-        onDispose { danmakuPlayer.release() }
-    }
+    val danmakuPlayer = rememberDanmakuRenderer(mediaUri, dataSourceType)
 
     // ViewModel 可能还保留着上一个视频的开关，先恢复本地设置再允许读取 XML。
     var settingsReady by remember(danmakuPlayer) { mutableStateOf(false) }
@@ -50,6 +49,41 @@ internal fun rememberDanmakuPlayer(
     }
 
     val enabled = settingsReady && viewModel.danmakuVisibility
+    val loaded = rememberDanmakuLoaded(danmakuPlayer, mediaUri, dataSourceType, enabled)
+
+    // 首次加载完成、播放中打开弹幕或暂停后继续，都按视频的当前进度同步。
+    LaunchedEffect(danmakuPlayer, player, loaded, enabled, isPlaying) {
+        if (!loaded) return@LaunchedEffect
+        if (enabled && isPlaying) {
+            danmakuPlayer.start(viewModel.danmakuConfig)
+            danmakuPlayer.seekTo(player.currentPosition)
+        } else {
+            danmakuPlayer.pause()
+        }
+    }
+    return danmakuPlayer
+}
+
+@Composable
+internal fun rememberDanmakuRenderer(mediaUri: String, dataSourceType: String): DanmakuPlayer {
+    val danmakuPlayer = remember(mediaUri, dataSourceType) { DanmakuPlayer(SimpleRenderer()) }
+    DisposableEffect(danmakuPlayer) {
+        onDispose { danmakuPlayer.release() }
+    }
+    return danmakuPlayer
+}
+
+// updateData 会追加数据。每个渲染器只提交一次，调整过滤条件和时间轴时复用这份列表。
+@Composable
+internal fun rememberDanmakuLoaded(
+    danmakuPlayer: DanmakuPlayer,
+    mediaUri: String,
+    dataSourceType: String,
+    enabled: Boolean,
+    toItems: (List<DanmakuData>) -> List<DanmakuItemData> = { it.toDanmakuItems() },
+    onLoaded: (List<DanmakuItemData>) -> Unit = {},
+): Boolean {
+    val context = LocalContext.current
     var loaded by remember(danmakuPlayer) { mutableStateOf(false) }
     LaunchedEffect(danmakuPlayer, enabled) {
         if (loaded) return@LaunchedEffect
@@ -73,8 +107,9 @@ internal fun rememberDanmakuPlayer(
                     else -> null
                 }
             } ?: return@LaunchedEffect
-            val items = withContext(Dispatchers.Default) { data.toDanmakuItems() }
+            val items = withContext(Dispatchers.Default) { toItems(data) }
             danmakuPlayer.updateData(items)
+            onLoaded(items)
             loaded = true
             Log.i("DanmakuPlayback", "Sent ${items.size} danmaku items to player.")
         } catch (e: CancellationException) {
@@ -83,16 +118,5 @@ internal fun rememberDanmakuPlayer(
             Log.w("DanmakuPlayback", "Failed to load danmaku ($dataSourceType): ${e.javaClass.simpleName}")
         }
     }
-
-    // 首次加载完成、播放中打开弹幕或暂停后继续，都按视频的当前进度同步。
-    LaunchedEffect(danmakuPlayer, player, loaded, enabled, isPlaying) {
-        if (!loaded) return@LaunchedEffect
-        if (enabled && isPlaying) {
-            danmakuPlayer.start(viewModel.danmakuConfig)
-            danmakuPlayer.seekTo(player.currentPosition)
-        } else {
-            danmakuPlayer.pause()
-        }
-    }
-    return danmakuPlayer
+    return loaded
 }

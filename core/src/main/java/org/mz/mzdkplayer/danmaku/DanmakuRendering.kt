@@ -8,20 +8,7 @@ import org.mz.mzdkplayer.data.model.DanmakuScreenRatio
 import org.mz.mzdkplayer.data.model.DanmakuSettings
 import org.mz.mzdkplayer.viewmodel.VideoPlayerViewModel
 
-/**
- * 「弹幕设置 → 渲染器能吃的配置」这一段共用实现（第七阶段从电视端播放页下沉）。
- *
- * 两端要拼的东西完全一样：保留策略钉死 BILIBILI、可见性、占用比例、字号 / 透明度的百分比换算、
- * 以及按类型过滤。此前这套 `copy(...)` 只写在电视端播放页里，手机端要复刻就只能再抄一遍，
- * 抄错的表现是「手机上设置弹幕字号没反应」这类很难查的偏色问题。
- */
-
-/**
- * 把一份弹幕设置 + 当前 ViewModel 状态拼成 [DanmakuConfig]。
- *
- * [visibility] 默认取 ViewModel 里的当前值（电视端原来就是读它）：面板里开关一动就会
- * 同步写回 `danmakuVisibility`，所以它与设置里的开关始终一致。
- */
+/** 手机面板沿用 ViewModel 中的类型过滤器。电视端使用自己的实时屏蔽规则。 */
 fun VideoPlayerViewModel.danmakuConfigFor(
     settings: DanmakuSettings,
     visibility: Boolean = danmakuVisibility,
@@ -61,23 +48,29 @@ fun DanmakuPlayer.pushDanmakuConfig(
 /**
  * 弹幕 XML 的解析结果 → 渲染数据。
  *
- * 电视端原本把这段映射内联在播放页的 `LaunchedEffect` 里，手机端同样需要，故下沉到 :core。
+ * [timelineOriginMs] 给支持延后的播放时钟预留片头时间，默认为原始 XML 时间轴。
  *
- * 两处口径刻意保持原样：`rowId` 为 0 的弹幕要给一个随机 id（渲染器拿它做去重，
- * 全 0 会被当成同一条）；模式 4 / 5 分别映射到顶部 / 底部——**与解析出的注释相反**，
- * 但这是电视端一直在用的映射，改它会让原本显示正常的弹幕跳位置。
+ * 手机端继续使用 [legacyFixedModes]，电视端按 XML 的 4 底部、5 顶部显示和过滤。
+ * 行 ID 为 0 时给出独立 ID，避免渲染器把它们当成同一条。
  */
-fun List<DanmakuData>.toDanmakuItems(): List<DanmakuItemData> = map { data ->
-    DanmakuItemData(
-        danmakuId = if (data.rowId != 0L) data.rowId else (Math.random() * 100_000_000).toLong(),
-        position = (data.time * 1000).toLong(),
-        content = data.content,
-        mode = when (data.mode) {
-            4 -> DanmakuItemData.DANMAKU_MODE_CENTER_TOP
-            5 -> DanmakuItemData.DANMAKU_MODE_CENTER_BOTTOM
-            else -> DanmakuItemData.DANMAKU_MODE_ROLLING
-        },
-        textSize = data.size,
-        textColor = data.color,
-    )
+fun List<DanmakuData>.toDanmakuItems(
+    timelineOriginMs: Long = 0L,
+    legacyFixedModes: Boolean = true,
+): List<DanmakuItemData> {
+    val topMode = if (legacyFixedModes) 4 else 5
+    val bottomMode = if (legacyFixedModes) 5 else 4
+    return map { data ->
+        DanmakuItemData(
+            danmakuId = if (data.rowId != 0L) data.rowId else (Math.random() * 100_000_000).toLong(),
+            position = timelineOriginMs + (data.time * 1000).toLong(),
+            content = data.content,
+            mode = when (data.mode) {
+                topMode -> DanmakuItemData.DANMAKU_MODE_CENTER_TOP
+                bottomMode -> DanmakuItemData.DANMAKU_MODE_CENTER_BOTTOM
+                else -> DanmakuItemData.DANMAKU_MODE_ROLLING
+            },
+            textSize = data.size,
+            textColor = data.color,
+        )
+    }
 }
